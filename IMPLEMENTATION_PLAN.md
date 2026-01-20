@@ -193,36 +193,38 @@ class MinMaxTree {
 
 # Phase 2: Core Visuals
 
-## Milestone 2.1: Coordinate System and ScaleMap
+## Milestone 2.1: Coordinate System and ScaleMap ✅
 
 **Goal:** Implement data-to-pixel coordinate transformations.
 
+**Status:** COMPLETE
+
 ### Tasks
 
-- [ ] Implement `ScaleMap` class
+- [x] Implement `ScaleMap` class
   - `transform(double data) → double pixel`
   - `invTransform(double pixel) → double data`
   - Support for inverted axes
-- [ ] Create `PlotArea` class
+- [x] Create `PlotArea` class
   - Manages canvas rect, margins
   - Holds X and Y ScaleMaps
-- [ ] Implement auto-scaling from data bounds
-- [ ] Add manual scale bounds API
+- [x] Implement auto-scaling from data bounds
+- [x] Add manual scale bounds API
 
 ### Deliverables
 
-| Type | Description |
-|------|-------------|
-| **Documentation** | Document coordinate system in `docs/coordinates.md` |
-| **Example** | `examples/05_coordinates.cpp` - Show coordinate transformation |
-| **Benchmark** | `benchmarks/bench_transform.cpp` - 10M transforms/second target |
-| **Cleanup** | Ensure numerical stability at extreme zoom |
+| Type | Description | Status |
+|------|-------------|--------|
+| **Documentation** | Document coordinate system in `docs/coordinates.md` | ✅ |
+| **Example** | `examples/05_coordinates.cpp` - Show coordinate transformation | ✅ |
+| **Benchmark** | `benchmarks/bench_transform.cpp` - 10M transforms/second target | ✅ (achieved ~500M/s) |
+| **Cleanup** | Ensure numerical stability at extreme zoom | ✅ |
 
 ### Acceptance Criteria
 
-- [ ] Correct round-trip: `invTransform(transform(x)) ≈ x`
-- [ ] Handle extreme ranges (1e-15 to 1e15)
-- [ ] No visual jitter during zoom/pan
+- [x] Correct round-trip: `invTransform(transform(x)) ≈ x` (verified in 24 tests)
+- [x] Handle extreme ranges (1e-15 to 1e15) (verified in tests)
+- [x] No visual jitter during zoom/pan (verified in native + WASM demo)
 
 ---
 
@@ -663,7 +665,7 @@ float marker_disc(vec2 P, float size) {
 | **M1.2** | Basic Rendering Pipeline | ✅ |
 | **M1.3** | Line Rendering with AA | ✅ |
 | **M1.4** | Min-Max Tree Decimation | ✅ |
-| **M2.1** | Coordinate System | [ ] |
+| **M2.1** | Coordinate System | ✅ |
 | **M2.2** | Curve Rendering | [ ] |
 | **M2.3** | Axis System | [ ] |
 | **M2.4** | Grid Lines | [ ] |

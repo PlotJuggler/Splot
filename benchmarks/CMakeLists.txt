@@ -32,3 +32,7 @@ add_splot_benchmark(bench_lines)
 # Benchmark: MinMax tree and decimation (console-based, no Sokol)
 add_executable(bench_minmax bench_minmax.cpp)
 target_link_libraries(bench_minmax PRIVATE splot splot_warnings)
+
+# Benchmark: Coordinate transform performance (console-based, no Sokol)
+add_executable(bench_transform bench_transform.cpp)
+target_link_libraries(bench_transform PRIVATE splot splot_warnings)

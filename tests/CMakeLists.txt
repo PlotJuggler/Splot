@@ -31,3 +31,13 @@ gtest_discover_tests(test_minmax_tree)
 add_executable(test_decimated_series test_decimated_series.cpp)
 target_link_libraries(test_decimated_series PRIVATE GTest::gtest_main splot)
 gtest_discover_tests(test_decimated_series)
+
+# ScaleMap tests
+add_executable(test_scale_map test_scale_map.cpp)
+target_link_libraries(test_scale_map PRIVATE GTest::gtest_main splot)
+gtest_discover_tests(test_scale_map)
+
+# PlotArea tests
+add_executable(test_plot_area test_plot_area.cpp)
+target_link_libraries(test_plot_area PRIVATE GTest::gtest_main splot)
+gtest_discover_tests(test_plot_area)

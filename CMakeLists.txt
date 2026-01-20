@@ -157,6 +157,8 @@ add_library(splot STATIC
     src/line_renderer.cpp
     src/minmax_tree.cpp
     src/decimated_series.cpp
+    src/scale_map.cpp
+    src/plot_area.cpp
 )
 target_include_directories(splot PUBLIC
     $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include>

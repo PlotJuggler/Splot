@@ -37,3 +37,6 @@ add_splot_example(03_lines)
 
 # Example 04: Min-Max decimation for large datasets
 add_splot_example(04_decimation)
+
+# Example 05: Coordinate system and transformation
+add_splot_example(05_coordinates)
