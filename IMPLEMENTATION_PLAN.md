@@ -340,14 +340,48 @@ float marker_disc(vec2 P, float size) {
 
 # Phase 3: Interaction
 
-## Milestone 3.1: Mouse Wheel Zoom
+## Milestone 3.1: Input Abstraction and Mouse Wheel Zoom
 
-**Goal:** Zoom in/out centered on cursor position.
+**Goal:** Create backend-agnostic input handling; implement zoom centered on cursor.
+
+### Input Abstraction Design
+
+To support multiple GUI backends (Sokol, Qt, browser touch), define abstract input events:
+
+```cpp
+namespace splot {
+
+// Abstract input events (backend-agnostic)
+struct MouseMoveEvent { double x, y; };
+struct MouseButtonEvent { double x, y; int button; bool pressed; };
+struct ScrollEvent { double x, y; double dx, dy; };
+struct KeyEvent { int key; bool pressed; bool ctrl, shift, alt; };
+
+// Base class for interaction handlers
+class InputHandler {
+public:
+    virtual ~InputHandler() = default;
+    virtual bool onMouseMove(const MouseMoveEvent&) { return false; }
+    virtual bool onMouseButton(const MouseButtonEvent&) { return false; }
+    virtual bool onScroll(const ScrollEvent&) { return false; }
+    virtual bool onKey(const KeyEvent&) { return false; }
+};
+
+// PlotMagnifier, PlotPanner, PlotZoomer inherit from InputHandler
+}
+```
+
+**Benefits:**
+- Single zoom/pan implementation works with Sokol, Qt, touch
+- Interaction logic is testable without real GUI
+- Easy to add new backends (GLFW, SDL, etc.)
 
 ### Tasks
 
-- [ ] Implement `PlotMagnifier` class
-  - Capture mouse wheel events
+- [ ] Define input event structs in `include/splot/input_events.h`
+- [ ] Create `InputHandler` base class
+- [ ] Implement `PlotMagnifier` class (inherits InputHandler)
+  - Handle scroll events for zoom
   - Calculate zoom center from cursor position
   - Update ScaleMap bounds
 - [ ] Support zoom modes:
@@ -357,18 +391,20 @@ float marker_disc(vec2 P, float size) {
 - [ ] Add configurable zoom factor per wheel step
 - [ ] Implement zoom limits (min/max scale)
 - [ ] Add keyboard shortcuts (Ctrl+Plus/Minus)
+- [ ] Create Sokol event adapter (convert sapp_event → splot events)
 
 ### Deliverables
 
 | Type | Description |
 |------|-------------|
-| **Documentation** | Document interaction in `docs/interaction.md` |
-| **Example** | `examples/09_zoom.cpp` - Interactive zoom demo |
+| **Documentation** | Document input abstraction and interaction in `docs/interaction.md` |
+| **Example** | `examples/09_zoom.cpp` - Interactive zoom demo using abstraction |
 | **Benchmark** | Measure zoom responsiveness (target <20ms) |
 | **Cleanup** | Ensure smooth zoom animation |
 
 ### Acceptance Criteria
 
+- [ ] Input events decoupled from Sokol (testable without GUI)
 - [ ] Zoom centers on cursor position
 - [ ] Zoom responds within 20ms
 - [ ] No visual artifacts during rapid zooming
@@ -381,8 +417,8 @@ float marker_disc(vec2 P, float size) {
 
 ### Tasks
 
-- [ ] Implement `PlotPanner` class
-  - Capture mouse drag events
+- [ ] Implement `PlotPanner` class (inherits InputHandler)
+  - Handle mouse button/move events for drag
   - Calculate pan delta in data coordinates
   - Update ScaleMap bounds
 - [ ] Support configurable mouse buttons:
