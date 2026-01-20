@@ -3,7 +3,7 @@
 # Helper function to create benchmark executables
 function(add_splot_benchmark name)
     add_executable(${name} ${name}.cpp)
-    target_link_libraries(${name} PRIVATE splot ${SOKOL_PLATFORM_LIBS})
+    target_link_libraries(${name} PRIVATE splot splot_warnings ${SOKOL_PLATFORM_LIBS})
 
     # Sokol requires specific defines per platform
     if(EMSCRIPTEN)
@@ -25,3 +25,6 @@ endfunction()
 
 # Benchmark: Draw calls performance
 add_splot_benchmark(bench_draw_calls)
+
+# Benchmark: Line rendering performance
+add_splot_benchmark(bench_lines)

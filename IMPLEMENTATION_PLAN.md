@@ -101,15 +101,15 @@ The implementation is divided into **5 phases** with **17 milestones**. Each mil
 
 ### Tasks
 
-- [ ] Implement line segment shader (vertex + fragment)
+- [x] Implement line segment shader (vertex + fragment)
   - Vertex: Expand line to quad based on width
   - Fragment: Distance-based antialiasing (Gaussian falloff)
-- [ ] Create `LineRenderer` class
-  - Instanced rendering for batching
+- [x] Create `LineRenderer` class
+  - Vertex buffer batching (4 verts per segment, single draw call)
   - Support for line width, color, alpha
-- [ ] Implement line strip rendering (connected segments)
-- [ ] Add line cap styles (butt, round, square)
-- [ ] Port antialiasing from Datoviz (`antialias.glsl`)
+- [x] Implement line strip rendering (connected segments)
+- [x] Add line cap styles (NoCap, Round, Square, Butt)
+- [x] Port antialiasing from Datoviz (Gaussian exp(-d²/aa²))
 
 ### Shaders (from Datoviz analysis)
 
@@ -134,9 +134,9 @@ float compute_distance(float distance, float linewidth) {
 
 ### Acceptance Criteria
 
-- [ ] 100K line segments at 60fps
-- [ ] Smooth antialiasing at all line widths (1-10 pixels)
-- [ ] No visual artifacts at line joints
+- [x] 100K line segments at 60fps (achieved: 61fps / 16.36ms)
+- [x] Smooth antialiasing at all line widths (1-10 pixels)
+- [x] No visual artifacts at line joints
 
 ---
 

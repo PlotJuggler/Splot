@@ -14,25 +14,59 @@ option(SPLOT_BUILD_EXAMPLES "Build examples" ON)
 option(SPLOT_BUILD_BENCHMARKS "Build benchmarks" ON)
 option(SPLOT_BUILD_TESTS "Build tests" ON)
 option(SPLOT_BUILD_QT_EXAMPLES "Build Qt6 integration examples (requires Qt6)" OFF)
-option(SPLOT_WARNINGS_AS_ERRORS "Treat warnings as errors" OFF)
+option(SPLOT_WARNINGS_AS_ERRORS "Treat warnings as errors" ON)
 
-# Compiler warnings
+# Compiler warnings - using modern CMake interface library
+# This allows targets to opt-in to strict warnings without affecting dependencies
+add_library(splot_warnings INTERFACE)
+
 if(CMAKE_CXX_COMPILER_ID MATCHES "GNU|Clang")
-    add_compile_options(
+    target_compile_options(splot_warnings INTERFACE
         -Wall
         -Wextra
         -Wpedantic
         -Wconversion
         -Wsign-conversion
-        -Wno-unused-parameter
+        -Wshadow
+        -Wnon-virtual-dtor
+        -Wold-style-cast
+        -Wcast-align
+        -Wunused
+        -Woverloaded-virtual
+        -Wformat=2
+        -Wnull-dereference
+        -Wdouble-promotion
     )
+    # GCC-specific warnings
+    if(CMAKE_CXX_COMPILER_ID STREQUAL "GNU")
+        target_compile_options(splot_warnings INTERFACE
+            -Wduplicated-cond
+            -Wduplicated-branches
+            -Wlogical-op
+            -Wuseless-cast
+        )
+    endif()
+    # Clang-specific warnings
+    if(CMAKE_CXX_COMPILER_ID STREQUAL "Clang")
+        target_compile_options(splot_warnings INTERFACE
+            -Wshadow-all
+        )
+    endif()
     if(SPLOT_WARNINGS_AS_ERRORS)
-        add_compile_options(-Werror)
+        target_compile_options(splot_warnings INTERFACE -Werror)
     endif()
 elseif(MSVC)
-    add_compile_options(/W4)
+    target_compile_options(splot_warnings INTERFACE
+        /W4
+        /permissive-
+        /w14640  # thread-unsafe static member initialization
+        /w14826  # conversion is sign-extended
+        /w14905  # wide string literal cast
+        /w14906  # string literal cast
+        /w14928  # illegal copy-initialization
+    )
     if(SPLOT_WARNINGS_AS_ERRORS)
-        add_compile_options(/WX)
+        target_compile_options(splot_warnings INTERFACE /WX)
     endif()
 endif()
 
@@ -120,12 +154,13 @@ endif()
 # Splot library
 add_library(splot STATIC
     src/renderer.cpp
+    src/line_renderer.cpp
 )
 target_include_directories(splot PUBLIC
     $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include>
     $<INSTALL_INTERFACE:include>
 )
-target_link_libraries(splot PUBLIC sokol cglm)
+target_link_libraries(splot PUBLIC sokol cglm PRIVATE splot_warnings)
 target_compile_definitions(splot PUBLIC ${SOKOL_BACKEND_DEFINE})
 
 # Subdirectories

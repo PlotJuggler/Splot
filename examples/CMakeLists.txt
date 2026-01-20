@@ -3,7 +3,7 @@
 # Helper function to create example executables
 function(add_splot_example name)
     add_executable(${name} ${name}.cpp)
-    target_link_libraries(${name} PRIVATE splot ${SOKOL_PLATFORM_LIBS})
+    target_link_libraries(${name} PRIVATE splot splot_warnings ${SOKOL_PLATFORM_LIBS})
 
     # Sokol requires specific defines per platform
     if(EMSCRIPTEN)
@@ -31,3 +31,6 @@ add_splot_example(01_window)
 
 # Example 02: Colored triangle with Renderer class
 add_splot_example(02_triangle)
+
+# Example 03: Antialiased line rendering with LineRenderer class
+add_splot_example(03_lines)
