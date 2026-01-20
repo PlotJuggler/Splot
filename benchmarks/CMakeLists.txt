@@ -28,3 +28,7 @@ add_splot_benchmark(bench_draw_calls)
 
 # Benchmark: Line rendering performance
 add_splot_benchmark(bench_lines)
+
+# Benchmark: MinMax tree and decimation (console-based, no Sokol)
+add_executable(bench_minmax bench_minmax.cpp)
+target_link_libraries(bench_minmax PRIVATE splot splot_warnings)

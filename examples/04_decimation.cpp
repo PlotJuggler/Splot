@@ -1,0 +1,473 @@
+/**
+ * @file 04_decimation.cpp
+ * @brief Min-Max decimation example - Milestone M1.4
+ *
+ * Demonstrates:
+ * - DecimatedSeries for efficient large dataset handling
+ * - Min-Max tree decimation reducing millions of points to ~1000 vertical lines
+ * - FIFO streaming pattern (push back new, pop front old) - typical PlotJuggler usage
+ *
+ * Controls:
+ * - Up/Down: Increase/decrease window size (100K steps)
+ * - Left/Right: Increase/decrease batch size
+ * - D: Toggle decimation on/off
+ * - S: Toggle streaming (FIFO mode)
+ * - R: Reset all series
+ * - Escape: Quit
+ */
+
+#define SOKOL_IMPL
+#include "sokol_app.h"
+#include "sokol_gfx.h"
+#include "sokol_glue.h"
+#include "sokol_log.h"
+#include "sokol_time.h"
+
+#include "splot/renderer.h"
+#include "splot/line_renderer.h"
+#include "splot/decimated_series.h"
+
+#include <cmath>
+#include <cstdio>
+#include <cstdlib>
+#include <vector>
+#include <deque>
+
+namespace {
+
+// Constants
+constexpr float PI = 3.14159265358979F;
+constexpr float LINE_WIDTH = 0.1F;
+
+splot::Renderer renderer;
+splot::LineRenderer line_renderer;
+
+// =============================================================================
+// FIFO Series - Sliding window with ring buffer behavior
+// =============================================================================
+
+struct FifoSeries {
+  std::deque<float> x_data;
+  std::deque<float> y_data;
+  splot::DecimatedSeries series;
+  size_t max_points = 100000;  // Window size
+  float time_cursor = 0.0F;    // Current time for generating new points
+
+  void setMaxPoints(size_t max_pts) {
+    max_points = max_pts;
+    trim();
+  }
+
+  void clear() {
+    x_data.clear();
+    y_data.clear();
+    series.clear();
+    time_cursor = 0.0F;
+  }
+
+  void enableDecimation(bool enabled) {
+    series.enableDecimation(enabled);
+  }
+
+  // Append new points and trim old ones (FIFO)
+  void appendBatch(const float* x, const float* y, size_t count) {
+    // Add new points to back
+    for (size_t i = 0; i < count; ++i) {
+      x_data.push_back(x[i]);
+      y_data.push_back(y[i]);
+    }
+
+    // Trim old points from front if over capacity
+    trim();
+
+    // Rebuild series from deque (necessary because MinMaxTree doesn't support pop_front)
+    rebuildSeries();
+  }
+
+  void trim() {
+    while (x_data.size() > max_points) {
+      x_data.pop_front();
+      y_data.pop_front();
+    }
+  }
+
+  void rebuildSeries() {
+    if (x_data.empty()) {
+      series.clear();
+      return;
+    }
+
+    // Copy deque to contiguous vectors for setData
+    std::vector<float> x_vec(x_data.begin(), x_data.end());
+    std::vector<float> y_vec(y_data.begin(), y_data.end());
+    series.setData(x_vec.data(), y_vec.data(), x_vec.size());
+  }
+
+  size_t size() const {
+    return x_data.size();
+  }
+
+  float xMin() const {
+    return x_data.empty() ? 0.0F : x_data.front();
+  }
+  float xMax() const {
+    return x_data.empty() ? 0.0F : x_data.back();
+  }
+};
+
+// Four FIFO series with different signal characteristics
+FifoSeries series_smooth;      // Smooth sine wave
+FifoSeries series_noisy;       // Very noisy signal
+FifoSeries series_multi_freq;  // Multi-frequency
+FifoSeries series_square;      // Square wave with noise
+
+// Global parameters
+size_t window_size = 100000;  // Points per series (adjustable)
+size_t batch_size = 1000;     // Points per frame per series
+bool use_decimation = true;
+bool streaming = true;  // Start streaming for profiling
+uint64_t last_time = 0;
+
+// Performance tracking
+double last_frame_time = 0.0;
+int frame_count = 0;
+size_t total_points_per_frame = 0;
+
+// =============================================================================
+// Signal Generators (simulate different sensor types)
+// =============================================================================
+
+void generateSmoothBatch(FifoSeries& s, size_t count) {
+  std::vector<float> x(count);
+  std::vector<float> y(count);
+  float time_step = 0.0001F;
+
+  for (size_t i = 0; i < count; ++i) {
+    float t = s.time_cursor + static_cast<float>(i) * time_step;
+    x[i] = t;
+    // Smooth sine wave
+    y[i] = 0.12F * std::sin(t * 2.0F * PI * 5.0F);
+  }
+
+  s.time_cursor += static_cast<float>(count) * time_step;
+  s.appendBatch(x.data(), y.data(), count);
+}
+
+void generateNoisyBatch(FifoSeries& s, size_t count) {
+  std::vector<float> x(count);
+  std::vector<float> y(count);
+  float time_step = 0.0001F;
+
+  for (size_t i = 0; i < count; ++i) {
+    float t = s.time_cursor + static_cast<float>(i) * time_step;
+    x[i] = t;
+    // Heavy noise with slight underlying structure
+    float base = 0.03F * std::sin(t * 2.0F * PI * 2.0F);
+    float noise = (static_cast<float>(rand()) / static_cast<float>(RAND_MAX) - 0.5F) * 0.3F;
+    y[i] = base + noise;
+  }
+
+  s.time_cursor += static_cast<float>(count) * time_step;
+  s.appendBatch(x.data(), y.data(), count);
+}
+
+void generateMultiFreqBatch(FifoSeries& s, size_t count) {
+  std::vector<float> x(count);
+  std::vector<float> y(count);
+  float time_step = 0.0001F;
+
+  for (size_t i = 0; i < count; ++i) {
+    float t = s.time_cursor + static_cast<float>(i) * time_step;
+    x[i] = t;
+    // Multiple frequency components
+    float val = 0.08F * std::sin(t * 2.0F * PI * 5.0F);
+    val += 0.04F * std::sin(t * 2.0F * PI * 17.0F);
+    val += 0.02F * std::sin(t * 2.0F * PI * 47.0F);
+    val += 0.01F * std::sin(t * 2.0F * PI * 131.0F);
+    y[i] = val;
+  }
+
+  s.time_cursor += static_cast<float>(count) * time_step;
+  s.appendBatch(x.data(), y.data(), count);
+}
+
+void generateSquareBatch(FifoSeries& s, size_t count) {
+  std::vector<float> x(count);
+  std::vector<float> y(count);
+  float time_step = 0.0001F;
+
+  for (size_t i = 0; i < count; ++i) {
+    float t = s.time_cursor + static_cast<float>(i) * time_step;
+    x[i] = t;
+    // Square wave with noise (simulates digital signal)
+    float square = (std::fmod(t * 3.0F, 1.0F) < 0.5F) ? 0.1F : -0.1F;
+    float noise = (static_cast<float>(rand()) / static_cast<float>(RAND_MAX) - 0.5F) * 0.02F;
+    y[i] = square + noise;
+  }
+
+  s.time_cursor += static_cast<float>(count) * time_step;
+  s.appendBatch(x.data(), y.data(), count);
+}
+
+// =============================================================================
+// Rendering
+// =============================================================================
+
+void renderFifoSeries(const FifoSeries& fifo, int fb_width, float r, float g, float b,
+                      float y_offset) {
+  if (fifo.size() == 0) {
+    return;
+  }
+
+  float x_min = fifo.xMin();
+  float x_max = fifo.xMax();
+  if (x_max <= x_min) {
+    return;
+  }
+
+  auto lines = fifo.series.getVerticalLines(static_cast<size_t>(fb_width), x_min, x_max);
+
+  if (lines.empty()) {
+    return;
+  }
+
+  // Render connected vertical lines
+  for (size_t i = 0; i < lines.size(); ++i) {
+    // Normalize X to [0, 1] for screen mapping
+    float norm_x = (lines[i].x - x_min) / (x_max - x_min);
+    float screen_x = -0.95F + norm_x * 1.9F;
+    float y_min = lines[i].y_min + y_offset;
+    float y_max = lines[i].y_max + y_offset;
+
+    // Draw vertical segment
+    float pts[4] = { screen_x, y_min, screen_x, y_max };
+    line_renderer.addLineStrip(pts, 2, r, g, b, 1.0F, LINE_WIDTH);
+
+    // Connect to next vertical line
+    if (i + 1 < lines.size()) {
+      float next_norm_x = (lines[i + 1].x - x_min) / (x_max - x_min);
+      float next_x = -0.95F + next_norm_x * 1.9F;
+      float next_y_max = lines[i + 1].y_max + y_offset;
+      float conn[4] = { screen_x, y_max, next_x, next_y_max };
+      line_renderer.addLineStrip(conn, 2, r, g, b, 1.0F, LINE_WIDTH);
+    }
+  }
+}
+
+// =============================================================================
+// Initialization and Main Loop
+// =============================================================================
+
+void resetAllSeries() {
+  series_smooth.clear();
+  series_noisy.clear();
+  series_multi_freq.clear();
+  series_square.clear();
+
+  series_smooth.setMaxPoints(window_size);
+  series_noisy.setMaxPoints(window_size);
+  series_multi_freq.setMaxPoints(window_size);
+  series_square.setMaxPoints(window_size);
+
+  series_smooth.enableDecimation(use_decimation);
+  series_noisy.enableDecimation(use_decimation);
+  series_multi_freq.enableDecimation(use_decimation);
+  series_square.enableDecimation(use_decimation);
+}
+
+void prefillSeries() {
+  // Pre-fill all series to window_size so FIFO is at steady state
+  printf("Pre-filling series to %zuK points each...\n", window_size / 1000);
+
+  // Fill in batches of 10K for efficiency
+  size_t fill_batch = 10000;
+  size_t batches_needed = (window_size + fill_batch - 1) / fill_batch;
+
+  for (size_t b = 0; b < batches_needed; ++b) {
+    size_t count = std::min(fill_batch, window_size - b * fill_batch);
+    generateSmoothBatch(series_smooth, count);
+    generateNoisyBatch(series_noisy, count);
+    generateMultiFreqBatch(series_multi_freq, count);
+    generateSquareBatch(series_square, count);
+  }
+
+  printf("Pre-fill complete. Total: %zuK points\n",
+         (series_smooth.size() + series_noisy.size() + series_multi_freq.size() +
+          series_square.size()) /
+             1000);
+}
+
+void init() {
+  stm_setup();
+  renderer.init();
+  line_renderer.init();
+  renderer.setClearColor(splot::Color::darkGray());
+  last_time = stm_now();
+
+  srand(42);  // Reproducible noise
+  resetAllSeries();
+  prefillSeries();  // Start with FIFO already full
+
+  printf("\nMin-Max Decimation Demo - FIFO Streaming (M1.4)\n");
+  printf("================================================\n");
+  printf("4 curves with FIFO sliding window (PlotJuggler pattern):\n");
+  printf("  - Green (top):    Smooth sine wave\n");
+  printf("  - Yellow (upper): Very noisy signal\n");
+  printf("  - Cyan (lower):   Multi-frequency\n");
+  printf("  - Magenta (bot):  Square wave + noise\n");
+  printf("\nWindow size: %zuK points per series\n", window_size / 1000);
+  printf("Batch size: %zu points/frame/series\n", batch_size);
+  printf("\nControls:\n");
+  printf("  Up/Down: Change window size (+/- 100K)\n");
+  printf("  Left/Right: Change batch size (+/- 500)\n");
+  printf("  D: Toggle decimation (currently %s)\n", use_decimation ? "ON" : "OFF");
+  printf("  S: Toggle streaming (currently %s)\n", streaming ? "ON" : "OFF");
+  printf("  R: Reset all series\n");
+  printf("  Escape: Quit\n");
+}
+
+void frame() {
+  uint64_t now = stm_now();
+  double dt = stm_sec(stm_diff(now, last_time));
+  last_time = now;
+
+  // FIFO streaming: append new batches, old points automatically trimmed
+  if (streaming) {
+    generateSmoothBatch(series_smooth, batch_size);
+    generateNoisyBatch(series_noisy, batch_size);
+    generateMultiFreqBatch(series_multi_freq, batch_size);
+    generateSquareBatch(series_square, batch_size);
+  }
+
+  renderer.beginFrame();
+
+  int fb_width = renderer.framebufferWidth();
+  int fb_height = renderer.framebufferHeight();
+
+  line_renderer.beginBatch();
+
+  // Render all 4 FIFO series at different Y offsets
+  renderFifoSeries(series_smooth, fb_width, 0.3F, 0.9F, 0.3F, 0.6F);       // Green, top
+  renderFifoSeries(series_noisy, fb_width, 0.9F, 0.9F, 0.3F, 0.2F);        // Yellow, upper
+  renderFifoSeries(series_multi_freq, fb_width, 0.3F, 0.9F, 0.9F, -0.2F);  // Cyan, lower
+  renderFifoSeries(series_square, fb_width, 0.9F, 0.3F, 0.9F, -0.6F);      // Magenta, bottom
+
+  line_renderer.draw(fb_width, fb_height);
+
+  renderer.endFrame();
+
+  // Performance tracking
+  last_frame_time = dt;
+  frame_count++;
+
+  if (frame_count % 60 == 0) {
+    total_points_per_frame = series_smooth.size() + series_noisy.size() + series_multi_freq.size() +
+                             series_square.size();
+    printf(
+        "\rDecimation %s | Stream %s | Window: %zuK | Batch: %zu | Total: %zuK pts | Frame: %.2f ms     ",
+        use_decimation ? "ON" : "OFF", streaming ? "ON" : "OFF", window_size / 1000, batch_size,
+        total_points_per_frame / 1000, last_frame_time * 1000.0);
+    fflush(stdout);
+  }
+}
+
+void cleanup() {
+  line_renderer.shutdown();
+  renderer.shutdown();
+  printf("\n");
+}
+
+void event(const sapp_event* ev) {
+  if (ev->type == SAPP_EVENTTYPE_KEY_DOWN) {
+    switch (ev->key_code) {
+      case SAPP_KEYCODE_ESCAPE:
+        sapp_request_quit();
+        break;
+      case SAPP_KEYCODE_UP:
+        window_size = std::min(window_size + 100000, size_t{ 10000000 });
+        series_smooth.setMaxPoints(window_size);
+        series_noisy.setMaxPoints(window_size);
+        series_multi_freq.setMaxPoints(window_size);
+        series_square.setMaxPoints(window_size);
+        printf("\nWindow size: %zuK points\n", window_size / 1000);
+        break;
+      case SAPP_KEYCODE_DOWN:
+        if (window_size > 110000) {
+          window_size -= 100000;
+        } else {
+          window_size = 10000;
+        }
+        series_smooth.setMaxPoints(window_size);
+        series_noisy.setMaxPoints(window_size);
+        series_multi_freq.setMaxPoints(window_size);
+        series_square.setMaxPoints(window_size);
+        printf("\nWindow size: %zuK points\n", window_size / 1000);
+        break;
+      case SAPP_KEYCODE_RIGHT:
+        batch_size = std::min(batch_size + 500, size_t{ 10000 });
+        printf("\nBatch size: %zu points/frame\n", batch_size);
+        break;
+      case SAPP_KEYCODE_LEFT:
+        if (batch_size > 600) {
+          batch_size -= 500;
+        } else {
+          batch_size = 100;
+        }
+        printf("\nBatch size: %zu points/frame\n", batch_size);
+        break;
+      case SAPP_KEYCODE_D:
+        use_decimation = !use_decimation;
+        series_smooth.enableDecimation(use_decimation);
+        series_noisy.enableDecimation(use_decimation);
+        series_multi_freq.enableDecimation(use_decimation);
+        series_square.enableDecimation(use_decimation);
+        printf("\nDecimation: %s\n", use_decimation ? "ON" : "OFF");
+        break;
+      case SAPP_KEYCODE_S:
+      case SAPP_KEYCODE_SPACE:
+        streaming = !streaming;
+        printf("\nStreaming: %s\n", streaming ? "ON" : "OFF");
+        break;
+      case SAPP_KEYCODE_R:
+        resetAllSeries();
+        printf("\nAll series reset\n");
+        break;
+      default:
+        break;
+    }
+  }
+}
+
+}  // anonymous namespace
+
+sapp_desc sokol_main(int argc, char* argv[]) {
+  // Parse command line: optional first argument is window size
+  if (argc > 1) {
+    long size = std::strtol(argv[1], nullptr, 10);
+    if (size > 0) {
+      window_size = static_cast<size_t>(size);
+      printf("Window size: %zu\n", window_size);
+    }
+  }
+  // Optional second argument is batch size
+  if (argc > 2) {
+    long size = std::strtol(argv[2], nullptr, 10);
+    if (size > 0) {
+      batch_size = static_cast<size_t>(size);
+      printf("Batch size: %zu\n", batch_size);
+    }
+  }
+
+  sapp_desc desc{};
+  desc.init_cb = init;
+  desc.frame_cb = frame;
+  desc.cleanup_cb = cleanup;
+  desc.event_cb = event;
+  desc.width = 1280;
+  desc.height = 720;
+  desc.window_title = "Splot - FIFO Streaming Demo (M1.4)";
+  desc.icon.sokol_default = true;
+  desc.logger.func = slog_func;
+  desc.high_dpi = true;
+  return desc;
+}

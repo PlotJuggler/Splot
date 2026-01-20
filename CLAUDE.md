@@ -88,7 +88,7 @@ Quick reference for building and testing (see `BUILD.md` for full details):
 ```bash
 # Native build (Linux/macOS/Windows)
 mkdir build && cd build
-cmake .. -DCMAKE_BUILD_TYPE=Release
+cmake .. -DCMAKE_BUILD_TYPE=RelWithDebInfo
 cmake --build . -j$(nproc)
 ctest --output-on-failure
 
@@ -100,6 +100,27 @@ mkdir build-wasm && cd build-wasm
 emcmake cmake .. -DCMAKE_BUILD_TYPE=Release
 cmake --build . -j$(nproc)
 # Serve with: python3 -m http.server 8080
+```
+
+### Build Type Policy
+
+**ALWAYS use `RelWithDebInfo` as the default build type** unless the user explicitly requests otherwise.
+
+| Build Type | When to Use |
+|------------|-------------|
+| `RelWithDebInfo` | **Default**. Optimized code + debug symbols. Use for development, benchmarking, and profiling. |
+| `Release` | Final builds, WASM production. No debug symbols. |
+| `Debug` | Only when stepping through code with a debugger. **Never for benchmarking.** |
+
+**Why this matters for benchmarking:**
+- Debug builds disable optimizations (-O0), making performance measurements **meaningless**
+- Debug builds include iterator checks, bounds checking, and other overhead
+- A function taking 14% in Debug might take only 2% in Release (7× difference observed)
+- `RelWithDebInfo` gives accurate performance + usable stack traces in `perf`
+
+**Before any profiling or benchmarking, verify the build type:**
+```bash
+grep "CMAKE_BUILD_TYPE" CMakeCache.txt
 ```
 
 ## Key Documentation
@@ -126,6 +147,7 @@ Each milestone must include (when applicable):
 | **Documentation** | Update RESEARCH.md, PLOT_REQUIREMENTS.md, or add implementation notes. Mark completed items, document deviations from plan. |
 | **Examples** | Runnable demos in `examples/` that exercise the new functionality. Must compile and run on at least one platform. |
 | **Benchmarks** | Performance measurements in `benchmarks/`. Track points rendered, frame time, memory usage. Compare against targets (1M points @ 50Hz). |
+| **WASM Verification** | Build and test the WASM version. A milestone is **not complete** until examples work in the browser. Use `scripts/screenshot.js` to capture and verify. |
 | **Cleanup** | Remove dead code, TODOs addressed or documented, consistent formatting, no compiler warnings. |
 
 ### Benchmark Targets

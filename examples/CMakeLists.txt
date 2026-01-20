@@ -34,3 +34,6 @@ add_splot_example(02_triangle)
 
 # Example 03: Antialiased line rendering with LineRenderer class
 add_splot_example(03_lines)
+
+# Example 04: Min-Max decimation for large datasets
+add_splot_example(04_decimation)

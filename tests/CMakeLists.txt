@@ -21,3 +21,13 @@ include(GoogleTest)
 add_executable(test_placeholder test_placeholder.cpp)
 target_link_libraries(test_placeholder PRIVATE GTest::gtest_main splot)
 gtest_discover_tests(test_placeholder)
+
+# MinMaxTree tests
+add_executable(test_minmax_tree test_minmax_tree.cpp)
+target_link_libraries(test_minmax_tree PRIVATE GTest::gtest_main splot)
+gtest_discover_tests(test_minmax_tree)
+
+# DecimatedSeries tests
+add_executable(test_decimated_series test_decimated_series.cpp)
+target_link_libraries(test_decimated_series PRIVATE GTest::gtest_main splot)
+gtest_discover_tests(test_decimated_series)
