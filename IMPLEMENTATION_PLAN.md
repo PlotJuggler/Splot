@@ -1,0 +1,703 @@
+# Splot Implementation Plan
+
+This document provides a detailed implementation plan with milestones for the Splot plotting library.
+
+---
+
+## Overview
+
+The implementation is divided into **5 phases** with **17 milestones**. Each milestone produces working, testable code with documentation, examples, and benchmarks.
+
+### Phase Summary
+
+| Phase | Focus | Milestones |
+|-------|-------|------------|
+| **1. Foundation** | Project setup, Sokol, basic rendering | M1.1 - M1.4 |
+| **2. Core Visuals** | Curves, axes, text, grid | M2.1 - M2.4 |
+| **3. Interaction** | Zoom, pan, mouse tracking | M3.1 - M3.3 |
+| **4. Features** | Legend, markers, export | M4.1 - M4.3 |
+| **5. Integration** | Qt backend, WASM, optimization | M5.1 - M5.3 |
+
+---
+
+# Phase 1: Foundation
+
+## Milestone 1.1: Project Scaffolding
+
+**Goal:** Set up the project structure, build system, and dependencies.
+
+### Tasks
+
+- [ ] Create CMake project structure
+  ```
+  splot/
+  ├── CMakeLists.txt
+  ├── conanfile.py
+  ├── include/splot/
+  ├── src/
+  ├── examples/
+  ├── benchmarks/
+  └── tests/
+  ```
+- [ ] Configure Conan for dependency management
+- [ ] Integrate Sokol headers (sokol_gfx.h, sokol_app.h, sokol_glue.h)
+- [ ] Set up sokol_fontstash.h for text rendering
+- [ ] Add cglm for math operations
+- [ ] Configure compiler flags (C++17, warnings as errors)
+- [ ] Set up basic CI (GitHub Actions) for Linux build
+
+### Deliverables
+
+| Type | Description |
+|------|-------------|
+| **Documentation** | Update CLAUDE.md with build commands; create BUILD.md |
+| **Example** | `examples/01_window.cpp` - Empty window with Sokol |
+| **Benchmark** | N/A (no rendering yet) |
+| **Cleanup** | Ensure clean build with no warnings |
+
+### Acceptance Criteria
+
+- [ ] `cmake --build` succeeds on Linux
+- [ ] Window opens and closes cleanly
+- [ ] All dependencies resolved via Conan
+
+---
+
+## Milestone 1.2: Basic Rendering Pipeline
+
+**Goal:** Render colored triangles using Sokol shaders.
+
+### Tasks
+
+- [ ] Create `Renderer` class wrapping sokol_gfx
+- [ ] Implement shader compilation pipeline (GLSL 330 for desktop, GLSL ES 300 for WebGL, via sokol-shdc or manual)
+- [ ] Create vertex buffer management
+- [ ] Implement basic draw call abstraction
+- [ ] Add background color clearing
+- [ ] Implement viewport/scissor management
+
+### Deliverables
+
+| Type | Description |
+|------|-------------|
+| **Documentation** | Document shader pipeline in `docs/rendering.md` |
+| **Example** | `examples/02_triangle.cpp` - Colored triangle |
+| **Benchmark** | `benchmarks/bench_draw_calls.cpp` - Measure max triangles at 60fps |
+| **Cleanup** | Abstract platform-specific code behind interfaces |
+
+### Acceptance Criteria
+
+- [ ] Render 10,000 triangles at 60fps
+- [ ] Background color configurable
+- [ ] No GPU memory leaks (verify with validation layers)
+
+---
+
+## Milestone 1.3: Line Rendering with Fragment Shader AA
+
+**Goal:** High-quality antialiased line rendering using instanced quads.
+
+### Tasks
+
+- [ ] Implement line segment shader (vertex + fragment)
+  - Vertex: Expand line to quad based on width
+  - Fragment: Distance-based antialiasing (Gaussian falloff)
+- [ ] Create `LineRenderer` class
+  - Instanced rendering for batching
+  - Support for line width, color, alpha
+- [ ] Implement line strip rendering (connected segments)
+- [ ] Add line cap styles (butt, round, square)
+- [ ] Port antialiasing from Datoviz (`antialias.glsl`)
+
+### Shaders (from Datoviz analysis)
+
+```glsl
+// Fragment AA
+float compute_distance(float distance, float linewidth) {
+    float t = linewidth / 2.0 - antialias;
+    float border_distance = abs(distance) - t;
+    float alpha = exp(-(border_distance/antialias) * (border_distance/antialias));
+    return alpha;
+}
+```
+
+### Deliverables
+
+| Type | Description |
+|------|-------------|
+| **Documentation** | Document line rendering technique in `docs/lines.md` |
+| **Example** | `examples/03_lines.cpp` - Various line styles and widths |
+| **Benchmark** | `benchmarks/bench_lines.cpp` - 100K, 1M line segments |
+| **Cleanup** | Ensure consistent line appearance across zoom levels |
+
+### Acceptance Criteria
+
+- [ ] 100K line segments at 60fps
+- [ ] Smooth antialiasing at all line widths (1-10 pixels)
+- [ ] No visual artifacts at line joints
+
+---
+
+## Milestone 1.4: Min-Max Tree Decimation
+
+**Goal:** Implement the core data structure for handling millions of points efficiently.
+
+### Tasks
+
+- [ ] Implement `MinMaxTree` class
+  - Array-based binary tree layout (cache-efficient)
+  - Store (min, max) Y values per node
+  - O(log n) range queries
+  - O(log n) append for streaming
+- [ ] Create `DecimatedSeries` wrapper
+  - Connects raw data to MinMaxTree
+  - Returns vertical lines (min→max) per pixel column
+- [ ] Implement incremental updates for streaming data
+- [ ] Add unit tests for tree operations
+
+### Data Structure
+
+```cpp
+class MinMaxTree {
+    // Array layout: [root, left, right, ll, lr, rl, rr, ...]
+    struct Node { float min, max; };
+    std::vector<Node> nodes_;
+
+    void append(float y);                    // O(log n)
+    void query(float x0, float x1,           // O(log n)
+               float& min, float& max) const;
+};
+```
+
+### Deliverables
+
+| Type | Description |
+|------|-------------|
+| **Documentation** | Document Min-Max Tree in `docs/decimation.md` with diagrams |
+| **Example** | `examples/04_decimation.cpp` - Visualize decimation effect |
+| **Benchmark** | `benchmarks/bench_minmax.cpp` - Query/append with 1M, 10M points |
+| **Cleanup** | Optimize memory layout for cache efficiency |
+
+### Acceptance Criteria
+
+- [ ] Query 10M points in <1ms
+- [ ] Append 100K points/second without frame drops
+- [ ] Memory overhead < 2x raw data size
+
+---
+
+# Phase 2: Core Visuals
+
+## Milestone 2.1: Coordinate System and ScaleMap
+
+**Goal:** Implement data-to-pixel coordinate transformations.
+
+### Tasks
+
+- [ ] Implement `ScaleMap` class
+  - `transform(double data) → double pixel`
+  - `invTransform(double pixel) → double data`
+  - Support for inverted axes
+- [ ] Create `PlotArea` class
+  - Manages canvas rect, margins
+  - Holds X and Y ScaleMaps
+- [ ] Implement auto-scaling from data bounds
+- [ ] Add manual scale bounds API
+
+### Deliverables
+
+| Type | Description |
+|------|-------------|
+| **Documentation** | Document coordinate system in `docs/coordinates.md` |
+| **Example** | `examples/05_coordinates.cpp` - Show coordinate transformation |
+| **Benchmark** | `benchmarks/bench_transform.cpp` - 10M transforms/second target |
+| **Cleanup** | Ensure numerical stability at extreme zoom |
+
+### Acceptance Criteria
+
+- [ ] Correct round-trip: `invTransform(transform(x)) ≈ x`
+- [ ] Handle extreme ranges (1e-15 to 1e15)
+- [ ] No visual jitter during zoom/pan
+
+---
+
+## Milestone 2.2: Curve Rendering
+
+**Goal:** Render data series as curves with multiple styles.
+
+### Tasks
+
+- [ ] Implement `PlotCurve` class
+  - Connects to `PlotSeriesData` interface
+  - Uses `MinMaxTree` for decimation
+  - Renders via `LineRenderer`
+- [ ] Implement curve styles:
+  - [ ] Lines (connected segments)
+  - [ ] Dots (SDF circles in fragment shader)
+  - [ ] LinesAndDots
+  - [ ] Steps / StepsInverted
+  - [ ] Sticks
+- [ ] Add curve attributes (color, width, visibility)
+- [ ] Implement SDF marker rendering for dots
+
+### SDF Markers (from Datoviz)
+
+```glsl
+float marker_disc(vec2 P, float size) {
+    return length(P) - size / 2.0;
+}
+```
+
+### Deliverables
+
+| Type | Description |
+|------|-------------|
+| **Documentation** | Document curve styles in `docs/curves.md` |
+| **Example** | `examples/06_curves.cpp` - All curve styles side by side |
+| **Benchmark** | `benchmarks/bench_curves.cpp` - 1M points, all styles |
+| **Cleanup** | Ensure consistent appearance across styles |
+
+### Acceptance Criteria
+
+- [ ] 1M points rendered at 50fps for Lines style
+- [ ] All 6 curve styles implemented
+- [ ] Smooth dots at all sizes (2-20 pixels)
+
+---
+
+## Milestone 2.3: Axis System
+
+**Goal:** Render axes with tick marks and labels.
+
+### Tasks
+
+- [ ] Implement `ScaleEngine` for tick calculation
+  - Major and minor tick positions
+  - "Nice" numbers algorithm
+  - Handle edge cases (zero range, negative values)
+- [ ] Implement `ScaleDraw` for axis rendering
+  - Tick marks (major/minor)
+  - Tick labels using sokol_fontstash
+  - Axis title
+- [ ] Create `Axis` class combining engine + draw
+- [ ] Support 4 axis positions (left, right, top, bottom)
+- [ ] Implement date/time formatting for time series
+
+### Deliverables
+
+| Type | Description |
+|------|-------------|
+| **Documentation** | Document axis system in `docs/axes.md` |
+| **Example** | `examples/07_axes.cpp` - Plot with all 4 axes |
+| **Benchmark** | `benchmarks/bench_text.cpp` - Text rendering performance |
+| **Cleanup** | Ensure tick labels don't overlap |
+
+### Acceptance Criteria
+
+- [ ] Automatic tick spacing based on axis length
+- [ ] Labels render crisply at all DPI
+- [ ] Date/time formatting works correctly
+
+---
+
+## Milestone 2.4: Grid Lines
+
+**Goal:** Render grid aligned to axis ticks.
+
+### Tasks
+
+- [ ] Implement `PlotGrid` class
+  - Uses tick positions from `ScaleEngine`
+  - Major and minor grid lines
+  - Configurable style (solid, dashed, dotted)
+- [ ] Add grid line color and alpha configuration
+- [ ] Ensure grid renders behind curves (z-ordering)
+- [ ] Implement dashed line rendering in shader
+
+### Deliverables
+
+| Type | Description |
+|------|-------------|
+| **Documentation** | Update `docs/axes.md` with grid section |
+| **Example** | `examples/08_grid.cpp` - Various grid styles |
+| **Benchmark** | Included in curve benchmarks (grid overhead) |
+| **Cleanup** | Optimize grid rendering (reuse axis calculations) |
+
+### Acceptance Criteria
+
+- [ ] Grid aligns perfectly with axis ticks
+- [ ] Dashed/dotted lines render correctly
+- [ ] Grid adds <1ms to frame time
+
+---
+
+# Phase 3: Interaction
+
+## Milestone 3.1: Mouse Wheel Zoom
+
+**Goal:** Zoom in/out centered on cursor position.
+
+### Tasks
+
+- [ ] Implement `PlotMagnifier` class
+  - Capture mouse wheel events
+  - Calculate zoom center from cursor position
+  - Update ScaleMap bounds
+- [ ] Support zoom modes:
+  - [ ] BOTH_AXES (uniform)
+  - [ ] X_AXIS only
+  - [ ] Y_AXIS only
+- [ ] Add configurable zoom factor per wheel step
+- [ ] Implement zoom limits (min/max scale)
+- [ ] Add keyboard shortcuts (Ctrl+Plus/Minus)
+
+### Deliverables
+
+| Type | Description |
+|------|-------------|
+| **Documentation** | Document interaction in `docs/interaction.md` |
+| **Example** | `examples/09_zoom.cpp` - Interactive zoom demo |
+| **Benchmark** | Measure zoom responsiveness (target <20ms) |
+| **Cleanup** | Ensure smooth zoom animation |
+
+### Acceptance Criteria
+
+- [ ] Zoom centers on cursor position
+- [ ] Zoom responds within 20ms
+- [ ] No visual artifacts during rapid zooming
+
+---
+
+## Milestone 3.2: Panning
+
+**Goal:** Click and drag to pan the view.
+
+### Tasks
+
+- [ ] Implement `PlotPanner` class
+  - Capture mouse drag events
+  - Calculate pan delta in data coordinates
+  - Update ScaleMap bounds
+- [ ] Support configurable mouse buttons:
+  - [ ] Middle mouse (default)
+  - [ ] Ctrl + Left mouse
+  - [ ] Left mouse (configurable)
+- [ ] Add pan limits (optional bounds)
+- [ ] Implement pan cursor feedback
+
+### Deliverables
+
+| Type | Description |
+|------|-------------|
+| **Documentation** | Update `docs/interaction.md` with panning |
+| **Example** | `examples/10_pan.cpp` - Pan and zoom combined |
+| **Benchmark** | Measure pan responsiveness with large datasets |
+| **Cleanup** | Ensure pan + zoom work together smoothly |
+
+### Acceptance Criteria
+
+- [ ] Pan responds within 20ms
+- [ ] Works with 1M+ points without lag
+- [ ] Pan limits respected
+
+---
+
+## Milestone 3.3: Rectangle Zoom and Crosshair
+
+**Goal:** Rectangle selection for zoom; cursor tracking with crosshair.
+
+### Tasks
+
+- [ ] Implement `PlotZoomer` class
+  - Rubber band rectangle during selection
+  - Zoom to selected region on release
+  - Minimum selection size threshold
+- [ ] Implement `CurveTracker` class
+  - Vertical line following cursor X
+  - Show curve values at cursor position
+  - Point markers on each curve
+- [ ] Add tracker display modes:
+  - [ ] LINE_ONLY
+  - [ ] VALUE
+  - [ ] VALUE_NAME
+
+### Deliverables
+
+| Type | Description |
+|------|-------------|
+| **Documentation** | Update `docs/interaction.md` with zoomer and tracker |
+| **Example** | `examples/11_tracker.cpp` - Full interaction demo |
+| **Benchmark** | Measure tracker update rate (target 60fps) |
+| **Cleanup** | Ensure tracker text doesn't overlap |
+
+### Acceptance Criteria
+
+- [ ] Rubber band visible during selection
+- [ ] Tracker follows cursor smoothly
+- [ ] Value lookup is O(log n) via binary search
+
+---
+
+# Phase 4: Features
+
+## Milestone 4.1: Legend
+
+**Goal:** In-canvas legend with curve visibility toggle.
+
+### Tasks
+
+- [ ] Implement `PlotLegend` class
+  - Render inside canvas area
+  - List curve names with color indicators
+  - Click to toggle curve visibility
+- [ ] Add legend positioning (corners, custom)
+- [ ] Implement legend appearance:
+  - Background with border
+  - Font size configuration
+  - Collapse/expand button
+- [ ] Support draggable legend position
+
+### Deliverables
+
+| Type | Description |
+|------|-------------|
+| **Documentation** | Document legend in `docs/legend.md` |
+| **Example** | `examples/12_legend.cpp` - Multi-curve plot with legend |
+| **Benchmark** | Measure legend rendering overhead |
+| **Cleanup** | Ensure legend doesn't obscure data |
+
+### Acceptance Criteria
+
+- [ ] Legend updates when curves added/removed
+- [ ] Click toggles visibility correctly
+- [ ] Legend renders crisply at all DPI
+
+---
+
+## Milestone 4.2: Markers and Annotations
+
+**Goal:** Point markers, line markers, and text labels.
+
+### Tasks
+
+- [ ] Implement `PlotMarker` class
+  - Vertical/horizontal lines at data positions
+  - Point markers with symbols
+  - Line styles (solid, dashed, dotted)
+- [ ] Implement `PlotText` class
+  - Text labels at data positions
+  - Background fill with alpha
+  - Alignment options
+- [ ] Add marker symbols:
+  - [ ] Circle, Square, Diamond
+  - [ ] Triangle, Cross, Plus
+
+### Deliverables
+
+| Type | Description |
+|------|-------------|
+| **Documentation** | Document markers in `docs/markers.md` |
+| **Example** | `examples/13_markers.cpp` - Various marker types |
+| **Benchmark** | Measure marker rendering with 1000 markers |
+| **Cleanup** | Ensure consistent marker appearance |
+
+### Acceptance Criteria
+
+- [ ] Markers render at correct data positions
+- [ ] Text labels readable at all zoom levels
+- [ ] 1000 markers don't impact frame rate
+
+---
+
+## Milestone 4.3: Export
+
+**Goal:** Export plot to image files.
+
+### Tasks
+
+- [ ] Implement `PlotRenderer` class
+  - Render to offscreen framebuffer
+  - Configurable output resolution
+- [ ] Add export formats:
+  - [ ] PNG (via stb_image_write)
+  - [ ] JPEG (via stb_image_write)
+- [ ] Implement copy to clipboard (platform-specific)
+- [ ] Add SVG export (vector graphics)
+
+### Deliverables
+
+| Type | Description |
+|------|-------------|
+| **Documentation** | Document export in `docs/export.md` |
+| **Example** | `examples/14_export.cpp` - Export to various formats |
+| **Benchmark** | Measure export time for high-resolution images |
+| **Cleanup** | Ensure exported images match screen rendering |
+
+### Acceptance Criteria
+
+- [ ] PNG/JPEG export works correctly
+- [ ] High-DPI export (4K resolution)
+- [ ] Export completes in <1 second
+
+---
+
+# Phase 5: Integration
+
+## Milestone 5.1: Qt Backend
+
+**Goal:** Integrate Splot into Qt applications.
+
+### Tasks
+
+- [ ] Create `QSplotWidget` (QWidget subclass)
+  - Initialize Sokol with Qt's OpenGL context
+  - Forward Qt events to Splot
+  - Handle resize/DPI changes
+- [ ] Implement `QSplotOpenGLWidget` (QOpenGLWidget subclass)
+- [ ] Add Qt signal/slot integration:
+  - `rangeChanged()`
+  - `curveClicked()`
+- [ ] Create Qt-style property API
+
+### Deliverables
+
+| Type | Description |
+|------|-------------|
+| **Documentation** | Document Qt integration in `docs/qt.md` |
+| **Example** | `examples/qt/` - Qt application with Splot |
+| **Benchmark** | Compare performance with/without Qt |
+| **Cleanup** | Ensure clean separation of core and Qt code |
+
+### Acceptance Criteria
+
+- [ ] Works in QWidget and QOpenGLWidget
+- [ ] No performance regression vs native Sokol
+- [ ] Qt Designer plugin (optional)
+
+---
+
+## Milestone 5.2: WebAssembly Build
+
+**Goal:** Compile and run Splot in web browsers.
+
+### Tasks
+
+- [ ] Configure Emscripten build
+  - CMake toolchain file
+  - WebGL2 backend
+  - HTML shell template
+- [ ] Optimize WASM bundle size
+  - Dead code elimination
+  - Compression
+- [ ] Implement touch input support
+- [ ] Add JavaScript API for web integration
+- [ ] Test in major browsers (Chrome, Firefox, Safari)
+
+### Deliverables
+
+| Type | Description |
+|------|-------------|
+| **Documentation** | Document WASM build in `docs/wasm.md` |
+| **Example** | `examples/web/` - Web demo with 1M points |
+| **Benchmark** | Compare WASM vs native performance |
+| **Cleanup** | Minimize bundle size (<500KB gzipped target) |
+
+### Acceptance Criteria
+
+- [ ] Runs in Chrome, Firefox, Safari
+- [ ] 1M points at 30fps in browser
+- [ ] Touch zoom/pan works on mobile
+
+---
+
+## Milestone 5.3: Performance Optimization
+
+**Goal:** Meet all performance targets with streaming data.
+
+### Tasks
+
+- [ ] Implement dirty tracking (Dual pattern from Datoviz)
+  - Track modified data ranges
+  - Upload only changed portions to GPU
+- [ ] Add streaming data optimizations
+  - Ring buffer support
+  - Async GPU uploads
+- [ ] Profile and optimize hot paths
+- [ ] Implement multi-curve batching
+  - Combine curves with same style into single draw call
+- [ ] Add memory pooling for allocations
+
+### Deliverables
+
+| Type | Description |
+|------|-------------|
+| **Documentation** | Document optimizations in `docs/performance.md` |
+| **Example** | `examples/15_streaming.cpp` - Real-time streaming demo |
+| **Benchmark** | Full benchmark suite against targets |
+| **Cleanup** | Remove debug code, optimize release build |
+
+### Acceptance Criteria
+
+| Metric | Target | Verified |
+|--------|--------|----------|
+| Points per curve | 1,000,000+ | [ ] |
+| Frame time | <20ms | [ ] |
+| Zoom/pan latency | <20ms | [ ] |
+| Streaming rate | 100K pts/sec | [ ] |
+| Memory overhead | <2x data | [ ] |
+
+---
+
+# Summary
+
+## Milestone Checklist
+
+| Milestone | Description | Status |
+|-----------|-------------|--------|
+| **M1.1** | Project Scaffolding | [ ] |
+| **M1.2** | Basic Rendering Pipeline | [ ] |
+| **M1.3** | Line Rendering with AA | [ ] |
+| **M1.4** | Min-Max Tree Decimation | [ ] |
+| **M2.1** | Coordinate System | [ ] |
+| **M2.2** | Curve Rendering | [ ] |
+| **M2.3** | Axis System | [ ] |
+| **M2.4** | Grid Lines | [ ] |
+| **M3.1** | Mouse Wheel Zoom | [ ] |
+| **M3.2** | Panning | [ ] |
+| **M3.3** | Rectangle Zoom + Crosshair | [ ] |
+| **M4.1** | Legend | [ ] |
+| **M4.2** | Markers and Annotations | [ ] |
+| **M4.3** | Export | [ ] |
+| **M5.1** | Qt Backend | [ ] |
+| **M5.2** | WebAssembly Build | [ ] |
+| **M5.3** | Performance Optimization | [ ] |
+
+## Dependencies Between Milestones
+
+```
+M1.1 → M1.2 → M1.3 → M2.2
+         ↓
+       M1.4 → M2.2
+
+M2.1 → M2.2 → M2.3 → M2.4
+         ↓
+       M3.1 → M3.2 → M3.3
+
+M2.2 → M4.1
+M2.2 → M4.2
+M2.2 → M4.3
+
+M3.3 → M5.1
+M3.3 → M5.2
+M5.1 + M5.2 → M5.3
+```
+
+## Estimated Order of Completion
+
+1. M1.1 → M1.2 → M1.3 → M1.4 (Foundation complete)
+2. M2.1 → M2.2 (First visible curves!)
+3. M3.1 → M3.2 (Interactive!)
+4. M2.3 → M2.4 (Proper plot appearance)
+5. M3.3 (Full interaction)
+6. M4.1 → M4.2 → M4.3 (Features)
+7. M5.1 → M5.2 → M5.3 (Integration and optimization)
