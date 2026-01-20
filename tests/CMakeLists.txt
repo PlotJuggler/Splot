@@ -1,0 +1,23 @@
+# Tests CMakeLists.txt
+
+# Tests will be added as features are implemented
+# For now, create a placeholder test
+
+# Find or fetch Google Test
+include(FetchContent)
+FetchContent_Declare(
+    googletest
+    GIT_REPOSITORY https://github.com/google/googletest.git
+    GIT_TAG v1.14.0
+    GIT_SHALLOW TRUE
+)
+# Prevent GoogleTest from overriding compiler/linker options
+set(gtest_force_shared_crt ON CACHE BOOL "" FORCE)
+FetchContent_MakeAvailable(googletest)
+
+include(GoogleTest)
+
+# Placeholder test to verify test infrastructure works
+add_executable(test_placeholder test_placeholder.cpp)
+target_link_libraries(test_placeholder PRIVATE GTest::gtest_main splot)
+gtest_discover_tests(test_placeholder)

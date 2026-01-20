@@ -1,0 +1,22 @@
+{
+  "name": "splot",
+  "version": "1.0.0",
+  "description":
+      "A high-performance 2D plotting library for real-time visualization of millions of data points.",
+  "main": "index.js",
+  "directories": {
+    "doc": "docs",
+    "example": "examples",
+    "test": "tests"
+  },
+  "scripts": {
+    "test": "echo \"Error: no test specified\" && exit 1"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "type": "commonjs",
+  "devDependencies": {
+    "puppeteer": "^24.35.0"
+  }
+}

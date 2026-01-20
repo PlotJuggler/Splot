@@ -1,0 +1,27 @@
+# Benchmarks CMakeLists.txt
+
+# Helper function to create benchmark executables
+function(add_splot_benchmark name)
+    add_executable(${name} ${name}.cpp)
+    target_link_libraries(${name} PRIVATE splot ${SOKOL_PLATFORM_LIBS})
+
+    # Sokol requires specific defines per platform
+    if(EMSCRIPTEN)
+        target_compile_definitions(${name} PRIVATE SOKOL_GLES3)
+        set_target_properties(${name} PROPERTIES SUFFIX ".html")
+        target_link_options(${name} PRIVATE
+            "-sUSE_WEBGL2=1"
+            "-sFULL_ES3=1"
+            "--shell-file=${CMAKE_SOURCE_DIR}/examples/shell.html"
+        )
+    elseif(CMAKE_SYSTEM_NAME STREQUAL "Linux")
+        target_compile_definitions(${name} PRIVATE SOKOL_GLCORE)
+    elseif(CMAKE_SYSTEM_NAME STREQUAL "Darwin")
+        target_compile_definitions(${name} PRIVATE SOKOL_METAL)
+    elseif(WIN32)
+        target_compile_definitions(${name} PRIVATE SOKOL_D3D11)
+    endif()
+endfunction()
+
+# Benchmark: Draw calls performance
+add_splot_benchmark(bench_draw_calls)

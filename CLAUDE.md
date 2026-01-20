@@ -45,8 +45,66 @@ Based on Datoviz analysis (see `RESEARCH.md` Appendix A), implement:
 
 **Rejected**: NanoVG, Skia, ImPlot (see `RESEARCH.md` Appendix D), bgfx (more complex than needed, see `RESEARCH.md` Final Recommendation)
 
+### Coding Guidelines
+
+**PIMPL Pattern**: Use the PIMPL (Pointer to Implementation) idiom when practical to:
+- Keep dependencies private and out of public headers
+- Improve ABI compatibility for library consumers
+- Reduce compile times by hiding implementation details
+
+Example:
+```cpp
+// splot/renderer.h (public header)
+class Renderer {
+public:
+    Renderer();
+    ~Renderer();
+    void draw();
+private:
+    struct Impl;
+    std::unique_ptr<Impl> impl_;
+};
+
+// renderer.cpp (implementation)
+struct Renderer::Impl {
+    sg_pipeline pipeline;  // Sokol types hidden from users
+    // ...
+};
+```
+
+**When to use PIMPL:**
+- Public API classes (Renderer, PlotCurve, etc.)
+- Classes with complex dependencies (Sokol, platform-specific code)
+
+**When NOT to use PIMPL:**
+- Internal implementation classes
+- Performance-critical hot paths (PIMPL adds indirection)
+- Simple value types
+
+## Build Commands
+
+Quick reference for building and testing (see `BUILD.md` for full details):
+
+```bash
+# Native build (Linux/macOS/Windows)
+mkdir build && cd build
+cmake .. -DCMAKE_BUILD_TYPE=Release
+cmake --build . -j$(nproc)
+ctest --output-on-failure
+
+# Run example
+./examples/01_window
+
+# WASM build
+mkdir build-wasm && cd build-wasm
+emcmake cmake .. -DCMAKE_BUILD_TYPE=Release
+cmake --build . -j$(nproc)
+# Serve with: python3 -m http.server 8080
+```
+
 ## Key Documentation
 
+- `BUILD.md` - Complete build instructions for all platforms
 - `PLOT_REQUIREMENTS.md` - Full feature requirements (derived from Qwt usage in PlotJuggler)
 - `RESEARCH.md` - Backend research, Datoviz analysis, dependency decisions
 - `IMPLEMENTATION_PLAN.md` - Detailed milestone plan with tasks and acceptance criteria
@@ -166,6 +224,49 @@ For this project, TDD is especially valuable:
 | Performance | Benchmark suite (automated) |
 | Data structures | Unit tests |
 | Interaction | Manual testing + integration tests |
+
+### WASM Visual Testing with Puppeteer
+
+Use Puppeteer for automated screenshot testing of WASM examples. This captures browser console errors and WebGL issues that wouldn't appear in command-line builds.
+
+**Setup:**
+```bash
+npm install  # Puppeteer is a dev dependency
+```
+
+**Take a screenshot:**
+```bash
+# Start server in one terminal
+cd build-wasm/examples && python3 -m http.server 8080
+
+# Take screenshot in another terminal
+node scripts/screenshot.js http://localhost:8080/02_triangle.html /tmp/screenshot.png
+```
+
+**What it captures:**
+- Screenshot of the rendered page
+- Browser console logs (errors, warnings, info)
+- WebGL shader compilation errors
+- JavaScript exceptions
+
+**Common WASM issues detected this way:**
+- `#version directive must occur on the first line` - GLES3 shaders can't have leading newlines
+- `Failed to compile shader` - Check console for GLSL syntax errors
+- Blank screen with correct background - Shader compiled but pipeline/binding issue
+
+**Shader gotcha for GLES3/WebGL2:**
+```cpp
+// WRONG - has leading newline before #version
+static const char* shader = R"(
+#version 300 es
+...
+)";
+
+// CORRECT - #version on first line
+static const char* shader = R"(#version 300 es
+...
+)";
+```
 
 ### Built-in Commands
 

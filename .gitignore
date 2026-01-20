@@ -1,0 +1,52 @@
+# Build directories
+build/
+build-*/
+cmake-build-*/
+out/
+
+# Node.js
+node_modules/
+
+# Reference/analysis code (not part of Splot)
+datoviz-analysis/
+
+# IDE/Editor caches
+.cache/
+
+# IDE
+.idea/
+.vscode/
+*.swp
+*.swo
+*~
+
+# CMake
+CMakeFiles/
+CMakeCache.txt
+cmake_install.cmake
+compile_commands.json
+CTestTestfile.cmake
+Testing/
+_deps/
+
+# Compiled files
+*.o
+*.obj
+*.a
+*.lib
+*.so
+*.dylib
+*.dll
+*.exe
+
+# Conan
+conanbuildinfo.*
+conaninfo.txt
+graph_info.json
+conan.lock
+
+# macOS
+.DS_Store
+
+# Windows
+Thumbs.db

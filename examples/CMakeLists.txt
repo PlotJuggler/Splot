@@ -1,0 +1,33 @@
+# Examples CMakeLists.txt
+
+# Helper function to create example executables
+function(add_splot_example name)
+    add_executable(${name} ${name}.cpp)
+    target_link_libraries(${name} PRIVATE splot ${SOKOL_PLATFORM_LIBS})
+
+    # Sokol requires specific defines per platform
+    if(EMSCRIPTEN)
+        # WebGL2 uses GLES3 backend in Sokol
+        target_compile_definitions(${name} PRIVATE SOKOL_GLES3)
+        # Generate HTML file alongside WASM/JS
+        set_target_properties(${name} PROPERTIES SUFFIX ".html")
+        # Emscripten link flags for the example
+        target_link_options(${name} PRIVATE
+            "-sUSE_WEBGL2=1"
+            "-sFULL_ES3=1"
+            "--shell-file=${CMAKE_CURRENT_SOURCE_DIR}/shell.html"
+        )
+    elseif(CMAKE_SYSTEM_NAME STREQUAL "Linux")
+        target_compile_definitions(${name} PRIVATE SOKOL_GLCORE)
+    elseif(CMAKE_SYSTEM_NAME STREQUAL "Darwin")
+        target_compile_definitions(${name} PRIVATE SOKOL_METAL)
+    elseif(WIN32)
+        target_compile_definitions(${name} PRIVATE SOKOL_D3D11)
+    endif()
+endfunction()
+
+# Example 01: Basic window with Sokol
+add_splot_example(01_window)
+
+# Example 02: Colored triangle with Renderer class
+add_splot_example(02_triangle)
