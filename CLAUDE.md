@@ -90,6 +90,109 @@ When the user says "commit", do NOT commit directly. Instead:
 3. **Only commit if the reviewer approves**
 4. If the reviewer finds issues, fix them first, then re-review
 
+---
+
+## Meta-Optimization: Effective Claude Code Usage
+
+Best practices for working efficiently on this project with Claude Code.
+
+### Planning First
+
+- **Always plan before coding**. Use plan mode (shift+tab twice) for complex tasks
+- Time invested in planning saves ~3x in follow-up corrections
+- For multi-step milestones, create a checklist with TodoWrite before starting
+
+### Context Management
+
+- **One chat ≈ one task**. Use `/clear` between different tasks
+- Monitor context with `/context` command - don't wait until hitting 0%
+- Use `/compact` strategically to preserve important context
+- Delegate exploratory work to subagents to preserve main context
+
+### Parallel Development with Git Worktrees
+
+For working on multiple milestones simultaneously:
+
+```bash
+# Create isolated worktrees for parallel Claude sessions
+git worktree add ../splot-m1.3-lines m1.3-line-rendering
+git worktree add ../splot-m1.4-minmax m1.4-minmax-tree
+
+# Each worktree gets its own Claude Code session
+# Changes don't interfere with each other
+```
+
+**When to parallelize:**
+- Independent milestones (e.g., M1.3 Line Rendering + M1.4 MinMax Tree)
+- Writing code + writing tests (separate agents)
+- Implementation + documentation
+
+**When NOT to parallelize:**
+- Tasks with dependencies (e.g., M2.2 depends on M1.3)
+- Shared files that would cause merge conflicts
+
+### Subagent Strategy
+
+Use subagents to preserve main context:
+
+| Task Type | Subagent? | Reason |
+|-----------|-----------|--------|
+| Code exploration | ✅ Yes | Keeps exploration out of main context |
+| Code review | ✅ Yes | Independent verification |
+| Research/web search | ✅ Yes | Large context, single result needed |
+| Implementation | ❌ No | Needs full project context |
+| Debugging | ❌ No | Iterative, needs history |
+
+**Example subagent delegation:**
+```
+"Use a subagent to research WebGL2 line rendering techniques and summarize the best approach"
+"Spawn a code-review subagent to verify the MinMaxTree implementation is correct"
+```
+
+### Test-Driven Development
+
+For this project, TDD is especially valuable:
+
+1. **Write benchmark first** - Define performance target (e.g., 1M points < 20ms)
+2. **Write failing test** - Test the interface before implementation
+3. **Implement** - Let Claude write code to pass tests
+4. **Verify behavior, not code** - Trust tests over code review
+
+### Verification Strategy
+
+| Component | Verification Method |
+|-----------|-------------------|
+| Rendering | Visual inspection (screenshot comparison) |
+| Performance | Benchmark suite (automated) |
+| Data structures | Unit tests |
+| Interaction | Manual testing + integration tests |
+
+### Built-in Commands
+
+| Command | When to Use |
+|---------|-------------|
+| `/clear` | Between tasks, after completing a milestone |
+| `/compact` | When context is filling up mid-task |
+| `/context` | Check remaining context capacity |
+| `TodoWrite` | Track multi-step tasks, don't lose items |
+
+### Project Commands (in `.claude/commands/`)
+
+| Command | Purpose |
+|---------|---------|
+| `/project:start-milestone M1.3` | Set up branch, create task checklist, verify prerequisites |
+| `/project:complete-milestone M1.3` | Verify deliverables, run tests, prepare for commit |
+| `/project:parallel-work M1.3 M1.4` | Create git worktrees for parallel Claude sessions |
+| `/project:run-benchmarks` | Run benchmarks, compare against targets |
+| `/project:explore-codebase "query"` | Delegate exploration to subagent (preserves context) |
+
+### Session Naming
+
+When resuming sessions, use descriptive names:
+- `splot-m1.3-line-aa` (milestone + feature)
+- `splot-debug-webgl-artifacts` (purpose)
+- `splot-benchmark-optimization` (activity)
+
 ## Reference Code
 
 The `datoviz-analysis/` directory contains a cloned copy of Datoviz for studying high-performance GPU visualization techniques. Key files:
