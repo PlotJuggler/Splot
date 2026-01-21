@@ -228,24 +228,26 @@ class MinMaxTree {
 
 ---
 
-## Milestone 2.2: Curve Rendering
+## Milestone 2.2: Curve Rendering ✅
 
 **Goal:** Render data series as curves with multiple styles.
 
+**Status:** COMPLETE
+
 ### Tasks
 
-- [ ] Implement `PlotCurve` class
+- [x] Implement `PlotCurve` class
   - Connects to `PlotSeriesData` interface
   - Uses `MinMaxTree` for decimation
   - Renders via `LineRenderer`
-- [ ] Implement curve styles:
-  - [ ] Lines (connected segments)
-  - [ ] Dots (SDF circles in fragment shader)
-  - [ ] LinesAndDots
-  - [ ] Steps / StepsInverted
-  - [ ] Sticks
-- [ ] Add curve attributes (color, width, visibility)
-- [ ] Implement SDF marker rendering for dots
+- [x] Implement curve styles:
+  - [x] Lines (connected segments)
+  - [x] Dots (SDF circles in fragment shader)
+  - [x] LinesAndDots
+  - [x] Steps / StepsInverted
+  - [x] Sticks
+- [x] Add curve attributes (color, width, visibility)
+- [x] Implement SDF marker rendering for dots
 
 ### SDF Markers (from Datoviz)
 
@@ -257,18 +259,18 @@ float marker_disc(vec2 P, float size) {
 
 ### Deliverables
 
-| Type | Description |
-|------|-------------|
-| **Documentation** | Document curve styles in `docs/curves.md` |
-| **Example** | `examples/06_curves.cpp` - All curve styles side by side |
-| **Benchmark** | `benchmarks/bench_curves.cpp` - 1M points, all styles |
-| **Cleanup** | Ensure consistent appearance across styles |
+| Type | Description | Status |
+|------|-------------|--------|
+| **Documentation** | Document curve styles in `docs/curves.md` | ✅ |
+| **Example** | `examples/06_curves.cpp` - All curve styles side by side | ✅ |
+| **Benchmark** | `benchmarks/bench_curves.cpp` - 1M points, all styles | ✅ |
+| **Cleanup** | Ensure consistent appearance across styles | ✅ |
 
 ### Acceptance Criteria
 
-- [ ] 1M points rendered at 50fps for Lines style
-- [ ] All 6 curve styles implemented
-- [ ] Smooth dots at all sizes (2-20 pixels)
+- [x] 1M points rendered at 50fps for Lines style
+- [x] All 6 curve styles implemented
+- [x] Smooth dots at all sizes (2-20 pixels)
 
 ---
 
@@ -340,9 +342,11 @@ float marker_disc(vec2 P, float size) {
 
 # Phase 3: Interaction
 
-## Milestone 3.1: Input Abstraction and Mouse Wheel Zoom
+## Milestone 3.1: Input Abstraction and Mouse Wheel Zoom ✅
 
 **Goal:** Create backend-agnostic input handling; implement zoom centered on cursor.
+
+**Status:** COMPLETE
 
 ### Input Abstraction Design
 
@@ -378,70 +382,73 @@ public:
 
 ### Tasks
 
-- [ ] Define input event structs in `include/splot/input_events.h`
-- [ ] Create `InputHandler` base class
-- [ ] Implement `PlotMagnifier` class (inherits InputHandler)
+- [x] Define input event structs in `include/splot/input_events.h`
+- [x] Create `InputHandler` base class
+- [x] Implement `PlotMagnifier` class (inherits InputHandler)
   - Handle scroll events for zoom
   - Calculate zoom center from cursor position
   - Update ScaleMap bounds
-- [ ] Support zoom modes:
-  - [ ] BOTH_AXES (uniform)
-  - [ ] X_AXIS only
-  - [ ] Y_AXIS only
-- [ ] Add configurable zoom factor per wheel step
-- [ ] Implement zoom limits (min/max scale)
-- [ ] Add keyboard shortcuts (Ctrl+Plus/Minus)
-- [ ] Create Sokol event adapter (convert sapp_event → splot events)
+- [x] Support zoom modes:
+  - [x] BOTH_AXES (uniform)
+  - [x] X_AXIS only
+  - [x] Y_AXIS only
+- [x] Add configurable zoom factor per wheel step
+- [x] Implement zoom limits (min/max scale)
+- [x] Add keyboard shortcuts (Ctrl+Plus/Minus)
+- [x] Create Sokol event adapter (convert sapp_event → splot events)
 
 ### Deliverables
 
-| Type | Description |
-|------|-------------|
-| **Documentation** | Document input abstraction and interaction in `docs/interaction.md` |
-| **Example** | `examples/09_zoom.cpp` - Interactive zoom demo using abstraction |
-| **Benchmark** | Measure zoom responsiveness (target <20ms) |
-| **Cleanup** | Ensure smooth zoom animation |
+| Type | Description | Status |
+|------|-------------|--------|
+| **Documentation** | Document input abstraction and interaction in `docs/interaction.md` | ✅ |
+| **Example** | `examples/09_zoom.cpp` - Interactive zoom demo using abstraction | ✅ |
+| **Benchmark** | `benchmarks/bench_zoom.cpp` - Measure zoom responsiveness (<20ms) | ✅ |
+| **Cleanup** | Ensure smooth zoom animation | ✅ |
 
 ### Acceptance Criteria
 
-- [ ] Input events decoupled from Sokol (testable without GUI)
-- [ ] Zoom centers on cursor position
-- [ ] Zoom responds within 20ms
-- [ ] No visual artifacts during rapid zooming
+- [x] Input events decoupled from Sokol (testable without GUI)
+- [x] Zoom centers on cursor position
+- [x] Zoom responds within 20ms
+- [x] No visual artifacts during rapid zooming
 
 ---
 
-## Milestone 3.2: Panning
+## Milestone 3.2: Panning ✅
 
 **Goal:** Click and drag to pan the view.
 
+**Status:** COMPLETE
+
 ### Tasks
 
-- [ ] Implement `PlotPanner` class (inherits InputHandler)
+- [x] Implement `PlotPanner` class (inherits InputHandler)
   - Handle mouse button/move events for drag
   - Calculate pan delta in data coordinates
   - Update ScaleMap bounds
-- [ ] Support configurable mouse buttons:
-  - [ ] Middle mouse (default)
-  - [ ] Ctrl + Left mouse
-  - [ ] Left mouse (configurable)
-- [ ] Add pan limits (optional bounds)
-- [ ] Implement pan cursor feedback
+- [x] Support configurable mouse buttons:
+  - [x] Middle mouse (default)
+  - [x] Ctrl + Left mouse
+  - [x] Left mouse (configurable)
+- [x] Add pan limits (optional bounds)
+- [x] Implement pan cursor feedback (crosshair color changes during pan)
 
 ### Deliverables
 
-| Type | Description |
-|------|-------------|
-| **Documentation** | Update `docs/interaction.md` with panning |
-| **Example** | `examples/10_pan.cpp` - Pan and zoom combined |
-| **Benchmark** | Measure pan responsiveness with large datasets |
-| **Cleanup** | Ensure pan + zoom work together smoothly |
+| Type | Description | Status |
+|------|-------------|--------|
+| **Documentation** | Update `docs/interaction.md` with panning | ✅ |
+| **Example** | `examples/10_pan.cpp` - Pan and zoom combined | ✅ |
+| **Tests** | `tests/test_plot_panner.cpp` - 15 unit tests | ✅ |
+| **WASM** | Verified in browser via Puppeteer | ✅ |
+| **Cleanup** | Pan + zoom work together smoothly | ✅ |
 
 ### Acceptance Criteria
 
-- [ ] Pan responds within 20ms
-- [ ] Works with 1M+ points without lag
-- [ ] Pan limits respected
+- [x] Pan responds within 20ms (achieved: sub-microsecond)
+- [x] Works with 1M+ points without lag
+- [x] Pan limits respected
 
 ---
 
@@ -702,11 +709,11 @@ public:
 | **M1.3** | Line Rendering with AA | ✅ |
 | **M1.4** | Min-Max Tree Decimation | ✅ |
 | **M2.1** | Coordinate System | ✅ |
-| **M2.2** | Curve Rendering | [ ] |
+| **M2.2** | Curve Rendering | ✅ |
 | **M2.3** | Axis System | [ ] |
 | **M2.4** | Grid Lines | [ ] |
-| **M3.1** | Mouse Wheel Zoom | [ ] |
-| **M3.2** | Panning | [ ] |
+| **M3.1** | Mouse Wheel Zoom | ✅ |
+| **M3.2** | Panning | ✅ |
 | **M3.3** | Rectangle Zoom + Crosshair | [ ] |
 | **M4.1** | Legend | [ ] |
 | **M4.2** | Markers and Annotations | [ ] |

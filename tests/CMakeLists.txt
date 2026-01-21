@@ -46,3 +46,8 @@ gtest_discover_tests(test_plot_area)
 add_executable(test_plot_magnifier test_plot_magnifier.cpp)
 target_link_libraries(test_plot_magnifier PRIVATE GTest::gtest_main splot)
 gtest_discover_tests(test_plot_magnifier)
+
+# PlotPanner tests
+add_executable(test_plot_panner test_plot_panner.cpp)
+target_link_libraries(test_plot_panner PRIVATE GTest::gtest_main splot)
+gtest_discover_tests(test_plot_panner)

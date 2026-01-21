@@ -175,6 +175,7 @@ set(SPLOT_SOURCES
     src/curve_styles.cpp
     src/screenshot.cpp
     src/plot_magnifier.cpp
+    src/plot_panner.cpp
 )
 
 # macOS with Metal requires Objective-C++ compilation for files that include Sokol

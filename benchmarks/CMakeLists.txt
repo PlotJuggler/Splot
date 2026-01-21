@@ -45,3 +45,6 @@ target_link_libraries(bench_transform PRIVATE splot splot_warnings)
 # Benchmark: Zoom responsiveness (console-based, no Sokol)
 add_executable(bench_zoom bench_zoom.cpp)
 target_link_libraries(bench_zoom PRIVATE splot splot_warnings)
+
+# Benchmark: Curve rendering performance (M2.2)
+add_splot_benchmark(bench_curves)

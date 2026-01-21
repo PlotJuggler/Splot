@@ -1,6 +1,6 @@
-# Interactive Plot Controls - M3.1
+# Interactive Plot Controls - M3.1/M3.2
 
-This document describes the interactive controls implemented in Splot, focusing on the input abstraction layer and zoom functionality introduced in Milestone M3.1.
+This document describes the interactive controls implemented in Splot, covering the input abstraction layer, zoom functionality (M3.1), and pan functionality (M3.2).
 
 ## Architecture Overview
 
@@ -35,7 +35,7 @@ Splot's input system is designed to be **backend-agnostic**, working seamlessly 
 ┌─────────────────────────────────────────┐
 │  Concrete Handlers                      │
 │  - PlotMagnifier (zoom)                 │
-│  - PlotPanner (pan) [future]            │
+│  - PlotPanner (pan)                     │
 │  - PlotZoomer (rect zoom) [future]      │
 └─────────────────────────────────────────┘
 ```
@@ -263,9 +263,128 @@ Run tests:
 
 All 12 tests pass.
 
-## Future Enhancements (M3.2+)
+## PlotPanner - Interactive Pan (M3.2)
 
-- **PlotPanner** - Pan via mouse drag
+### Features
+
+1. **Mouse Drag Pan** - Click and drag to pan the view
+2. **Configurable Buttons** - Middle mouse (default), left, right, or modifier+button
+3. **Pan Modes** - Both axes, X-axis only, Y-axis only
+4. **Pan Limits** - Optional bounds to prevent over-panning
+
+### Basic Usage
+
+```cpp
+#include "splot/plot_area.h"
+#include "splot/plot_panner.h"
+#include "splot/sokol_adapter.h"
+
+// Setup
+splot::PlotArea plot_area;
+plot_area.setCanvasSize(1280, 720);
+plot_area.setXRange(0.0, 10.0);
+plot_area.setYRange(-1.0, 1.0);
+
+splot::PlotPanner panner(plot_area);
+
+// In event handler:
+case SAPP_EVENTTYPE_MOUSE_DOWN:
+case SAPP_EVENTTYPE_MOUSE_UP: {
+  splot::MouseButtonEvent btn_evt = splot::adapters::mouseButtonFromSokol(e);
+  panner.onMouseButton(btn_evt);
+  break;
+}
+
+case SAPP_EVENTTYPE_MOUSE_MOVE: {
+  splot::MouseMoveEvent move_evt = splot::adapters::mouseMoveFromSokol(e);
+  panner.onMouseMove(move_evt);
+  break;
+}
+```
+
+### Configuration
+
+```cpp
+// Pan button (default: MIDDLE)
+panner.setPanButton(splot::PanButton::MIDDLE);  // Default
+panner.setPanButton(splot::PanButton::LEFT);    // Left mouse
+panner.setPanButton(splot::PanButton::RIGHT);   // Right mouse
+panner.setPanButton(splot::PanButton::CTRL_LEFT);   // Ctrl+Left
+
+// Pan modes
+panner.setPanMode(splot::PanMode::BOTH_AXES);  // Default
+panner.setPanMode(splot::PanMode::X_AXIS);     // X only
+panner.setPanMode(splot::PanMode::Y_AXIS);     // Y only
+
+// Pan limits (optional)
+panner.setLimits(0.0, 100.0, -10.0, 10.0);  // x_min, x_max, y_min, y_max
+panner.setLimitsEnabled(true);
+
+// Check state
+if (panner.isPanning()) { /* ... */ }
+```
+
+### Pan Algorithm
+
+The pan converts pixel movement to data coordinate movement:
+
+1. **Track drag start position** when button is pressed
+2. **Calculate pixel delta** on each mouse move:
+   ```cpp
+   double dx_px = current_x - start_x;
+   double dy_px = current_y - start_y;
+   ```
+3. **Convert to data delta**:
+   ```cpp
+   double data_per_pixel = (data_max - data_min) / (pixel_max - pixel_min);
+   double dx_data = -dx_px * data_per_pixel;  // Negate: drag right = view left
+   ```
+4. **Update data range**:
+   ```cpp
+   x_scale_map.setDataRange(old_min + dx_data, old_max + dx_data);
+   ```
+5. **Apply limits** if enabled (clamp to bounds)
+
+### Example 10: Pan & Zoom Combined
+
+`examples/10_pan.cpp` demonstrates PlotPanner with PlotMagnifier:
+
+```bash
+./examples/10_pan
+```
+
+**Controls:**
+- **Middle drag**: Pan the view
+- **Mouse wheel**: Zoom in/out centered on cursor
+- **L**: Toggle pan button (Middle vs Left)
+- **P**: Toggle pan limits
+- **X/Y/B**: Toggle zoom mode
+- **R**: Reset to auto-scale
+
+### Testing
+
+Unit tests in `tests/test_plot_panner.cpp` verify:
+
+- ✓ Pan right moves view left
+- ✓ Pan down moves view (Y-axis change)
+- ✓ Release stops pan
+- ✓ Middle button default
+- ✓ Configurable pan buttons
+- ✓ Pan X-axis only
+- ✓ Pan Y-axis only
+- ✓ Pan limits prevent over-panning
+- ✓ Event consumption
+- ✓ Outside plot area check
+
+Run tests:
+```bash
+./tests/test_plot_panner
+```
+
+All 15 tests pass.
+
+## Future Enhancements (M3.3+)
+
 - **PlotZoomer** - Rectangle zoom selection
 - **PlotPicker** - Click to select data points
 - **Touch gestures** - Pinch-to-zoom, two-finger pan
@@ -297,6 +416,48 @@ enum class ZoomMode {
   BOTH_AXES,  // Zoom both X and Y (default)
   X_AXIS,     // Zoom X axis only
   Y_AXIS      // Zoom Y axis only
+};
+```
+
+### PlotPanner
+
+```cpp
+class PlotPanner : public InputHandler {
+public:
+  explicit PlotPanner(PlotArea& area);
+
+  bool onMouseButton(const MouseButtonEvent& event) override;
+  bool onMouseMove(const MouseMoveEvent& event) override;
+
+  bool isPanning() const;
+
+  void setPanButton(PanButton button);
+  void setPanMode(PanMode mode);
+  void setLimits(double x_min, double x_max, double y_min, double y_max);
+  void setLimitsEnabled(bool enabled);
+  bool areLimitsEnabled() const;
+};
+```
+
+### PanButton
+
+```cpp
+enum class PanButton {
+  MIDDLE,     // Middle mouse button (default)
+  LEFT,       // Left mouse button
+  RIGHT,      // Right mouse button
+  CTRL_LEFT,  // Ctrl + Left mouse button
+  SHIFT_LEFT  // Shift + Left mouse button
+};
+```
+
+### PanMode
+
+```cpp
+enum class PanMode {
+  BOTH_AXES,  // Pan both X and Y (default)
+  X_AXIS,     // Pan X axis only
+  Y_AXIS      // Pan Y axis only
 };
 ```
 

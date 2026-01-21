@@ -41,7 +41,7 @@ inline MouseButtonEvent mouseButtonFromSokol(const sapp_event* e) {
   evt.x = static_cast<double>(e->mouse_x);
   evt.y = static_cast<double>(e->mouse_y);
   evt.button = static_cast<int>(e->mouse_button);
-  evt.pressed = (e->type == 2);  // SAPP_EVENTTYPE_MOUSE_DOWN = 2
+  evt.pressed = (e->type == SAPP_EVENTTYPE_MOUSE_DOWN);
   evt.timestamp = static_cast<uint64_t>(e->frame_count);
   return evt;
 }

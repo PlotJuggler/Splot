@@ -58,3 +58,6 @@ add_splot_example(08_single_marker)
 
 # Example 09: Interactive zoom with PlotMagnifier
 add_splot_example(09_zoom)
+
+# Example 10: Pan and zoom combined
+add_splot_example(10_pan)
