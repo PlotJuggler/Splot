@@ -104,7 +104,6 @@ void benchTreeQuery(size_t size, size_t numQueries) {
   (void)sink;
 
   double timeUs = Duration(end - start).count();
-  double perQueryUs = timeUs / static_cast<double>(numQueries);
 
   char name[64];
   snprintf(name, sizeof(name), "Query %zuK points (%zu queries)", size / 1000, numQueries);

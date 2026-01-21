@@ -4,6 +4,7 @@
 function(add_splot_example name)
     add_executable(${name} ${name}.cpp)
     target_link_libraries(${name} PRIVATE splot splot_warnings ${SOKOL_PLATFORM_LIBS})
+    target_include_directories(${name} PRIVATE ${CMAKE_SOURCE_DIR}/external)
 
     # Sokol requires specific defines per platform
     if(EMSCRIPTEN)
@@ -40,3 +41,12 @@ add_splot_example(04_decimation)
 
 # Example 05: Coordinate system and transformation
 add_splot_example(05_coordinates)
+
+# Example 06: Curve rendering with all styles
+add_splot_example(06_curves)
+
+# Example 07: Marker rendering debug (all shapes and sizes)
+add_splot_example(07_markers)
+
+# Example 08: Single marker minimal test
+add_splot_example(08_single_marker)

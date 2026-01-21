@@ -151,20 +151,34 @@ elseif(WIN32)
     set(SOKOL_BACKEND_DEFINE "SOKOL_D3D11")
 endif()
 
+# GLAD library (OpenGL loader) - external dependency, exclude from warnings
+add_library(glad STATIC external/glad/src/glad.c)
+target_include_directories(glad SYSTEM PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/external/glad/include)
+# Don't apply strict warnings to external glad library
+
 # Splot library
 add_library(splot STATIC
     src/renderer.cpp
     src/line_renderer.cpp
+    src/marker_renderer.cpp
     src/minmax_tree.cpp
     src/decimated_series.cpp
     src/scale_map.cpp
     src/plot_area.cpp
+    src/plot_series_data.cpp
+    src/plot_curve.cpp
+    src/curve_styles.cpp
+    src/screenshot.cpp
 )
 target_include_directories(splot PUBLIC
     $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include>
     $<INSTALL_INTERFACE:include>
+    PRIVATE
+    ${CMAKE_CURRENT_SOURCE_DIR}/external/stb
+    ${CMAKE_CURRENT_SOURCE_DIR}/external/cli11
+    ${CMAKE_CURRENT_SOURCE_DIR}/external/glad/include
 )
-target_link_libraries(splot PUBLIC sokol cglm PRIVATE splot_warnings)
+target_link_libraries(splot PUBLIC sokol cglm glad PRIVATE splot_warnings)
 target_compile_definitions(splot PUBLIC ${SOKOL_BACKEND_DEFINE})
 
 # Subdirectories
