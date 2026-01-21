@@ -51,3 +51,8 @@ gtest_discover_tests(test_plot_magnifier)
 add_executable(test_plot_panner test_plot_panner.cpp)
 target_link_libraries(test_plot_panner PRIVATE GTest::gtest_main splot)
 gtest_discover_tests(test_plot_panner)
+
+# ScaleEngine tests
+add_executable(test_scale_engine test_scale_engine.cpp)
+target_link_libraries(test_scale_engine PRIVATE GTest::gtest_main splot)
+gtest_discover_tests(test_scale_engine)
