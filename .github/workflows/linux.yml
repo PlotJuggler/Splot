@@ -24,7 +24,6 @@ jobs:
             libx11-dev \
             libxi-dev \
             libxcursor-dev \
-            qt5-default \
             qtbase5-dev
 
       - name: Configure CMake

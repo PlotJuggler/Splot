@@ -263,6 +263,10 @@ struct PlotExporter::Impl {
 
         return true;
 #else
+        // Silence unused parameter warnings for non-GL backends
+        (void)filename;
+        (void)is_jpeg;
+        (void)quality;
         std::fprintf(stderr, "PlotExporter: Not implemented for this graphics backend\n");
         return false;
 #endif
