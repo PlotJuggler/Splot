@@ -17,6 +17,7 @@ add_executable(qt_splot_widget
     main.cpp
     splot_widget.h
     splot_widget.cpp
+    qt_adapter.cpp
 )
 
 target_link_libraries(qt_splot_widget PRIVATE

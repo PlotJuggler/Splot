@@ -81,6 +81,11 @@ struct Renderer::Impl {
 - Performance-critical hot paths (PIMPL adds indirection)
 - Simple value types
 
+**Implementation Location**: Prefer putting method implementations in `.cpp` files rather than headers:
+- Header-only is acceptable for one-liner methods or templates
+- For everything else, use `.cpp` files to reduce compile times and avoid multiple definition issues
+- Exception: Performance-critical code called thousands of times per second may benefit from inlining
+
 **Naming Conventions**: Follow these patterns consistently:
 
 | Category | Convention | Examples |
