@@ -292,6 +292,276 @@ void main() {
 }
 )";
 
+#elif defined(SOKOL_METAL)
+// Metal Shading Language
+static const char* vs_source = R"(
+#include <metal_stdlib>
+using namespace metal;
+
+struct vs_in {
+    float2 center [[attribute(0)]];
+    float size [[attribute(1)]];
+    float4 color [[attribute(2)]];
+    float shape [[attribute(3)]];
+    float vertex_id [[attribute(4)]];
+};
+
+struct vs_out {
+    float4 position [[position]];
+    float2 uv;
+    float4 color;
+    float size;
+    float shape;
+};
+
+struct vs_params {
+    float4 params;  // resolution.xy, antialias, padding
+};
+
+vertex vs_out _main(vs_in in [[stage_in]], constant vs_params& params [[buffer(0)]]) {
+    vs_out out;
+
+    float2 resolution = params.params.xy;
+    float antialias = params.params.z;
+
+    float2 center_px = (in.center * 0.5 + 0.5) * resolution;
+    float halfSize = in.size * 0.5 + antialias * 1.5;
+
+    float2 offset;
+    float2 uv;
+    int vid = int(in.vertex_id + 0.5);
+
+    if (vid == 0) {
+        offset = float2(-halfSize, -halfSize);
+        uv = float2(-1.0, -1.0);
+    } else if (vid == 1) {
+        offset = float2(halfSize, -halfSize);
+        uv = float2(1.0, -1.0);
+    } else if (vid == 2) {
+        offset = float2(halfSize, halfSize);
+        uv = float2(1.0, 1.0);
+    } else {
+        offset = float2(-halfSize, halfSize);
+        uv = float2(-1.0, 1.0);
+    }
+
+    float2 pos_px = center_px + offset;
+    float2 ndc = (pos_px / resolution) * 2.0 - 1.0;
+    out.position = float4(ndc, 0.0, 1.0);
+
+    out.uv = uv;
+    out.color = in.color;
+    out.size = in.size;
+    out.shape = in.shape;
+
+    return out;
+}
+)";
+
+static const char* fs_source = R"(
+#include <metal_stdlib>
+using namespace metal;
+
+struct fs_in {
+    float2 uv;
+    float4 color;
+    float size;
+    float shape;
+};
+
+struct fs_params {
+    float4 params;  // resolution.xy, antialias, padding
+};
+
+float sdf_circle(float2 p, float r) {
+    return length(p) - r;
+}
+
+float sdf_square(float2 p, float r) {
+    float2 d = abs(p) - float2(r);
+    return length(max(d, 0.0)) + min(max(d.x, d.y), 0.0);
+}
+
+float sdf_diamond(float2 p, float r) {
+    return (abs(p.x) + abs(p.y)) - r;
+}
+
+float sdf_triangle(float2 p, float r) {
+    const float k = sqrt(3.0);
+    p.x = abs(p.x) - r;
+    p.y = p.y + r / k;
+    if (p.x + k * p.y > 0.0) p = float2(p.x - k * p.y, -k * p.x - p.y) / 2.0;
+    p.x -= clamp(p.x, -2.0 * r, 0.0);
+    return -length(p) * sign(p.y);
+}
+
+float sdf_cross(float2 p, float r) {
+    p = abs(p);
+    float d1 = abs(p.x - r * 0.3) - r * 0.3;
+    float d2 = abs(p.y - r * 0.3) - r * 0.3;
+    return min(max(d1, p.y - r), max(d2, p.x - r));
+}
+
+float sdf_plus(float2 p, float r) {
+    p = abs(p);
+    return min(abs(p.x) - r, abs(p.y) - r);
+}
+
+fragment float4 _main(fs_in in [[stage_in]], constant fs_params& params [[buffer(0)]]) {
+    float dist;
+    int shape = int(in.shape + 0.5);
+
+    if (shape == 0) {
+        dist = sdf_circle(in.uv, 1.0);
+    } else if (shape == 1) {
+        dist = sdf_square(in.uv, 0.8);
+    } else if (shape == 2) {
+        dist = sdf_diamond(in.uv, 1.0);
+    } else if (shape == 3) {
+        dist = sdf_triangle(in.uv, 1.0);
+    } else if (shape == 4) {
+        dist = sdf_cross(in.uv, 1.0);
+    } else {
+        dist = sdf_plus(in.uv, 0.7);
+    }
+
+    float alpha = 1.0 - smoothstep(0.0, 0.1, dist);
+    return float4(in.color.rgb, in.color.a * alpha);
+}
+)";
+
+#elif defined(SOKOL_D3D11)
+// HLSL for Direct3D 11
+static const char* vs_source = R"(
+cbuffer vs_params : register(b0) {
+    float4 params;  // resolution.xy, antialias, padding
+};
+
+struct vs_in {
+    float2 center : TEXCOORD0;
+    float size : TEXCOORD1;
+    float4 color : TEXCOORD2;
+    float shape : TEXCOORD3;
+    float vertex_id : TEXCOORD4;
+};
+
+struct vs_out {
+    float2 uv : TEXCOORD0;
+    float4 color : TEXCOORD1;
+    float size : TEXCOORD2;
+    float shape : TEXCOORD3;
+    float4 position : SV_Position;
+};
+
+vs_out main(vs_in inp) {
+    vs_out outp;
+
+    float2 resolution = params.xy;
+    float antialias = params.z;
+
+    float2 center_px = (inp.center * 0.5 + 0.5) * resolution;
+    float halfSize = inp.size * 0.5 + antialias * 1.5;
+
+    float2 offset;
+    float2 uv;
+    int vid = (int)(inp.vertex_id + 0.5);
+
+    if (vid == 0) {
+        offset = float2(-halfSize, -halfSize);
+        uv = float2(-1.0, -1.0);
+    } else if (vid == 1) {
+        offset = float2(halfSize, -halfSize);
+        uv = float2(1.0, -1.0);
+    } else if (vid == 2) {
+        offset = float2(halfSize, halfSize);
+        uv = float2(1.0, 1.0);
+    } else {
+        offset = float2(-halfSize, halfSize);
+        uv = float2(-1.0, 1.0);
+    }
+
+    float2 pos_px = center_px + offset;
+    float2 ndc = (pos_px / resolution) * 2.0 - 1.0;
+    outp.position = float4(ndc, 0.0, 1.0);
+
+    outp.uv = uv;
+    outp.color = inp.color;
+    outp.size = inp.size;
+    outp.shape = inp.shape;
+
+    return outp;
+}
+)";
+
+static const char* fs_source = R"(
+cbuffer fs_params : register(b0) {
+    float4 params;  // resolution.xy, antialias, padding
+};
+
+struct fs_in {
+    float2 uv : TEXCOORD0;
+    float4 color : TEXCOORD1;
+    float size : TEXCOORD2;
+    float shape : TEXCOORD3;
+};
+
+float sdf_circle(float2 p, float r) {
+    return length(p) - r;
+}
+
+float sdf_square(float2 p, float r) {
+    float2 d = abs(p) - float2(r, r);
+    return length(max(d, 0.0)) + min(max(d.x, d.y), 0.0);
+}
+
+float sdf_diamond(float2 p, float r) {
+    return (abs(p.x) + abs(p.y)) - r;
+}
+
+float sdf_triangle(float2 p, float r) {
+    const float k = sqrt(3.0);
+    p.x = abs(p.x) - r;
+    p.y = p.y + r / k;
+    if (p.x + k * p.y > 0.0) p = float2(p.x - k * p.y, -k * p.x - p.y) / 2.0;
+    p.x -= clamp(p.x, -2.0 * r, 0.0);
+    return -length(p) * sign(p.y);
+}
+
+float sdf_cross(float2 p, float r) {
+    p = abs(p);
+    float d1 = abs(p.x - r * 0.3) - r * 0.3;
+    float d2 = abs(p.y - r * 0.3) - r * 0.3;
+    return min(max(d1, p.y - r), max(d2, p.x - r));
+}
+
+float sdf_plus(float2 p, float r) {
+    p = abs(p);
+    return min(abs(p.x) - r, abs(p.y) - r);
+}
+
+float4 main(fs_in inp) : SV_Target {
+    float dist;
+    int shape = (int)(inp.shape + 0.5);
+
+    if (shape == 0) {
+        dist = sdf_circle(inp.uv, 1.0);
+    } else if (shape == 1) {
+        dist = sdf_square(inp.uv, 0.8);
+    } else if (shape == 2) {
+        dist = sdf_diamond(inp.uv, 1.0);
+    } else if (shape == 3) {
+        dist = sdf_triangle(inp.uv, 1.0);
+    } else if (shape == 4) {
+        dist = sdf_cross(inp.uv, 1.0);
+    } else {
+        dist = sdf_plus(inp.uv, 0.7);
+    }
+
+    float alpha = 1.0 - smoothstep(0.0, 0.1, dist);
+    return float4(inp.color.rgb, inp.color.a * alpha);
+}
+)";
+
 #else
 #error "Unsupported Sokol backend"
 #endif
@@ -339,6 +609,14 @@ void MarkerRenderer::Impl::init() {
   sg_shader_desc shader_desc = {};
   shader_desc.vertex_func.source = marker_shaders::vs_source;
   shader_desc.fragment_func.source = marker_shaders::fs_source;
+
+#if defined(SOKOL_D3D11)
+  shader_desc.vertex_func.d3d11_target = "vs_4_0";
+  shader_desc.fragment_func.d3d11_target = "ps_4_0";
+#elif defined(SOKOL_METAL)
+  shader_desc.vertex_func.entry = "_main";
+  shader_desc.fragment_func.entry = "_main";
+#endif
 
   // Uniform block for vertex shader
   shader_desc.uniform_blocks[0].stage = SG_SHADERSTAGE_VERTEX;

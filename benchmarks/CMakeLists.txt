@@ -5,6 +5,11 @@ function(add_splot_benchmark name)
     add_executable(${name} ${name}.cpp)
     target_link_libraries(${name} PRIVATE splot splot_warnings ${SOKOL_PLATFORM_LIBS})
 
+    # macOS with Metal requires Objective-C++ compilation
+    if(CMAKE_SYSTEM_NAME STREQUAL "Darwin")
+        set_source_files_properties(${name}.cpp PROPERTIES LANGUAGE OBJCXX)
+    endif()
+
     # Sokol requires specific defines per platform
     if(EMSCRIPTEN)
         target_compile_definitions(${name} PRIVATE SOKOL_GLES3)

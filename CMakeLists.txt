@@ -1,6 +1,11 @@
 cmake_minimum_required(VERSION 3.20)
 project(splot VERSION 0.1.0 LANGUAGES C CXX)
 
+# Enable Objective-C++ on macOS for Sokol Metal backend
+if(CMAKE_SYSTEM_NAME STREQUAL "Darwin")
+    enable_language(OBJCXX)
+endif()
+
 # C++ Standard (C++20 required for designated initializers used by Sokol)
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -157,7 +162,7 @@ target_include_directories(glad SYSTEM PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/extern
 # Don't apply strict warnings to external glad library
 
 # Splot library
-add_library(splot STATIC
+set(SPLOT_SOURCES
     src/renderer.cpp
     src/line_renderer.cpp
     src/marker_renderer.cpp
@@ -171,6 +176,13 @@ add_library(splot STATIC
     src/screenshot.cpp
     src/plot_magnifier.cpp
 )
+
+# macOS with Metal requires Objective-C++ compilation for files that include Sokol
+if(CMAKE_SYSTEM_NAME STREQUAL "Darwin")
+    set_source_files_properties(${SPLOT_SOURCES} PROPERTIES LANGUAGE OBJCXX)
+endif()
+
+add_library(splot STATIC ${SPLOT_SOURCES})
 target_include_directories(splot PUBLIC
     $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include>
     $<INSTALL_INTERFACE:include>
