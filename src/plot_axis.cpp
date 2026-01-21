@@ -1,16 +1,16 @@
 /**
- * @file axis.cpp
- * @brief Axis rendering implementation
+ * @file plot_axis.cpp
+ * @brief PlotAxis rendering implementation
  */
 
-#include "splot/axis.h"
+#include "splot/plot_axis.h"
 #include "splot/line_renderer.h"
 #include "splot/plot_area.h"
 #include "splot/text_renderer.h"
 
 namespace splot {
 
-struct Axis::Impl {
+struct PlotAxis::Impl {
   AxisPosition position = AxisPosition::BOTTOM;
   ScaleMap* scale_map = nullptr;
   ScaleEngine engine;
@@ -28,38 +28,38 @@ struct Axis::Impl {
   static constexpr uint32_t LABEL_COLOR = 0x000000FFU;  // Black
 };
 
-Axis::Axis(AxisPosition position, ScaleMap* scale_map) : impl_(std::make_unique<Impl>()) {
+PlotAxis::PlotAxis(AxisPosition position, ScaleMap* scale_map) : impl_(std::make_unique<Impl>()) {
   impl_->position = position;
   impl_->scale_map = scale_map;
   impl_->formatter = std::make_unique<NumericFormatter>();
 }
 
-Axis::~Axis() = default;
-Axis::Axis(Axis&&) noexcept = default;
-Axis& Axis::operator=(Axis&&) noexcept = default;
+PlotAxis::~PlotAxis() = default;
+PlotAxis::PlotAxis(PlotAxis&&) noexcept = default;
+PlotAxis& PlotAxis::operator=(PlotAxis&&) noexcept = default;
 
-void Axis::setVisible(bool visible) {
+void PlotAxis::setVisible(bool visible) {
   impl_->visible = visible;
 }
 
-bool Axis::isVisible() const {
+bool PlotAxis::isVisible() const {
   return impl_->visible;
 }
 
-void Axis::setFormatter(std::unique_ptr<TickLabelFormatter> formatter) {
+void PlotAxis::setFormatter(std::unique_ptr<TickLabelFormatter> formatter) {
   impl_->formatter = std::move(formatter);
 }
 
-void Axis::setMajorTickCount(int count) {
+void PlotAxis::setMajorTickCount(int count) {
   impl_->major_tick_count = count;
 }
 
-AxisPosition Axis::position() const {
+AxisPosition PlotAxis::position() const {
   return impl_->position;
 }
 
-void Axis::render(LineRenderer& line_renderer, TextRenderer& text_renderer, const PlotArea& area,
-                  int canvas_width, int canvas_height) {
+void PlotAxis::render(LineRenderer& line_renderer, TextRenderer& text_renderer,
+                      const PlotArea& area, int canvas_width, int canvas_height) {
   if (!impl_->visible || impl_->scale_map == nullptr) {
     return;
   }

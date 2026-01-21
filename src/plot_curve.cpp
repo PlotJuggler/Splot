@@ -47,7 +47,7 @@ struct PlotCurve::Impl {
 
     decimated = std::make_unique<DecimatedSeries>(count);
     decimated->setData(x_vals.data(), y_vals.data(), count);
-    decimated->enableDecimation(true);
+    decimated->setDecimationEnabled(true);
     decimated_dirty = false;
   }
 

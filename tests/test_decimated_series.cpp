@@ -273,7 +273,7 @@ TEST(DecimatedSeries, StreamingAppendPerformance) {
   EXPECT_EQ(series.size(), 10000u);
 
   // Verify decimation still works
-  series.enableDecimation(true);
+  series.setDecimationEnabled(true);
   auto lines = series.getVerticalLines(100, 0.0f, 9999.0f);
   EXPECT_GE(lines.size(), 50u);
   EXPECT_LE(lines.size(), 200u);
@@ -294,7 +294,7 @@ TEST(DecimatedSeries, EnableDecimation) {
   std::vector<float> y = { 1.0f, 5.0f, 2.0f, 8.0f, 3.0f };
   series.setData(x.data(), y.data(), x.size());
 
-  series.enableDecimation(true);
+  series.setDecimationEnabled(true);
   EXPECT_TRUE(series.isDecimationEnabled());
 
   // Y range should still work via tree
@@ -308,10 +308,10 @@ TEST(DecimatedSeries, DisableDecimation) {
   std::vector<float> y = { 1.0f, 5.0f, 3.0f };
   series.setData(x.data(), y.data(), x.size());
 
-  series.enableDecimation(true);
+  series.setDecimationEnabled(true);
   EXPECT_TRUE(series.isDecimationEnabled());
 
-  series.enableDecimation(false);
+  series.setDecimationEnabled(false);
   EXPECT_FALSE(series.isDecimationEnabled());
 
   // Y range should still work via linear scan
@@ -369,7 +369,7 @@ TEST(DecimatedSeries, YRangeWithoutDecimation) {
 
 TEST(DecimatedSeries, AppendRebuildsTreeIfEnabled) {
   DecimatedSeries series;
-  series.enableDecimation(true);
+  series.setDecimationEnabled(true);
 
   series.append(0.0f, 5.0f);
   series.append(1.0f, 10.0f);
@@ -382,7 +382,7 @@ TEST(DecimatedSeries, AppendRebuildsTreeIfEnabled) {
 
 TEST(DecimatedSeries, SetDataRebuildsTreeIfEnabled) {
   DecimatedSeries series;
-  series.enableDecimation(true);
+  series.setDecimationEnabled(true);
 
   std::vector<float> x = { 0.0f, 1.0f, 2.0f };
   std::vector<float> y = { 5.0f, 15.0f, 10.0f };
@@ -402,7 +402,7 @@ TEST(DecimatedSeries, EnableDecimationOnExistingData) {
   EXPECT_FALSE(series.isDecimationEnabled());
 
   // Enable decimation - should build tree from existing data
-  series.enableDecimation(true);
+  series.setDecimationEnabled(true);
   EXPECT_TRUE(series.isDecimationEnabled());
 
   // Verify tree was built correctly

@@ -23,7 +23,7 @@
 #include "sokol_glue.h"
 #include "sokol_log.h"
 
-#include "splot/axis.h"
+#include "splot/plot_axis.h"
 #include "splot/line_renderer.h"
 #include "splot/plot_area.h"
 #include "splot/plot_grid.h"
@@ -44,8 +44,8 @@ splot::LineRenderer line_renderer;
 splot::TextRenderer text_renderer;
 splot::PlotArea plot_area;
 
-std::unique_ptr<splot::Axis> left_axis;
-std::unique_ptr<splot::Axis> bottom_axis;
+std::unique_ptr<splot::PlotAxis> left_axis;
+std::unique_ptr<splot::PlotAxis> bottom_axis;
 std::unique_ptr<splot::PlotGrid> grid;
 splot::PlotMagnifier* magnifier = nullptr;
 splot::PlotPanner* panner = nullptr;
@@ -98,8 +98,9 @@ static void init() {
   plot_area.setYRange(-1.5, 1.5);
 
   // Create axes
-  left_axis = std::make_unique<splot::Axis>(splot::AxisPosition::LEFT, &plot_area.yScaleMap());
-  bottom_axis = std::make_unique<splot::Axis>(splot::AxisPosition::BOTTOM, &plot_area.xScaleMap());
+  left_axis = std::make_unique<splot::PlotAxis>(splot::AxisPosition::LEFT, &plot_area.yScaleMap());
+  bottom_axis =
+      std::make_unique<splot::PlotAxis>(splot::AxisPosition::BOTTOM, &plot_area.xScaleMap());
 
   // Create grid - uses same scale maps as axes for alignment
   grid = std::make_unique<splot::PlotGrid>(&plot_area.xScaleMap(), &plot_area.yScaleMap());
@@ -147,7 +148,7 @@ static void frame() {
   line_renderer.draw(g_fb_width, g_fb_height);
 
   // 2. Apply scissor clipping to plot area
-  splot::adapters::applyPlotClip(plot_area);
+  splot::adapters::applyPlotAreaClip(plot_area);
 
   // 3. Render grid (clipped to plot area)
   line_renderer.beginBatch();
@@ -191,7 +192,7 @@ static void frame() {
   line_renderer.draw(g_fb_width, g_fb_height);
 
   // 6. Reset scissor to full canvas for text rendering
-  splot::adapters::clearPlotClip(g_fb_width, g_fb_height);
+  splot::adapters::clearPlotAreaClip(g_fb_width, g_fb_height);
   text_renderer.flush(g_fb_width, g_fb_height);
 
   renderer.endFrame();

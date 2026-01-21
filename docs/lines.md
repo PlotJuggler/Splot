@@ -78,7 +78,7 @@ float points[] = { -0.8f, 0.0f, 0.0f, 0.3f, 0.8f, 0.0f };
 lineRenderer.addLineStrip(points, 3, 0.0f, 1.0f, 0.0f, 1.0f, 2.0f);
 
 // Draw all batched segments
-lineRenderer.draw(framebufferWidth, framebufferHeight);
+lineRenderer.draw(canvas_width, canvas_height);
 
 // In cleanup:
 lineRenderer.shutdown();

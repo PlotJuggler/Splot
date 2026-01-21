@@ -123,11 +123,11 @@ inline KeyEvent keyFromSokol(const sapp_event* e) {
  * @brief Apply scissor clipping to a PlotArea's plot region
  *
  * Use this before rendering content that should be clipped to the plot area
- * (curves, grid, markers, etc.). Call clearPlotClip() after to reset.
+ * (curves, grid, markers, etc.). Call clearPlotAreaClip() after to reset.
  *
  * @param area The PlotArea defining the clip region
  */
-inline void applyPlotClip(const class PlotArea& area);
+inline void applyPlotAreaClip(const class PlotArea& area);
 
 /**
  * @brief Clear scissor clipping, allowing full-canvas rendering
@@ -138,7 +138,7 @@ inline void applyPlotClip(const class PlotArea& area);
  * @param canvas_width Canvas width in pixels
  * @param canvas_height Canvas height in pixels
  */
-inline void clearPlotClip(int canvas_width, int canvas_height);
+inline void clearPlotAreaClip(int canvas_width, int canvas_height);
 
 }  // namespace adapters
 }  // namespace splot
@@ -149,11 +149,11 @@ inline void clearPlotClip(int canvas_width, int canvas_height);
 
 #include "splot/plot_area.h"
 
-inline void splot::adapters::applyPlotClip(const splot::PlotArea& area) {
+inline void splot::adapters::applyPlotAreaClip(const splot::PlotArea& area) {
   sg_apply_scissor_rect(area.left(), area.top(), area.width(), area.height(), true);
 }
 
-inline void splot::adapters::clearPlotClip(int canvas_width, int canvas_height) {
+inline void splot::adapters::clearPlotAreaClip(int canvas_width, int canvas_height) {
   sg_apply_scissor_rect(0, 0, canvas_width, canvas_height, true);
 }
 

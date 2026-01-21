@@ -144,10 +144,10 @@ public:
    * Uploads vertex data to GPU and issues draw call.
    * The batch is consumed (segment count resets to 0).
    *
-   * @param framebufferWidth Current framebuffer width in pixels
-   * @param framebufferHeight Current framebuffer height in pixels
+   * @param canvas_width Current canvas width in pixels
+   * @param canvas_height Current canvas height in pixels
    */
-  void draw(int framebufferWidth, int framebufferHeight);
+  void draw(int canvas_width, int canvas_height);
 
   /**
    * @brief Get the number of segments in the current batch

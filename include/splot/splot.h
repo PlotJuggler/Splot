@@ -12,7 +12,7 @@
 #define SPLOT_SPLOT_H
 
 // Core components
-#include "splot/axis.h"
+#include "splot/plot_axis.h"
 #include "splot/curve_tracker.h"
 #include "splot/plot_grid.h"
 #include "splot/plot_zoomer.h"

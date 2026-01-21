@@ -290,9 +290,9 @@ void Renderer::beginFrame() {
   pass.swapchain = sglue_swapchain();
   sg_begin_pass(pass);
 
-  // Set default viewport to full framebuffer
-  impl_->currentViewport = { 0, 0, framebufferWidth(), framebufferHeight() };
-  sg_apply_viewport(0, 0, framebufferWidth(), framebufferHeight(), true);
+  // Set default viewport to full canvas
+  impl_->currentViewport = { 0, 0, canvasWidth(), canvasHeight() };
+  sg_apply_viewport(0, 0, canvasWidth(), canvasHeight(), true);
 
   impl_->inFrame = true;
 }
@@ -332,11 +332,11 @@ void Renderer::drawTriangles(const Vertex* vertices, uint32_t vertexCount) {
   }
 }
 
-int Renderer::framebufferWidth() const {
+int Renderer::canvasWidth() const {
   return sapp_width();
 }
 
-int Renderer::framebufferHeight() const {
+int Renderer::canvasHeight() const {
   return sapp_height();
 }
 

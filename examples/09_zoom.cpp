@@ -218,8 +218,8 @@ static void init() {
 }
 
 static void frame() {
-  g_fb_width = renderer.framebufferWidth();
-  g_fb_height = renderer.framebufferHeight();
+  g_fb_width = renderer.canvasWidth();
+  g_fb_height = renderer.canvasHeight();
 
   // Update plot area size if window resized
   static int last_width = 0;
@@ -239,7 +239,7 @@ static void frame() {
   line_renderer.draw(g_fb_width, g_fb_height);
 
   // 2. Apply scissor clipping to plot area (curves stay inside)
-  splot::adapters::applyPlotClip(plot_area);
+  splot::adapters::applyPlotAreaClip(plot_area);
 
   // 3. Draw data and crosshair (clipped to plot area)
   line_renderer.beginBatch();
@@ -248,7 +248,7 @@ static void frame() {
   line_renderer.draw(g_fb_width, g_fb_height);
 
   // 4. Reset scissor to full canvas
-  splot::adapters::clearPlotClip(g_fb_width, g_fb_height);
+  splot::adapters::clearPlotAreaClip(g_fb_width, g_fb_height);
 
   renderer.endFrame();
 }

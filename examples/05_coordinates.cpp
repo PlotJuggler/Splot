@@ -222,8 +222,8 @@ static void init() {
 }
 
 static void frame() {
-  g_fb_width = renderer.framebufferWidth();
-  g_fb_height = renderer.framebufferHeight();
+  g_fb_width = renderer.canvasWidth();
+  g_fb_height = renderer.canvasHeight();
 
   // Update plot area size if window resized
   static int last_width = 0;

@@ -32,13 +32,13 @@ struct VerticalLine {
  * @brief Time series data with optional Min-Max decimation
  *
  * Stores (x, y) pairs. By default, only raw data is stored (8N bytes).
- * Call enableDecimation(true) to build the Min-Max tree for O(log n)
+ * Call setDecimationEnabled(true) to build the Min-Max tree for O(log n)
  * range queries (adds 16N bytes).
  *
  * Usage:
  *   DecimatedSeries series;
  *   series.setData(xValues, yValues, count);
- *   series.enableDecimation(true);  // Optional: build tree for fast queries
+ *   series.setDecimationEnabled(true);  // Optional: build tree for fast queries
  *   auto lines = series.getVerticalLines(pixelCount, xMin, xMax);
  */
 class DecimatedSeries {
@@ -137,7 +137,7 @@ public:
    *
    * @param enabled true to build tree, false to destroy it
    */
-  void enableDecimation(bool enabled);
+  void setDecimationEnabled(bool enabled);
 
   /**
    * @brief Check if decimation is currently enabled
