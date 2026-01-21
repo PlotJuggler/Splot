@@ -17,7 +17,12 @@ namespace splot {
  */
 class TickLabelFormatter {
 public:
+  TickLabelFormatter() = default;
   virtual ~TickLabelFormatter() = default;
+  TickLabelFormatter(const TickLabelFormatter&) = default;
+  TickLabelFormatter& operator=(const TickLabelFormatter&) = default;
+  TickLabelFormatter(TickLabelFormatter&&) = default;
+  TickLabelFormatter& operator=(TickLabelFormatter&&) = default;
 
   /**
    * @brief Format a tick value to a display string

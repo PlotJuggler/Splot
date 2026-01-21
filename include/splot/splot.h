@@ -11,6 +11,12 @@
 #ifndef SPLOT_SPLOT_H
 #define SPLOT_SPLOT_H
 
+// Core components
+#include "splot/axis.h"
+#include "splot/scale_engine.h"
+#include "splot/text_renderer.h"
+#include "splot/tick_label_formatter.h"
+
 #define SPLOT_VERSION_MAJOR 0
 #define SPLOT_VERSION_MINOR 1
 #define SPLOT_VERSION_PATCH 0

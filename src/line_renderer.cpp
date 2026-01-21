@@ -69,7 +69,7 @@ void main() {
     }
 
     // Total width including AA margin
-    float halfWidth = a_linewidth * 0.5 + antialias * 1.5;
+    float halfWidth = a_linewidth * 0.5 + antialias;
     float cap = halfWidth;  // Cap extension
 
     // Position based on vertex_id
@@ -204,7 +204,7 @@ void main() {
         perp = vec2(-dir.y, dir.x);
     }
 
-    float halfWidth = a_linewidth * 0.5 + antialias * 1.5;
+    float halfWidth = a_linewidth * 0.5 + antialias;
     float cap = halfWidth;
 
     vec2 pos_px;
@@ -345,7 +345,7 @@ vertex vs_out _main(vs_in in [[stage_in]], constant vs_params& params [[buffer(0
         perp = float2(-dir.y, dir.x);
     }
 
-    float halfWidth = in.linewidth * 0.5 + antialias * 1.5;
+    float halfWidth = in.linewidth * 0.5 + antialias;
     float cap = halfWidth;
 
     float2 pos_px;
@@ -488,7 +488,7 @@ vs_out main(vs_in inp) {
         perp = float2(-dir.y, dir.x);
     }
 
-    float halfWidth = inp.linewidth * 0.5 + antialias * 1.5;
+    float halfWidth = inp.linewidth * 0.5 + antialias;
     float cap = halfWidth;
 
     float2 pos_px;
@@ -607,7 +607,7 @@ static constexpr uint32_t MAX_INDICES = MAX_SEGMENTS * 6;
 struct LineRenderer::Impl {
   bool initialized = false;
   LineCap lineCap = LineCap::NoCap;  // Default: no caps for plotting
-  float antialias = 1.5f;
+  float antialias = 0.5F;            // AA falloff width in pixels
 
   // Sokol resources
   sg_shader shader{};

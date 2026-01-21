@@ -1,0 +1,94 @@
+/**
+ * @file text_renderer.h
+ * @brief GPU text rendering using sokol_fontstash
+ */
+
+#pragma once
+
+#include <cstdint>
+#include <memory>
+
+namespace splot {
+
+/**
+ * @brief Text alignment options
+ */
+enum class TextAlign { LEFT, CENTER, RIGHT };
+
+/**
+ * @brief Vertical text alignment options
+ */
+enum class TextBaseline { TOP, MIDDLE, BOTTOM };
+
+/**
+ * @brief GPU-accelerated text renderer using sokol_fontstash
+ *
+ * Uses PIMPL to hide fontstash/stb_truetype dependencies from header.
+ */
+class TextRenderer {
+public:
+  TextRenderer();
+  ~TextRenderer();
+
+  // Non-copyable, movable
+  TextRenderer(const TextRenderer&) = delete;
+  TextRenderer& operator=(const TextRenderer&) = delete;
+  TextRenderer(TextRenderer&&) noexcept;
+  TextRenderer& operator=(TextRenderer&&) noexcept;
+
+  /**
+   * @brief Initialize the text renderer
+   *
+   * Must be called after Sokol GFX is initialized.
+   * Loads the embedded default font.
+   */
+  void init();
+
+  /**
+   * @brief Shutdown and release resources
+   */
+  void shutdown();
+
+  /**
+   * @brief Check if initialized
+   */
+  [[nodiscard]] bool isInitialized() const;
+
+  /**
+   * @brief Draw text at pixel position
+   *
+   * @param text The text string to render
+   * @param x X position in pixels
+   * @param y Y position in pixels
+   * @param font_size Font size in pixels
+   * @param color RGBA color (0xRRGGBBAA)
+   * @param align Horizontal alignment
+   * @param baseline Vertical alignment
+   */
+  void drawText(const char* text, float x, float y, float font_size, uint32_t color = 0x000000FF,
+                TextAlign align = TextAlign::LEFT, TextBaseline baseline = TextBaseline::TOP);
+
+  /**
+   * @brief Measure text width
+   *
+   * @param text The text string to measure
+   * @param font_size Font size in pixels
+   * @return Width in pixels
+   */
+  [[nodiscard]] float textWidth(const char* text, float font_size);
+
+  /**
+   * @brief Flush batched text to GPU
+   *
+   * Call this after all drawText calls, before endFrame.
+   * @param display_width Framebuffer width in pixels
+   * @param display_height Framebuffer height in pixels
+   */
+  void flush(int display_width, int display_height);
+
+private:
+  struct Impl;
+  std::unique_ptr<Impl> impl_;
+};
+
+}  // namespace splot

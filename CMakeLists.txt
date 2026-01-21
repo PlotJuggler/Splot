@@ -178,6 +178,8 @@ set(SPLOT_SOURCES
     src/plot_magnifier.cpp
     src/plot_panner.cpp
     src/tick_label_formatter.cpp
+    src/text_renderer.cpp
+    src/axis.cpp
     src/fonts/roboto_regular.cpp
 )
 
@@ -194,6 +196,8 @@ target_include_directories(splot PUBLIC
     ${CMAKE_CURRENT_SOURCE_DIR}/external/stb
     ${CMAKE_CURRENT_SOURCE_DIR}/external/cli11
     ${CMAKE_CURRENT_SOURCE_DIR}/external/glad/include
+    ${sokol_SOURCE_DIR}/util
+    ${sokol_SOURCE_DIR}/tests/ext
 )
 target_link_libraries(splot PUBLIC sokol cglm glad PRIVATE splot_warnings)
 target_compile_definitions(splot PUBLIC ${SOKOL_BACKEND_DEFINE})

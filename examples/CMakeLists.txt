@@ -61,3 +61,9 @@ add_splot_example(09_zoom)
 
 # Example 10: Pan and zoom combined
 add_splot_example(10_pan)
+
+# Example 11: Axis rendering with ticks and labels
+add_splot_example(11_axes)
+
+# Example 12: Line width test
+add_splot_example(12_line_width_test)

@@ -101,8 +101,8 @@ void generateData() {
 
     curves[i]->setStyle(styles[i]);
     curves[i]->setColor(colors[i][0], colors[i][1], colors[i][2]);
-    curves[i]->setLineWidth(2.0F);
-    curves[i]->setMarkerSize(6.0F);
+    curves[i]->setLineWidth(1.0F);
+    curves[i]->setMarkerSize(2.0F);
     curves[i]->setMarkerShape(splot::MarkerShape::Circle);
   }
 }
@@ -242,14 +242,14 @@ void renderSubplot(int subplot_idx) {
       ndc_points[i * 2 + 1] = ndc_y;
     }
     line_renderer.addLineStrip(ndc_points.data(), static_cast<uint32_t>(count), color[0], color[1],
-                               color[2], 1.0F, 2.0F);
+                               color[2], 1.0F, 1.0F);
   }
 
   if (style == splot::CurveStyleType::Dots || style == splot::CurveStyleType::LinesAndDots) {
     // Markers
     for (size_t i = 0; i < count; ++i) {
       auto [ndc_x, ndc_y] = dataToGlobalNdc(data.xAt(i), data.yAt(i));
-      marker_renderer.addMarker(ndc_x, ndc_y, 6.0F, color[0], color[1], color[2], 1.0F,
+      marker_renderer.addMarker(ndc_x, ndc_y, 2.0F, color[0], color[1], color[2], 1.0F,
                                 splot::MarkerShape::Circle);
     }
   }
@@ -260,9 +260,9 @@ void renderSubplot(int subplot_idx) {
       auto [x0, y0] = dataToGlobalNdc(data.xAt(i), data.yAt(i));
       auto [x1, y1] = dataToGlobalNdc(data.xAt(i + 1), data.yAt(i + 1));
       // Horizontal at y0
-      line_renderer.addSegment(x0, y0, x1, y0, color[0], color[1], color[2], 1.0F, 2.0F);
+      line_renderer.addSegment(x0, y0, x1, y0, color[0], color[1], color[2], 1.0F, 1.0F);
       // Vertical at x1
-      line_renderer.addSegment(x1, y0, x1, y1, color[0], color[1], color[2], 1.0F, 2.0F);
+      line_renderer.addSegment(x1, y0, x1, y1, color[0], color[1], color[2], 1.0F, 1.0F);
     }
   }
 
@@ -272,9 +272,9 @@ void renderSubplot(int subplot_idx) {
       auto [x0, y0] = dataToGlobalNdc(data.xAt(i), data.yAt(i));
       auto [x1, y1] = dataToGlobalNdc(data.xAt(i + 1), data.yAt(i + 1));
       // Vertical at x0
-      line_renderer.addSegment(x0, y0, x0, y1, color[0], color[1], color[2], 1.0F, 2.0F);
+      line_renderer.addSegment(x0, y0, x0, y1, color[0], color[1], color[2], 1.0F, 1.0F);
       // Horizontal at y1
-      line_renderer.addSegment(x0, y1, x1, y1, color[0], color[1], color[2], 1.0F, 2.0F);
+      line_renderer.addSegment(x0, y1, x1, y1, color[0], color[1], color[2], 1.0F, 1.0F);
     }
   }
 
@@ -285,7 +285,7 @@ void renderSubplot(int subplot_idx) {
     (void)_;  // Suppress unused warning
     for (size_t i = 0; i < count; ++i) {
       auto [x, y] = dataToGlobalNdc(data.xAt(i), data.yAt(i));
-      line_renderer.addSegment(x, y_base, x, y, color[0], color[1], color[2], 1.0F, 2.0F);
+      line_renderer.addSegment(x, y_base, x, y, color[0], color[1], color[2], 1.0F, 1.0F);
     }
   }
 }
@@ -327,7 +327,7 @@ static void frame() {
     last_height = g_fb_height;
   }
 
-  renderer.setClearColor({ 0.1F, 0.1F, 0.15F, 1.0F });
+  renderer.setClearColor(splot::Color::white());
   renderer.beginFrame();
 
   // Begin batching
