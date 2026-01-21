@@ -23,7 +23,7 @@
 #include "sokol_glue.h"
 #include "sokol_log.h"
 
-#include "splot/axis.h"
+#include "splot/plot_axis.h"
 #include "splot/line_renderer.h"
 #include "splot/plot_area.h"
 #include "splot/plot_grid.h"
@@ -44,8 +44,8 @@ splot::LineRenderer line_renderer;
 splot::TextRenderer text_renderer;
 splot::PlotArea plot_area;
 
-std::unique_ptr<splot::Axis> left_axis;
-std::unique_ptr<splot::Axis> bottom_axis;
+std::unique_ptr<splot::PlotAxis> left_axis;
+std::unique_ptr<splot::PlotAxis> bottom_axis;
 std::unique_ptr<splot::PlotGrid> grid;
 splot::PlotMagnifier* magnifier = nullptr;
 splot::PlotPanner* panner = nullptr;
@@ -98,8 +98,9 @@ static void init() {
   plot_area.setYRange(-1.5, 1.5);
 
   // Create axes
-  left_axis = std::make_unique<splot::Axis>(splot::AxisPosition::LEFT, &plot_area.yScaleMap());
-  bottom_axis = std::make_unique<splot::Axis>(splot::AxisPosition::BOTTOM, &plot_area.xScaleMap());
+  left_axis = std::make_unique<splot::PlotAxis>(splot::AxisPosition::LEFT, &plot_area.yScaleMap());
+  bottom_axis =
+      std::make_unique<splot::PlotAxis>(splot::AxisPosition::BOTTOM, &plot_area.xScaleMap());
 
   // Create grid - uses same scale maps as axes for alignment
   grid = std::make_unique<splot::PlotGrid>(&plot_area.xScaleMap(), &plot_area.yScaleMap());
@@ -140,16 +141,20 @@ static void frame() {
   renderer.setClearColor(splot::Color::white());
   renderer.beginFrame();
 
+  // 1. Render axes first (no clipping - they render in margins)
   line_renderer.beginBatch();
-
-  // Render grid FIRST (behind everything)
-  grid->render(line_renderer, plot_area, g_fb_width, g_fb_height);
-
-  // Render axes
   left_axis->render(line_renderer, text_renderer, plot_area, g_fb_width, g_fb_height);
   bottom_axis->render(line_renderer, text_renderer, plot_area, g_fb_width, g_fb_height);
+  line_renderer.draw(g_fb_width, g_fb_height);
 
-  // Draw sine curve (rendered AFTER grid, so it appears on top)
+  // 2. Apply scissor clipping to plot area
+  splot::adapters::applyPlotAreaClip(plot_area);
+
+  // 3. Render grid (clipped to plot area)
+  line_renderer.beginBatch();
+  grid->render(line_renderer, plot_area, g_fb_width, g_fb_height);
+
+  // 4. Draw sine curve (clipped to plot area)
   constexpr int NUM_POINTS = 500;
   for (int i = 0; i < NUM_POINTS - 1; ++i) {
     double x0 = static_cast<double>(i) / static_cast<double>(NUM_POINTS - 1) * 10.0;
@@ -167,7 +172,7 @@ static void frame() {
                              2.0F);
   }
 
-  // Draw cosine curve
+  // 5. Draw cosine curve (clipped to plot area)
   for (int i = 0; i < NUM_POINTS - 1; ++i) {
     double x0 = static_cast<double>(i) / static_cast<double>(NUM_POINTS - 1) * 10.0;
     double x1 = static_cast<double>(i + 1) / static_cast<double>(NUM_POINTS - 1) * 10.0;
@@ -185,6 +190,9 @@ static void frame() {
   }
 
   line_renderer.draw(g_fb_width, g_fb_height);
+
+  // 6. Reset scissor to full canvas for text rendering
+  splot::adapters::clearPlotAreaClip(g_fb_width, g_fb_height);
   text_renderer.flush(g_fb_width, g_fb_height);
 
   renderer.endFrame();

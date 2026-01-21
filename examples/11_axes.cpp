@@ -18,7 +18,7 @@
 #include "sokol_glue.h"
 #include "sokol_log.h"
 
-#include "splot/axis.h"
+#include "splot/plot_axis.h"
 #include "splot/line_renderer.h"
 #include "splot/plot_area.h"
 #include "splot/renderer.h"
@@ -35,8 +35,8 @@ splot::LineRenderer line_renderer;
 splot::TextRenderer text_renderer;
 splot::PlotArea plot_area;
 
-std::unique_ptr<splot::Axis> left_axis;
-std::unique_ptr<splot::Axis> bottom_axis;
+std::unique_ptr<splot::PlotAxis> left_axis;
+std::unique_ptr<splot::PlotAxis> bottom_axis;
 
 // Cached framebuffer dimensions
 int g_fb_width = 800;
@@ -72,8 +72,9 @@ static void init() {
   plot_area.setYRange(-1.5, 1.5);
 
   // Create axes
-  left_axis = std::make_unique<splot::Axis>(splot::AxisPosition::LEFT, &plot_area.yScaleMap());
-  bottom_axis = std::make_unique<splot::Axis>(splot::AxisPosition::BOTTOM, &plot_area.xScaleMap());
+  left_axis = std::make_unique<splot::PlotAxis>(splot::AxisPosition::LEFT, &plot_area.yScaleMap());
+  bottom_axis =
+      std::make_unique<splot::PlotAxis>(splot::AxisPosition::BOTTOM, &plot_area.xScaleMap());
 
   printf("\n=== Axis Rendering Demo (M2.3) ===\n");
   printf("Displaying sine wave with left and bottom axes\n");

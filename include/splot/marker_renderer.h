@@ -111,10 +111,10 @@ public:
    * Uploads vertex data to GPU and issues draw call.
    * The batch is consumed (marker count resets to 0).
    *
-   * @param framebuffer_width Current framebuffer width in pixels
-   * @param framebuffer_height Current framebuffer height in pixels
+   * @param canvas_width Current canvas width in pixels
+   * @param canvas_height Current canvas height in pixels
    */
-  void draw(int framebuffer_width, int framebuffer_height);
+  void draw(int canvas_width, int canvas_height);
 
   /**
    * @brief Get the number of markers in the current batch

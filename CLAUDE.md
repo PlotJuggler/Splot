@@ -81,6 +81,26 @@ struct Renderer::Impl {
 - Performance-critical hot paths (PIMPL adds indirection)
 - Simple value types
 
+**Implementation Location**: Prefer putting method implementations in `.cpp` files rather than headers:
+- Header-only is acceptable for one-liner methods or templates
+- For everything else, use `.cpp` files to reduce compile times and avoid multiple definition issues
+- Exception: Performance-critical code called thousands of times per second may benefit from inlining
+
+**Naming Conventions**: Follow these patterns consistently:
+
+| Category | Convention | Examples |
+|----------|------------|----------|
+| Dimension parameters | `canvas_width`, `canvas_height` | `draw(canvas_width, canvas_height)` |
+| Plot classes | Prefix with `Plot` | `PlotArea`, `PlotAxis`, `PlotGrid`, `PlotZoomer` |
+| Boolean setters | `setXEnabled(bool)` | `setDecimationEnabled(true)` |
+| Boolean getters | `isXEnabled()` | `isDecimationEnabled()` |
+| Property getters | No `get` prefix | `width()`, `height()`, `xMin()` |
+| Scissor clipping | `applyPlotAreaClip()`, `clearPlotAreaClip()` | Clips to PlotArea region |
+
+**Terminology:**
+- **Canvas**: The entire rendering surface (full window dimensions)
+- **PlotArea**: The region where data is drawn (canvas minus margins)
+
 ## Build Commands
 
 Quick reference for building and testing (see `BUILD.md` for full details):

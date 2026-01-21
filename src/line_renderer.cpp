@@ -816,7 +816,7 @@ void LineRenderer::addLineStrip(const float* points, uint32_t pointCount, float 
   }
 }
 
-void LineRenderer::draw(int framebufferWidth, int framebufferHeight) {
+void LineRenderer::draw(int canvas_width, int canvas_height) {
   if (impl_->stagedVertices.empty()) {
     return;
   }
@@ -836,7 +836,7 @@ void LineRenderer::draw(int framebufferWidth, int framebufferHeight) {
   sg_update_buffer(impl_->indexBuffer, &irange);
 
   // Set up uniforms
-  float params[4] = { static_cast<float>(framebufferWidth), static_cast<float>(framebufferHeight),
+  float params[4] = { static_cast<float>(canvas_width), static_cast<float>(canvas_height),
                       impl_->antialias, static_cast<float>(static_cast<int>(impl_->lineCap)) };
 
   sg_range params_range{ params, sizeof(params) };

@@ -3,7 +3,7 @@
  * @brief Implementation of DecimatedSeries
  *
  * Provides efficient time series storage with optional Min-Max decimation.
- * By default, only raw data is stored (8N bytes). Call enableDecimation(true)
+ * By default, only raw data is stored (8N bytes). Call setDecimationEnabled(true)
  * to build the Min-Max tree for O(log n) range queries (adds 16N bytes).
  */
 
@@ -248,7 +248,7 @@ size_t DecimatedSeries::findIndexForX(float target_x) const {
 // Decimation Control
 // =========================================================================
 
-void DecimatedSeries::enableDecimation(bool enabled) {
+void DecimatedSeries::setDecimationEnabled(bool enabled) {
   if (enabled == decimationEnabled_) {
     return;  // No change needed
   }

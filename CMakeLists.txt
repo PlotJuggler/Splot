@@ -179,8 +179,11 @@ set(SPLOT_SOURCES
     src/plot_panner.cpp
     src/tick_label_formatter.cpp
     src/text_renderer.cpp
-    src/axis.cpp
+    src/plot_axis.cpp
     src/plot_grid.cpp
+    src/plot_zoomer.cpp
+    src/curve_tracker.cpp
+    src/sokol_adapter.cpp
     src/fonts/roboto_regular.cpp
 )
 

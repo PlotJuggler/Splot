@@ -167,7 +167,7 @@ float TextRenderer::textWidth(const char* text, float font_size) {
   return fonsTextBounds(impl_->fons_context, 0, 0, text, nullptr, nullptr);
 }
 
-void TextRenderer::flush(int display_width, int display_height) {
+void TextRenderer::flush(int canvas_width, int canvas_height) {
   if (!impl_->initialized) {
     return;
   }
@@ -176,8 +176,8 @@ void TextRenderer::flush(int display_width, int display_height) {
 
   sgl_defaults();
   sgl_matrix_mode_projection();
-  sgl_ortho(0.0F, static_cast<float>(display_width), static_cast<float>(display_height), 0.0F,
-            -1.0F, 1.0F);
+  sgl_ortho(0.0F, static_cast<float>(canvas_width), static_cast<float>(canvas_height), 0.0F, -1.0F,
+            1.0F);
   sgl_draw();
 }
 

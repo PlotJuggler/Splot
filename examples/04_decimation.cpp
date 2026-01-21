@@ -65,8 +65,8 @@ struct FifoSeries {
     time_cursor = 0.0F;
   }
 
-  void enableDecimation(bool enabled) {
-    series.enableDecimation(enabled);
+  void setDecimationEnabled(bool enabled) {
+    series.setDecimationEnabled(enabled);
   }
 
   // Append new points and trim old ones (FIFO)
@@ -269,10 +269,10 @@ void resetAllSeries() {
   series_multi_freq.setMaxPoints(window_size);
   series_square.setMaxPoints(window_size);
 
-  series_smooth.enableDecimation(use_decimation);
-  series_noisy.enableDecimation(use_decimation);
-  series_multi_freq.enableDecimation(use_decimation);
-  series_square.enableDecimation(use_decimation);
+  series_smooth.setDecimationEnabled(use_decimation);
+  series_noisy.setDecimationEnabled(use_decimation);
+  series_multi_freq.setDecimationEnabled(use_decimation);
+  series_square.setDecimationEnabled(use_decimation);
 }
 
 void prefillSeries() {
@@ -341,8 +341,8 @@ void frame() {
 
   renderer.beginFrame();
 
-  int fb_width = renderer.framebufferWidth();
-  int fb_height = renderer.framebufferHeight();
+  int fb_width = renderer.canvasWidth();
+  int fb_height = renderer.canvasHeight();
 
   line_renderer.beginBatch();
 
@@ -417,10 +417,10 @@ void event(const sapp_event* ev) {
         break;
       case SAPP_KEYCODE_D:
         use_decimation = !use_decimation;
-        series_smooth.enableDecimation(use_decimation);
-        series_noisy.enableDecimation(use_decimation);
-        series_multi_freq.enableDecimation(use_decimation);
-        series_square.enableDecimation(use_decimation);
+        series_smooth.setDecimationEnabled(use_decimation);
+        series_noisy.setDecimationEnabled(use_decimation);
+        series_multi_freq.setDecimationEnabled(use_decimation);
+        series_square.setDecimationEnabled(use_decimation);
         printf("\nDecimation: %s\n", use_decimation ? "ON" : "OFF");
         break;
       case SAPP_KEYCODE_S:

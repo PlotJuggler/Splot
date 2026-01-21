@@ -81,10 +81,10 @@ public:
    * @brief Flush batched text to GPU
    *
    * Call this after all drawText calls, before endFrame.
-   * @param display_width Framebuffer width in pixels
-   * @param display_height Framebuffer height in pixels
+   * @param canvas_width Canvas width in pixels
+   * @param canvas_height Canvas height in pixels
    */
-  void flush(int display_width, int display_height);
+  void flush(int canvas_width, int canvas_height);
 
 private:
   struct Impl;

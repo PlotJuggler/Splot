@@ -782,7 +782,7 @@ void MarkerRenderer::addMarker(float x, float y, float size, float r, float g, f
   addMarker(marker);
 }
 
-void MarkerRenderer::draw(int framebuffer_width, int framebuffer_height) {
+void MarkerRenderer::draw(int canvas_width, int canvas_height) {
   if (!impl_->initialized || impl_->marker_count == 0) {
     return;
   }
@@ -800,7 +800,7 @@ void MarkerRenderer::draw(int framebuffer_width, int framebuffer_height) {
   sg_update_buffer(impl_->bindings.index_buffer, &irange);
 
   // Set uniforms
-  float params[4] = { static_cast<float>(framebuffer_width), static_cast<float>(framebuffer_height),
+  float params[4] = { static_cast<float>(canvas_width), static_cast<float>(canvas_height),
                       impl_->antialias, 0.0F };
 
   sg_range params_range{};

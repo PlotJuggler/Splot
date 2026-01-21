@@ -81,8 +81,8 @@ void frame() {
 
   renderer.beginFrame();
 
-  int fbWidth = renderer.framebufferWidth();
-  int fbHeight = renderer.framebufferHeight();
+  int fbWidth = renderer.canvasWidth();
+  int fbHeight = renderer.canvasHeight();
 
   lineRenderer.beginBatch();
 

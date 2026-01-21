@@ -1,5 +1,5 @@
 /**
- * @file axis.h
+ * @file plot_axis.h
  * @brief Axis rendering for plots
  */
 
@@ -29,22 +29,22 @@ enum class AxisPosition { LEFT, RIGHT, TOP, BOTTOM };
  * Uses ScaleEngine for tick calculation, TickLabelFormatter for labels,
  * LineRenderer for axis line and ticks, TextRenderer for labels.
  */
-class Axis {
+class PlotAxis {
 public:
   /**
    * @brief Construct axis at given position
    *
    * @param position Where to draw the axis
-   * @param scale_map Pointer to ScaleMap (not owned, must outlive Axis)
+   * @param scale_map Pointer to ScaleMap (not owned, must outlive PlotAxis)
    */
-  Axis(AxisPosition position, ScaleMap* scale_map);
-  ~Axis();
+  PlotAxis(AxisPosition position, ScaleMap* scale_map);
+  ~PlotAxis();
 
   // Non-copyable, movable
-  Axis(const Axis&) = delete;
-  Axis& operator=(const Axis&) = delete;
-  Axis(Axis&&) noexcept;
-  Axis& operator=(Axis&&) noexcept;
+  PlotAxis(const PlotAxis&) = delete;
+  PlotAxis& operator=(const PlotAxis&) = delete;
+  PlotAxis(PlotAxis&&) noexcept;
+  PlotAxis& operator=(PlotAxis&&) noexcept;
 
   /**
    * @brief Render the axis

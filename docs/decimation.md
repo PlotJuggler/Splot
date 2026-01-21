@@ -66,13 +66,13 @@ class DecimatedSeries {
 ```
 
 **By default, decimation is disabled** and only raw data is stored (8N bytes).
-Call `enableDecimation(true)` to build the Min-Max tree for O(log n) queries (adds 16N bytes).
+Call `setDecimationEnabled(true)` to build the Min-Max tree for O(log n) queries (adds 16N bytes).
 
 **Key Methods:**
 
 ```cpp
 // Control decimation mode
-void enableDecimation(bool enabled);  // Build or destroy the tree
+void setDecimationEnabled(bool enabled);  // Build or destroy the tree
 bool isDecimationEnabled() const;     // Check current mode
 
 // Get vertical lines for rendering
@@ -154,7 +154,7 @@ splot::DecimatedSeries series;
 series.setData(x.data(), y.data(), x.size());
 
 // Enable decimation for O(log n) queries
-series.enableDecimation(true);
+series.setDecimationEnabled(true);
 
 // Get decimated lines (uses tree queries - O(pixels * log n))
 auto lines = series.getVerticalLines(1000, series.xMin(), series.xMax());
@@ -165,14 +165,14 @@ for (const auto& line : lines) {
 }
 
 // Disable decimation to save memory when not needed
-series.enableDecimation(false);
+series.setDecimationEnabled(false);
 ```
 
 ### Streaming Data
 
 ```cpp
 // Enable decimation before streaming for optimal query performance
-series.enableDecimation(true);
+series.setDecimationEnabled(true);
 
 // Append single points (tree updated automatically)
 series.append(newX, newY);
@@ -230,12 +230,12 @@ For 1M points: ~24 MB
 
 ```cpp
 // Setup (once, or when data changes significantly)
-series.enableDecimation(true);  // Enable for large datasets
+series.setDecimationEnabled(true);  // Enable for large datasets
 
 // In frame callback
 lineRenderer.beginBatch();
 
-auto lines = series.getVerticalLines(framebufferWidth, visibleXMin, visibleXMax);
+auto lines = series.getVerticalLines(canvas_width, visibleXMin, visibleXMax);
 
 for (const auto& line : lines) {
     // Convert to normalized device coordinates

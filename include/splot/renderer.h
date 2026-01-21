@@ -154,14 +154,14 @@ public:
   void drawTriangles(const Vertex* vertices, uint32_t vertexCount);
 
   /**
-   * @brief Get the current framebuffer width
+   * @brief Get the current canvas width
    */
-  int framebufferWidth() const;
+  int canvasWidth() const;
 
   /**
-   * @brief Get the current framebuffer height
+   * @brief Get the current canvas height
    */
-  int framebufferHeight() const;
+  int canvasHeight() const;
 
 private:
   struct Impl;

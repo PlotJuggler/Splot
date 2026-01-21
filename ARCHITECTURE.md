@@ -164,8 +164,8 @@ class Renderer {
 
     void drawTriangles(const Vertex* vertices, uint32_t count);
 
-    int framebufferWidth() const;
-    int framebufferHeight() const;
+    int canvasWidth() const;
+    int canvasHeight() const;
 };
 ```
 
