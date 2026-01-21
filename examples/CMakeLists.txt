@@ -82,3 +82,6 @@ add_splot_example(16_annotations)
 
 # Example 17: Curve tracker demo (mouse tracking with tooltip)
 add_splot_example(17_curve_tracker)
+
+# Example 18: Export demo (PNG/JPEG export at arbitrary resolutions)
+add_splot_example(18_export)
