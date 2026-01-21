@@ -48,6 +48,30 @@ if(PkgConfig_FOUND)
             CXX_STANDARD 17
             CXX_STANDARD_REQUIRED ON
         )
+
+        # Benchmark with decimation toggle
+        add_executable(qwt_splot_benchmark
+            qwt_splot_benchmark.cpp
+        )
+
+        target_link_libraries(qwt_splot_benchmark PRIVATE
+            splot_qt
+            ${SOKOL_PLATFORM_LIBS}
+            ${QWT_LIBRARIES}
+        )
+
+        target_include_directories(qwt_splot_benchmark PRIVATE
+            ${QWT_INCLUDE_DIRS}
+        )
+
+        target_compile_definitions(qwt_splot_benchmark PRIVATE
+            ${SOKOL_BACKEND_DEFINE}
+        )
+
+        set_target_properties(qwt_splot_benchmark PROPERTIES
+            CXX_STANDARD 17
+            CXX_STANDARD_REQUIRED ON
+        )
     else()
         message(STATUS "Qwt not found - skipping qwt_splot_comparison example")
     endif()
