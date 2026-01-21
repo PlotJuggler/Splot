@@ -169,6 +169,7 @@ add_library(splot STATIC
     src/plot_curve.cpp
     src/curve_styles.cpp
     src/screenshot.cpp
+    src/plot_magnifier.cpp
 )
 target_include_directories(splot PUBLIC
     $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include>

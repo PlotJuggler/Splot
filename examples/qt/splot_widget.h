@@ -14,7 +14,9 @@
 
 namespace splot {
 class Renderer;
-}
+class PlotArea;
+class PlotMagnifier;
+}  // namespace splot
 
 /**
  * @brief Qt6 widget that embeds Splot GPU rendering
@@ -51,6 +53,10 @@ protected:
 private:
   QTimer* renderTimer_;
   float animationTime_ = 0.0f;
+
+  // M3.1: Interaction components
+  std::unique_ptr<splot::PlotArea> plotArea_;
+  std::unique_ptr<splot::PlotMagnifier> magnifier_;
 };
 
 #endif  // SPLOT_WIDGET_H

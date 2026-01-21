@@ -41,3 +41,8 @@ gtest_discover_tests(test_scale_map)
 add_executable(test_plot_area test_plot_area.cpp)
 target_link_libraries(test_plot_area PRIVATE GTest::gtest_main splot)
 gtest_discover_tests(test_plot_area)
+
+# PlotMagnifier tests
+add_executable(test_plot_magnifier test_plot_magnifier.cpp)
+target_link_libraries(test_plot_magnifier PRIVATE GTest::gtest_main splot)
+gtest_discover_tests(test_plot_magnifier)

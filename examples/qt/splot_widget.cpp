@@ -27,8 +27,12 @@
 #include <QMouseEvent>
 #include <QWheelEvent>
 #include <QElapsedTimer>
+#include <QDebug>
 
 #include "splot/renderer.h"
+#include "splot/plot_area.h"
+#include "splot/plot_magnifier.h"
+#include "splot/qt_adapter.h"
 
 namespace {
 
@@ -70,6 +74,15 @@ SplotWidget::SplotWidget(QWidget* parent) : QOpenGLWidget(parent), renderTimer_(
 
   // Connect timer for continuous rendering
   connect(renderTimer_, &QTimer::timeout, this, QOverload<>::of(&SplotWidget::update));
+
+  // M3.1: Initialize interaction components
+  plotArea_ = std::make_unique<splot::PlotArea>();
+  plotArea_->setCanvasSize(800, 600);  // Will update in resizeGL
+  plotArea_->setMargins(60, 40, 40, 60);
+  plotArea_->setXRange(0.0, 10.0);
+  plotArea_->setYRange(0.0, 10.0);
+
+  magnifier_ = std::make_unique<splot::PlotMagnifier>(*plotArea_);
 }
 
 SplotWidget::~SplotWidget() {
@@ -144,6 +157,11 @@ void SplotWidget::initializeGL() {
 void SplotWidget::resizeGL(int w, int h) {
   // Qt handles the viewport, but we need to update Sokol's knowledge of size
   // This is handled in paintGL via the swapchain dimensions
+
+  // M3.1: Update plot area size
+  if (plotArea_) {
+    plotArea_->setCanvasSize(w, h);
+  }
 }
 
 void SplotWidget::paintGL() {
@@ -215,6 +233,18 @@ void SplotWidget::mouseMoveEvent(QMouseEvent* event) {
 }
 
 void SplotWidget::wheelEvent(QWheelEvent* event) {
-  // Handle wheel - can be used for zooming
-  QOpenGLWidget::wheelEvent(event);
+  // M3.1: Use PlotMagnifier for zoom via Qt adapter
+  if (magnifier_) {
+    splot::ScrollEvent scroll_evt = splot::adapters::fromQt(event);
+    magnifier_->onScroll(scroll_evt);
+
+    // Debug output to verify zoom is working
+    qDebug() << "Zoom: X range" << plotArea_->xScaleMap().dataMin() << "to"
+             << plotArea_->xScaleMap().dataMax();
+
+    event->accept();  // Event handled
+    update();         // Trigger repaint
+  } else {
+    QOpenGLWidget::wheelEvent(event);
+  }
 }

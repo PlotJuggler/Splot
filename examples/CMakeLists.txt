@@ -50,3 +50,6 @@ add_splot_example(07_markers)
 
 # Example 08: Single marker minimal test
 add_splot_example(08_single_marker)
+
+# Example 09: Interactive zoom with PlotMagnifier
+add_splot_example(09_zoom)
