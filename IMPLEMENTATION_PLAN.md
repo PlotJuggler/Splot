@@ -841,6 +841,11 @@ Perf profiling identified `addSegmentInternal` (18%) and memory operations (10%)
   - This is Splot's intended use case (not raw 100K+ segments)
 - [ ] Profile at different point counts (100K, 500K, 1M)
   - Find crossover point where decimation wins
+- [ ] Benchmark Datoviz alongside Splot and Qwt
+  - Datoviz is the reference high-performance visualization library (see `datoviz-analysis/`)
+  - Create equivalent streaming line plot example
+  - Compare GPU utilization, draw calls, and frame times
+  - Identify techniques Datoviz uses that Splot could adopt
 - [ ] Document findings and optimization roadmap
 
 ### Deliverables
