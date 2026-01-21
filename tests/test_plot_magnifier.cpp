@@ -13,6 +13,7 @@
 #include <gtest/gtest.h>
 #include <splot/plot_magnifier.h>
 #include <splot/plot_area.h>
+#include <splot/input_events.h>
 #include <cmath>
 
 using namespace splot;
@@ -278,9 +279,9 @@ TEST(PlotMagnifier, KeyboardZoomIn) {
 
   PlotMagnifier magnifier(area);
 
-  // Ctrl+Plus
+  // Ctrl+Up Arrow (zoom in)
   KeyEvent evt{};
-  evt.key = 43;  // ASCII '+'
+  evt.key = KEY_UP;
   evt.pressed = true;
   evt.ctrl = true;
   evt.shift = false;
@@ -306,9 +307,9 @@ TEST(PlotMagnifier, KeyboardZoomOut) {
 
   PlotMagnifier magnifier(area);
 
-  // Ctrl+Minus
+  // Ctrl+Down Arrow (zoom out)
   KeyEvent evt{};
-  evt.key = 45;  // ASCII '-'
+  evt.key = KEY_DOWN;
   evt.pressed = true;
   evt.ctrl = true;
   evt.shift = false;
@@ -334,9 +335,9 @@ TEST(PlotMagnifier, KeyboardRequiresCtrl) {
 
   PlotMagnifier magnifier(area);
 
-  // Plus without Ctrl (should not zoom)
+  // Up arrow without Ctrl (should not zoom)
   KeyEvent evt{};
-  evt.key = 43;  // ASCII '+'
+  evt.key = KEY_UP;
   evt.pressed = true;
   evt.ctrl = false;  // No Ctrl
   evt.shift = false;

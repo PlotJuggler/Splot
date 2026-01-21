@@ -6,6 +6,11 @@ function(add_splot_example name)
     target_link_libraries(${name} PRIVATE splot splot_warnings ${SOKOL_PLATFORM_LIBS})
     target_include_directories(${name} PRIVATE ${CMAKE_SOURCE_DIR}/external)
 
+    # macOS with Metal requires Objective-C++ compilation
+    if(CMAKE_SYSTEM_NAME STREQUAL "Darwin")
+        set_source_files_properties(${name}.cpp PROPERTIES LANGUAGE OBJCXX)
+    endif()
+
     # Sokol requires specific defines per platform
     if(EMSCRIPTEN)
         # WebGL2 uses GLES3 backend in Sokol

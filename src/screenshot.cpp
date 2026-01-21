@@ -13,19 +13,26 @@
 #endif
 
 // Disable warnings for external stb_image_write.h
+#if defined(_MSC_VER)
+#pragma warning(push)
+#pragma warning(disable : 4996)  // sprintf deprecated
+#endif
+
 #if defined(__GNUC__) || defined(__clang__)
 #pragma GCC diagnostic push
 #pragma GCC diagnostic ignored "-Wold-style-cast"
 #pragma GCC diagnostic ignored "-Wsign-conversion"
 #pragma GCC diagnostic ignored "-Wmissing-field-initializers"
 #pragma GCC diagnostic ignored "-Wconversion"
+#pragma GCC diagnostic ignored "-Wcast-align"
+#pragma GCC diagnostic ignored "-Wnull-dereference"
+#pragma GCC diagnostic ignored "-Wdeprecated-declarations"
 #ifdef __GNUC__
 #ifndef __clang__
 // -Wuseless-cast is GCC-specific, not available in Clang/Emscripten
 #pragma GCC diagnostic ignored "-Wuseless-cast"
 #endif
 #endif
-#pragma GCC diagnostic ignored "-Wcast-align"
 #endif
 
 #define STB_IMAGE_WRITE_IMPLEMENTATION
@@ -33,6 +40,10 @@
 
 #if defined(__GNUC__) || defined(__clang__)
 #pragma GCC diagnostic pop
+#endif
+
+#if defined(_MSC_VER)
+#pragma warning(pop)
 #endif
 
 #include "sokol_gfx.h"
@@ -109,10 +120,15 @@ bool saveScreenshot(const std::string& filename, int width, int height) {
 std::string saveScreenshotTimestamped(const std::string& prefix, int width, int height) {
   // Generate timestamp
   std::time_t now = std::time(nullptr);
-  std::tm* local_time = std::localtime(&now);
+  std::tm local_time_buf{};
+#if defined(_MSC_VER)
+  localtime_s(&local_time_buf, &now);
+#else
+  local_time_buf = *std::localtime(&now);
+#endif
 
   char timestamp[64];
-  std::strftime(timestamp, sizeof(timestamp), "%Y%m%d_%H%M%S", local_time);
+  std::strftime(timestamp, sizeof(timestamp), "%Y%m%d_%H%M%S", &local_time_buf);
 
   // Create filename
   std::string filename = prefix + "_" + timestamp + ".png";

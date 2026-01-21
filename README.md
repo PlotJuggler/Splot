@@ -1,5 +1,9 @@
 # Splot
 
+[![Linux](https://github.com/PlotJuggler/Splot/actions/workflows/linux.yml/badge.svg)](https://github.com/PlotJuggler/Splot/actions/workflows/linux.yml)
+[![macOS](https://github.com/PlotJuggler/Splot/actions/workflows/macos.yml/badge.svg)](https://github.com/PlotJuggler/Splot/actions/workflows/macos.yml)
+[![Windows](https://github.com/PlotJuggler/Splot/actions/workflows/windows.yml/badge.svg)](https://github.com/PlotJuggler/Splot/actions/workflows/windows.yml)
+
 A high-performance 2D plotting library for real-time visualization of millions of data points.
 
 ## Features
