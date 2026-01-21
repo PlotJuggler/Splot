@@ -13,7 +13,9 @@
 
 // Core components
 #include "splot/axis.h"
+#include "splot/curve_tracker.h"
 #include "splot/plot_grid.h"
+#include "splot/plot_zoomer.h"
 #include "splot/scale_engine.h"
 #include "splot/text_renderer.h"
 #include "splot/tick_label_formatter.h"

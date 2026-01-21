@@ -70,3 +70,6 @@ add_splot_example(12_line_width_test)
 
 # Example 13: Grid rendering (M2.4)
 add_splot_example(13_grid)
+
+# Example 14: Full interaction demo (M3.3)
+add_splot_example(14_tracker)
