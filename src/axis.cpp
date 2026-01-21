@@ -64,9 +64,27 @@ void Axis::render(LineRenderer& line_renderer, TextRenderer& text_renderer, cons
     return;
   }
 
+  // Calculate dynamic tick count based on axis pixel length
+  // Heuristic: ~1 major tick per 80 pixels for horizontal, 60 pixels for vertical
+  bool is_horizontal =
+      (impl_->position == AxisPosition::TOP || impl_->position == AxisPosition::BOTTOM);
+
+  float axis_length_px = 0.0F;
+  float pixels_per_tick = 80.0F;
+  if (is_horizontal) {
+    axis_length_px = static_cast<float>(area.right() - area.left());
+    pixels_per_tick = 80.0F;
+  } else {
+    axis_length_px = static_cast<float>(area.bottom() - area.top());
+    pixels_per_tick = 60.0F;
+  }
+
+  int dynamic_tick_count = static_cast<int>(axis_length_px / pixels_per_tick);
+  dynamic_tick_count = std::max(2, std::min(dynamic_tick_count, 15));  // Clamp to reasonable range
+
   // Calculate ticks
   TickResult ticks = impl_->engine.calculate(impl_->scale_map->dataMin(),
-                                             impl_->scale_map->dataMax(), impl_->major_tick_count);
+                                             impl_->scale_map->dataMax(), dynamic_tick_count);
 
   // Get plot area bounds in pixels
   auto left = static_cast<float>(area.left());
@@ -88,9 +106,6 @@ void Axis::render(LineRenderer& line_renderer, TextRenderer& text_renderer, cons
   float g_color = static_cast<float>((Impl::AXIS_COLOR >> 16U) & 0xFFU) * COLOR_SCALE;
   float b_color = static_cast<float>((Impl::AXIS_COLOR >> 8U) & 0xFFU) * COLOR_SCALE;
   float a_color = static_cast<float>(Impl::AXIS_COLOR & 0xFFU) * COLOR_SCALE;
-
-  bool is_horizontal =
-      (impl_->position == AxisPosition::TOP || impl_->position == AxisPosition::BOTTOM);
 
   if (is_horizontal) {
     // Bottom or Top axis
