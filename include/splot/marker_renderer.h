@@ -9,6 +9,7 @@
 
 #pragma once
 
+#include "splot/color.h"
 #include "splot/curve_attributes.h"
 
 #include <cstdint>
@@ -104,6 +105,16 @@ public:
    */
   void addMarker(float x, float y, float size, float r, float g, float b, float a,
                  MarkerShape shape);
+
+  /**
+   * @brief Add a marker with Color
+   *
+   * @param x, y Center position in NDC (-1 to 1)
+   * @param size Marker size in pixels
+   * @param color Marker color
+   * @param shape Marker shape
+   */
+  void addMarker(float x, float y, float size, const Color& color, MarkerShape shape);
 
   /**
    * @brief Draw all batched markers

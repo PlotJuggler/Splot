@@ -12,44 +12,9 @@
 #include <cstdint>
 #include <memory>
 
+#include "splot/color.h"
+
 namespace splot {
-
-/**
- * @brief RGBA color with float components [0.0, 1.0]
- */
-struct Color {
-  float r = 0.0f;
-  float g = 0.0f;
-  float b = 0.0f;
-  float a = 1.0f;
-
-  static Color rgb(float r, float g, float b) {
-    return { r, g, b, 1.0f };
-  }
-  static Color rgba(float r, float g, float b, float a) {
-    return { r, g, b, a };
-  }
-
-  // Predefined colors
-  static Color black() {
-    return { 0.0f, 0.0f, 0.0f, 1.0f };
-  }
-  static Color white() {
-    return { 1.0f, 1.0f, 1.0f, 1.0f };
-  }
-  static Color red() {
-    return { 1.0f, 0.0f, 0.0f, 1.0f };
-  }
-  static Color green() {
-    return { 0.0f, 1.0f, 0.0f, 1.0f };
-  }
-  static Color blue() {
-    return { 0.0f, 0.0f, 1.0f, 1.0f };
-  }
-  static Color darkGray() {
-    return { 0.15f, 0.15f, 0.18f, 1.0f };
-  }
-};
 
 /**
  * @brief Viewport rectangle in pixels

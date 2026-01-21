@@ -185,6 +185,8 @@ set(SPLOT_SOURCES
     src/curve_tracker.cpp
     src/sokol_adapter.cpp
     src/fonts/roboto_regular.cpp
+    src/legend_item.cpp
+    src/plot_legend.cpp
 )
 
 # macOS with Metal requires Objective-C++ compilation for files that include Sokol

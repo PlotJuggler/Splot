@@ -9,6 +9,7 @@
 
 #pragma once
 
+#include "splot/color.h"
 #include "splot/curve_attributes.h"
 #include "splot/curve_style.h"
 
@@ -71,7 +72,13 @@ public:
   [[nodiscard]] CurveStyleType style() const;
 
   /**
-   * @brief Set the curve color (RGB)
+   * @brief Set the curve color
+   * @param color Color value
+   */
+  void setColor(const Color& color);
+
+  /**
+   * @brief Set the curve color (RGB) - deprecated, use setColor(Color)
    * @param r Red component (0-1)
    * @param g Green component (0-1)
    * @param b Blue component (0-1)
@@ -79,13 +86,18 @@ public:
   void setColor(float r, float g, float b);
 
   /**
-   * @brief Set the curve color (RGBA)
+   * @brief Set the curve color (RGBA) - deprecated, use setColor(Color)
    * @param r Red component (0-1)
    * @param g Green component (0-1)
    * @param b Blue component (0-1)
    * @param a Alpha component (0-1)
    */
   void setColor(float r, float g, float b, float a);
+
+  /**
+   * @brief Get the curve color
+   */
+  [[nodiscard]] Color color() const;
 
   /**
    * @brief Set the line width in pixels

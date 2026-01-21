@@ -73,3 +73,6 @@ add_splot_example(13_grid)
 
 # Example 14: Full interaction demo (M3.3)
 add_splot_example(14_tracker)
+
+# Example 15: Legend demo (M4.1)
+add_splot_example(15_legend)

@@ -12,6 +12,8 @@
 #include <cstdint>
 #include <memory>
 
+#include "splot/color.h"
+
 namespace splot {
 
 /**
@@ -126,6 +128,16 @@ public:
                   float width);
 
   /**
+   * @brief Add a line segment with Color
+   *
+   * @param x0, y0 Start point in NDC (-1 to 1)
+   * @param x1, y1 End point in NDC (-1 to 1)
+   * @param color Line color
+   * @param width Line width in pixels
+   */
+  void addSegment(float x0, float y0, float x1, float y1, const Color& color, float width);
+
+  /**
    * @brief Add a connected line strip
    *
    * Creates N-1 line segments from N points.
@@ -137,6 +149,18 @@ public:
    */
   void addLineStrip(const float* points, uint32_t pointCount, float r, float g, float b, float a,
                     float width);
+
+  /**
+   * @brief Add a connected line strip with Color
+   *
+   * Creates N-1 line segments from N points.
+   *
+   * @param points Array of (x, y) pairs in NDC, size = pointCount * 2
+   * @param pointCount Number of points (minimum 2)
+   * @param color Line color
+   * @param width Line width in pixels
+   */
+  void addLineStrip(const float* points, uint32_t pointCount, const Color& color, float width);
 
   /**
    * @brief Draw all batched segments

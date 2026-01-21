@@ -782,6 +782,11 @@ void MarkerRenderer::addMarker(float x, float y, float size, float r, float g, f
   addMarker(marker);
 }
 
+void MarkerRenderer::addMarker(float x, float y, float size, const Color& color,
+                               MarkerShape shape) {
+  addMarker(x, y, size, color.r, color.g, color.b, color.a, shape);
+}
+
 void MarkerRenderer::draw(int canvas_width, int canvas_height) {
   if (!impl_->initialized || impl_->marker_count == 0) {
     return;

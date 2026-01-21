@@ -816,6 +816,16 @@ void LineRenderer::addLineStrip(const float* points, uint32_t pointCount, float 
   }
 }
 
+void LineRenderer::addSegment(float x0, float y0, float x1, float y1, const Color& color,
+                              float width) {
+  impl_->addSegmentInternal(x0, y0, x1, y1, color.r, color.g, color.b, color.a, width);
+}
+
+void LineRenderer::addLineStrip(const float* points, uint32_t pointCount, const Color& color,
+                                float width) {
+  addLineStrip(points, pointCount, color.r, color.g, color.b, color.a, width);
+}
+
 void LineRenderer::draw(int canvas_width, int canvas_height) {
   if (impl_->stagedVertices.empty()) {
     return;

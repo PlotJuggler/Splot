@@ -81,6 +81,13 @@ CurveStyleType PlotCurve::style() const {
   return impl_->style_type;
 }
 
+void PlotCurve::setColor(const Color& color) {
+  impl_->attrs.r = color.r;
+  impl_->attrs.g = color.g;
+  impl_->attrs.b = color.b;
+  impl_->attrs.alpha = color.a;
+}
+
 void PlotCurve::setColor(float r, float g, float b) {
   impl_->attrs.r = r;
   impl_->attrs.g = g;
@@ -92,6 +99,10 @@ void PlotCurve::setColor(float r, float g, float b, float a) {
   impl_->attrs.g = g;
   impl_->attrs.b = b;
   impl_->attrs.alpha = a;
+}
+
+Color PlotCurve::color() const {
+  return Color::rgba(impl_->attrs.r, impl_->attrs.g, impl_->attrs.b, impl_->attrs.alpha);
 }
 
 void PlotCurve::setLineWidth(float width) {
