@@ -19,7 +19,12 @@
 #pragma GCC diagnostic ignored "-Wsign-conversion"
 #pragma GCC diagnostic ignored "-Wmissing-field-initializers"
 #pragma GCC diagnostic ignored "-Wconversion"
+#ifdef __GNUC__
+#ifndef __clang__
+// -Wuseless-cast is GCC-specific, not available in Clang/Emscripten
 #pragma GCC diagnostic ignored "-Wuseless-cast"
+#endif
+#endif
 #pragma GCC diagnostic ignored "-Wcast-align"
 #endif
 

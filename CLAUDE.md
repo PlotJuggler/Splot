@@ -95,12 +95,27 @@ ctest --output-on-failure
 # Run example
 ./examples/01_window
 
-# WASM build
+# WASM build (requires Emscripten)
+# If emcmake is not found, Emscripten needs to be activated:
+# source ~/emsdk/emsdk_env.sh  # Or wherever emsdk is installed
+
 mkdir build-wasm && cd build-wasm
 emcmake cmake .. -DCMAKE_BUILD_TYPE=Release
 cmake --build . -j$(nproc)
-# Serve with: python3 -m http.server 8080
+
+# Serve WASM examples locally
+cd examples
+python3 -m http.server 8080
+# Open in browser: http://localhost:8080/09_zoom.html
+# (Replace 09_zoom.html with the example you want to test)
 ```
+
+**WASM Build Notes:**
+- Emscripten generates `.html`, `.js`, and `.wasm` files for each example
+- The `.html` file loads the `.js` which loads the `.wasm` module
+- Must be served via HTTP (not `file://`) due to CORS restrictions
+- All Splot features work identically in WASM (same Sokol backend)
+- Keyboard shortcuts use semantic key abstraction (layout-independent)
 
 ### Build Type Policy
 

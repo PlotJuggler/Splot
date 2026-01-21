@@ -99,14 +99,14 @@ FetchContent_MakeAvailable(cglm)
 if(EMSCRIPTEN)
     # No platform libraries needed for WASM - WebGL is implicit
     set(SOKOL_PLATFORM_LIBS "")
-    # Emscripten-specific compile/link flags
+    # Emscripten-specific link flags (only for linking, not compilation)
     set(EMSCRIPTEN_FLAGS
         "-sUSE_WEBGL2=1"
         "-sWASM=1"
         "-sALLOW_MEMORY_GROWTH=1"
         "-sNO_EXIT_RUNTIME=1"
     )
-    add_compile_options(${EMSCRIPTEN_FLAGS})
+    # Only add to link options, not compile options
     add_link_options(${EMSCRIPTEN_FLAGS})
 elseif(CMAKE_SYSTEM_NAME STREQUAL "Linux")
     find_package(X11 REQUIRED)
