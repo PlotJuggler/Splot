@@ -23,7 +23,9 @@ jobs:
             libgl1-mesa-dev \
             libx11-dev \
             libxi-dev \
-            libxcursor-dev
+            libxcursor-dev \
+            qt5-default \
+            qtbase5-dev
 
       - name: Configure CMake
         run: cmake -B build -DCMAKE_BUILD_TYPE=Release -DSPLOT_WARNINGS_AS_ERRORS=ON

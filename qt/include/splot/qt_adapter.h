@@ -7,7 +7,7 @@
 
 #pragma once
 
-#include "input_events.h"
+#include <splot/input_events.h>
 
 // Forward declare Qt types to avoid including Qt headers in this header
 class QWheelEvent;

@@ -18,7 +18,7 @@ set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
 option(SPLOT_BUILD_EXAMPLES "Build examples" ON)
 option(SPLOT_BUILD_BENCHMARKS "Build benchmarks" ON)
 option(SPLOT_BUILD_TESTS "Build tests" ON)
-option(SPLOT_BUILD_QT_EXAMPLES "Build Qt6 integration examples (requires Qt6)" OFF)
+# Qt6 option moved after dependencies section (auto-detected)
 option(SPLOT_WARNINGS_AS_ERRORS "Treat warnings as errors" ON)
 
 # Compiler warnings - using modern CMake interface library
@@ -226,8 +226,35 @@ if(SPLOT_BUILD_TESTS AND NOT EMSCRIPTEN)
     add_subdirectory(tests)
 endif()
 
-# Qt6 examples (optional, uses system Qt6)
-if(SPLOT_BUILD_QT_EXAMPLES AND NOT EMSCRIPTEN)
-    find_package(Qt6 REQUIRED COMPONENTS Widgets OpenGLWidgets)
+# Qt5 support (optional, uses system Qt5)
+# Qt is auto-detected unless explicitly disabled
+option(SPLOT_WITH_QT "Build Qt5 integration (auto-detected if not specified)" ON)
+
+if(SPLOT_WITH_QT AND NOT EMSCRIPTEN)
+    find_package(Qt5 QUIET COMPONENTS Widgets)
+    if(Qt5_FOUND)
+        message(STATUS "Qt5 found (version ${Qt5_VERSION}) - Qt integration enabled")
+        set(SPLOT_QT_AVAILABLE TRUE)
+    else()
+        message(STATUS "Qt5 not found - Qt integration disabled")
+        set(SPLOT_QT_AVAILABLE FALSE)
+    endif()
+else()
+    set(SPLOT_QT_AVAILABLE FALSE)
+    if(EMSCRIPTEN)
+        message(STATUS "Qt integration disabled for WASM builds")
+    elseif(NOT SPLOT_WITH_QT)
+        message(STATUS "Qt integration disabled by user")
+    endif()
+endif()
+
+# splot_qt library (optional Qt integration)
+# All Qt-specific code is in the qt/ subdirectory
+if(SPLOT_QT_AVAILABLE)
+    add_subdirectory(qt)
+endif()
+
+# Build Qt examples only if Qt is available
+if(SPLOT_QT_AVAILABLE AND SPLOT_BUILD_EXAMPLES)
     add_subdirectory(examples/qt)
 endif()
