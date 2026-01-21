@@ -20,6 +20,57 @@ The implementation is divided into **5 phases** with **17 milestones**. Each mil
 
 ---
 
+## Research Notes: ChartGPU Analysis (January 2026)
+
+Analyzed [ChartGPU](https://github.com/ChartGPU/ChartGPU), a WebGPU charting library claiming 1M points at 60fps. Key findings relevant to Splot:
+
+### Validated Approach
+
+ChartGPU confirms our architecture direction: **instanced draws + smart CPU decimation** is the winning pattern. Despite HN claims of "GPU compute shaders for LTTB", their docs reveal CPU handles sampling while GPU handles rendering - same as Splot's design.
+
+### Techniques to Adopt
+
+**1. Streaming Buffer Management (M5.3)**
+```cpp
+// Geometric (power-of-two) growth to reduce reallocations
+// 8-byte aligned offsets (2 floats × 4 bytes per point)
+// Only upload appended bytes when no reallocation needed
+```
+Critical for PlotJuggler's streaming use case. Implement in `PlotSeriesData`.
+
+**2. Zoom-Aware Decimation (M1.4/M5.3)**
+Apply Min-Max tree query only to visible range during zoom, not full dataset:
+```cpp
+size_t targetPoints = samplingThreshold / zoomSpanFraction;
+targetPoints = std::min(targetPoints, maxTargetPoints); // Cap at 200K
+```
+
+**3. Debounced Resampling (M3.1/M3.2)**
+During continuous pan/zoom gestures, debounce decimation recalculation (~100ms). Prevents excessive CPU work during rapid interaction.
+
+**4. Configurable Thresholds**
+Expose `samplingThreshold` (default 5000) as user-configurable. Balance quality vs performance per use case.
+
+### Splot Advantages Over ChartGPU
+
+| Aspect | ChartGPU | Splot |
+|--------|----------|-------|
+| Backend | WebGPU only | Sokol (WebGL2, Metal, D3D11, OpenGL 3.3) |
+| Browser support | Chrome/Safari only | All browsers via WebGL2 |
+| Native apps | None | Full native support |
+| Decimation | LTTB (shape-preserving) | Min-Max tree (peak-preserving) |
+| AA technique | Unknown | Fragment shader AA (100× faster than MSAA) |
+
+**Key insight**: LTTB trades peak preservation for visual smoothness. Min-Max tree is better for PlotJuggler's scientific data where spikes/anomalies matter.
+
+### References
+
+- [ChartGPU GitHub](https://github.com/ChartGPU/ChartGPU)
+- [ChartGPU Performance Docs](https://github.com/ChartGPU/ChartGPU/blob/main/docs/performance.md)
+- [LTTB Algorithm](https://dev.to/crate/advanced-downsampling-with-the-lttb-algorithm-3okh)
+
+---
+
 # Phase 1: Foundation
 
 ## Milestone 1.1: Project Scaffolding ✅
