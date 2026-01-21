@@ -56,3 +56,8 @@ gtest_discover_tests(test_plot_panner)
 add_executable(test_scale_engine test_scale_engine.cpp)
 target_link_libraries(test_scale_engine PRIVATE GTest::gtest_main splot)
 gtest_discover_tests(test_scale_engine)
+
+# TickLabelFormatter tests
+add_executable(test_tick_label_formatter test_tick_label_formatter.cpp)
+target_link_libraries(test_tick_label_formatter PRIVATE GTest::gtest_main splot)
+gtest_discover_tests(test_tick_label_formatter)

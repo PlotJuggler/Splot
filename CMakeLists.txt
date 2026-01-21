@@ -177,6 +177,7 @@ set(SPLOT_SOURCES
     src/screenshot.cpp
     src/plot_magnifier.cpp
     src/plot_panner.cpp
+    src/tick_label_formatter.cpp
     src/fonts/roboto_regular.cpp
 )
 
