@@ -233,13 +233,23 @@ static void frame() {
   renderer.setClearColor({ 0.1F, 0.1F, 0.15F, 1.0F });
   renderer.beginFrame();
 
+  // 1. Draw axes first (no clipping - they define the plot boundary)
   line_renderer.beginBatch();
-
   drawAxes();
+  line_renderer.draw(g_fb_width, g_fb_height);
+
+  // 2. Apply scissor clipping to plot area (curves stay inside)
+  splot::adapters::applyPlotClip(plot_area);
+
+  // 3. Draw data and crosshair (clipped to plot area)
+  line_renderer.beginBatch();
   drawData();
   drawCrosshair(g_mouse_x, g_mouse_y);
-
   line_renderer.draw(g_fb_width, g_fb_height);
+
+  // 4. Reset scissor to full canvas
+  splot::adapters::clearPlotClip(g_fb_width, g_fb_height);
+
   renderer.endFrame();
 }
 

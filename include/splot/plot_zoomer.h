@@ -20,10 +20,13 @@ class LineRenderer;
 
 /**
  * @brief Mouse button for zoom selection
+ *
+ * Values match MouseButtonEvent::button (0=left, 1=right, 2=middle).
  */
 enum class ZoomButton {
-  LEFT = 0,   ///< Left mouse button (default)
-  RIGHT = 2,  ///< Right mouse button
+  LEFT = 0,    ///< Left mouse button (default)
+  RIGHT = 1,   ///< Right mouse button
+  MIDDLE = 2,  ///< Middle mouse button
 };
 
 /**

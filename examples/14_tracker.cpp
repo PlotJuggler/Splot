@@ -219,17 +219,24 @@ static void frame() {
   renderer.setClearColor(splot::Color::white());
   renderer.beginFrame();
 
+  // 1. Render axes first (no clipping - they render in margin areas)
+  line_renderer.beginBatch();
+  left_axis->render(line_renderer, text_renderer, plot_area, g_fb_width, g_fb_height);
+  bottom_axis->render(line_renderer, text_renderer, plot_area, g_fb_width, g_fb_height);
+  line_renderer.draw(g_fb_width, g_fb_height);
+
+  // 2. Apply scissor clipping to plot canvas (curves, grid, etc. will be clipped)
+  splot::adapters::applyPlotClip(plot_area);
+
+  // 3. Render grid (clipped to plot area)
+  line_renderer.beginBatch();
+  grid->render(line_renderer, plot_area, g_fb_width, g_fb_height);
+  line_renderer.draw(g_fb_width, g_fb_height);
+
+  // 4. Render curves (clipped to plot area)
   line_renderer.beginBatch();
   marker_renderer.beginBatch();
 
-  // 1. Render grid (behind everything)
-  grid->render(line_renderer, plot_area, g_fb_width, g_fb_height);
-
-  // 2. Render axes
-  left_axis->render(line_renderer, text_renderer, plot_area, g_fb_width, g_fb_height);
-  bottom_axis->render(line_renderer, text_renderer, plot_area, g_fb_width, g_fb_height);
-
-  // 3. Render curves
   // Sine curve (orange)
   for (size_t i = 0; i + 1 < x_data.size(); ++i) {
     auto px0 = static_cast<float>(plot_area.dataToPixelX(x_data[i]));
@@ -252,14 +259,17 @@ static void frame() {
                              0.25F, 0.5F, 1.0F, 1.0F, 2.0F);
   }
 
-  // 4. Render tracker (crosshair and values)
+  // 5. Render tracker (crosshair and values - clipped)
   tracker->render(line_renderer, &text_renderer, &marker_renderer, g_fb_width, g_fb_height);
 
-  // 5. Render zoom selection rectangle (on top of everything)
+  // 6. Render zoom selection rectangle (clipped)
   zoomer->render(line_renderer, g_fb_width, g_fb_height);
 
   line_renderer.draw(g_fb_width, g_fb_height);
   marker_renderer.draw(g_fb_width, g_fb_height);
+
+  // 7. Reset scissor to full canvas for text rendering (labels can appear in margins)
+  splot::adapters::clearPlotClip(g_fb_width, g_fb_height);
   text_renderer.flush(g_fb_width, g_fb_height);
 
   renderer.endFrame();

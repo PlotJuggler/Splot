@@ -107,7 +107,8 @@ bool PlotZoomer::onMouseButton(const MouseButtonEvent& event) {
   }
 
   // Right-click to unzoom (if not using right button for selection)
-  if (event.button == 2 && impl_->zoom_button != ZoomButton::RIGHT && event.pressed) {
+  if (event.button == static_cast<int>(ZoomButton::RIGHT) &&
+      impl_->zoom_button != ZoomButton::RIGHT && event.pressed) {
     if (impl_->area.contains(static_cast<int>(event.x), static_cast<int>(event.y))) {
       popZoomStack();
       return true;

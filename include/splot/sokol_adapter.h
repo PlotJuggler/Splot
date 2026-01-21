@@ -119,5 +119,42 @@ inline KeyEvent keyFromSokol(const sapp_event* e) {
   return evt;
 }
 
+/**
+ * @brief Apply scissor clipping to a PlotArea's plot region
+ *
+ * Use this before rendering content that should be clipped to the plot area
+ * (curves, grid, markers, etc.). Call clearPlotClip() after to reset.
+ *
+ * @param area The PlotArea defining the clip region
+ */
+inline void applyPlotClip(const class PlotArea& area);
+
+/**
+ * @brief Clear scissor clipping, allowing full-canvas rendering
+ *
+ * Use this after rendering clipped content, before rendering text labels
+ * or other elements that should appear in the margins.
+ *
+ * @param canvas_width Canvas width in pixels
+ * @param canvas_height Canvas height in pixels
+ */
+inline void clearPlotClip(int canvas_width, int canvas_height);
+
 }  // namespace adapters
 }  // namespace splot
+
+// Implementation (needs sokol_gfx.h to be included before this)
+// Placed here to avoid including sokol_gfx.h in the header
+#ifdef SOKOL_GFX_INCLUDED
+
+#include "splot/plot_area.h"
+
+inline void splot::adapters::applyPlotClip(const splot::PlotArea& area) {
+  sg_apply_scissor_rect(area.left(), area.top(), area.width(), area.height(), true);
+}
+
+inline void splot::adapters::clearPlotClip(int canvas_width, int canvas_height) {
+  sg_apply_scissor_rect(0, 0, canvas_width, canvas_height, true);
+}
+
+#endif  // SOKOL_GFX_INCLUDED

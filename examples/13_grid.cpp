@@ -140,16 +140,20 @@ static void frame() {
   renderer.setClearColor(splot::Color::white());
   renderer.beginFrame();
 
+  // 1. Render axes first (no clipping - they render in margins)
   line_renderer.beginBatch();
-
-  // Render grid FIRST (behind everything)
-  grid->render(line_renderer, plot_area, g_fb_width, g_fb_height);
-
-  // Render axes
   left_axis->render(line_renderer, text_renderer, plot_area, g_fb_width, g_fb_height);
   bottom_axis->render(line_renderer, text_renderer, plot_area, g_fb_width, g_fb_height);
+  line_renderer.draw(g_fb_width, g_fb_height);
 
-  // Draw sine curve (rendered AFTER grid, so it appears on top)
+  // 2. Apply scissor clipping to plot area
+  splot::adapters::applyPlotClip(plot_area);
+
+  // 3. Render grid (clipped to plot area)
+  line_renderer.beginBatch();
+  grid->render(line_renderer, plot_area, g_fb_width, g_fb_height);
+
+  // 4. Draw sine curve (clipped to plot area)
   constexpr int NUM_POINTS = 500;
   for (int i = 0; i < NUM_POINTS - 1; ++i) {
     double x0 = static_cast<double>(i) / static_cast<double>(NUM_POINTS - 1) * 10.0;
@@ -167,7 +171,7 @@ static void frame() {
                              2.0F);
   }
 
-  // Draw cosine curve
+  // 5. Draw cosine curve (clipped to plot area)
   for (int i = 0; i < NUM_POINTS - 1; ++i) {
     double x0 = static_cast<double>(i) / static_cast<double>(NUM_POINTS - 1) * 10.0;
     double x1 = static_cast<double>(i + 1) / static_cast<double>(NUM_POINTS - 1) * 10.0;
@@ -185,6 +189,9 @@ static void frame() {
   }
 
   line_renderer.draw(g_fb_width, g_fb_height);
+
+  // 6. Reset scissor to full canvas for text rendering
+  splot::adapters::clearPlotClip(g_fb_width, g_fb_height);
   text_renderer.flush(g_fb_width, g_fb_height);
 
   renderer.endFrame();
