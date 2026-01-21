@@ -62,6 +62,11 @@ add_executable(test_tick_label_formatter test_tick_label_formatter.cpp)
 target_link_libraries(test_tick_label_formatter PRIVATE GTest::gtest_main splot)
 gtest_discover_tests(test_tick_label_formatter)
 
+# On macOS, sokol_impl_stub.cpp needs to be compiled as Objective-C++ for Metal backend
+if(APPLE)
+    set_source_files_properties(sokol_impl_stub.cpp PROPERTIES LANGUAGE OBJCXX)
+endif()
+
 # PlotLegend tests (requires Sokol implementation stub for linking)
 add_executable(test_plot_legend test_plot_legend.cpp sokol_impl_stub.cpp)
 target_link_libraries(test_plot_legend PRIVATE GTest::gtest_main splot ${SOKOL_PLATFORM_LIBS})
