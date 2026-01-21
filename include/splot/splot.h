@@ -13,6 +13,7 @@
 
 // Core components
 #include "splot/axis.h"
+#include "splot/plot_grid.h"
 #include "splot/scale_engine.h"
 #include "splot/text_renderer.h"
 #include "splot/tick_label_formatter.h"
