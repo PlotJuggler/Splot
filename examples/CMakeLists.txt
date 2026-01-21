@@ -76,3 +76,9 @@ add_splot_example(14_tracker)
 
 # Example 15: Legend demo (M4.1)
 add_splot_example(15_legend)
+
+# Example 16: Annotations demo (M4.2)
+add_splot_example(16_annotations)
+
+# Example 17: Curve tracker demo (mouse tracking with tooltip)
+add_splot_example(17_curve_tracker)

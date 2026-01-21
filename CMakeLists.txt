@@ -187,6 +187,8 @@ set(SPLOT_SOURCES
     src/fonts/roboto_regular.cpp
     src/legend_item.cpp
     src/plot_legend.cpp
+    src/plot_marker.cpp
+    src/plot_text.cpp
 )
 
 # macOS with Metal requires Objective-C++ compilation for files that include Sokol
