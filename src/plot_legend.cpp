@@ -359,6 +359,38 @@ bool PlotLegend::onMouseMove(const MouseMoveEvent& event) {
     return false;
 }
 
+bool PlotLegend::onScroll(const ScrollEvent& event) {
+    if (!impl_->visible) {
+        return false;
+    }
+
+    float x = static_cast<float>(event.x);
+    float y = static_cast<float>(event.y);
+
+    // Only handle scroll when mouse is over the legend
+    if (!impl_->containsPoint(x, y)) {
+        return false;
+    }
+
+    // Adjust font size based on scroll direction
+    const float step = 1.0F;
+    const float min_size = 8.0F;
+    const float max_size = 32.0F;
+
+    float new_size = impl_->style.font_size;
+    if (event.dy > 0) {
+        new_size += step;
+    } else if (event.dy < 0) {
+        new_size -= step;
+    }
+
+    // Clamp to reasonable range
+    new_size = std::max(min_size, std::min(max_size, new_size));
+    impl_->style.font_size = new_size;
+
+    return true;  // Consume event to prevent plot zoom
+}
+
 std::shared_ptr<LegendItem> PlotLegend::itemAt(float x, float y) const {
     int idx = impl_->itemIndexAt(x, y);
     if (idx >= 0) {

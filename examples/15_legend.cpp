@@ -9,7 +9,8 @@
  *
  * Controls:
  * - Click legend item: Toggle curve visibility
- * - Mouse wheel: Zoom in/out centered on cursor
+ * - Mouse wheel over legend: Increase/decrease font size
+ * - Mouse wheel elsewhere: Zoom in/out centered on cursor
  * - Middle mouse drag: Pan the view
  * - L: Cycle legend position (TopRight/TopLeft/BottomRight/BottomLeft/Floating)
  * - D: Toggle draggable mode (Floating position)
@@ -155,13 +156,14 @@ void printControls() {
     printf("\n=== Legend Demo (M4.1) ===\n");
     printf("Demonstrating in-canvas legend with click-to-hide functionality\n");
     printf("\nControls:\n");
-    printf("  Click legend item:  Toggle curve visibility\n");
-    printf("  Mouse wheel:        Zoom in/out centered on cursor\n");
-    printf("  Middle mouse drag:  Pan the view\n");
-    printf("  L:                  Cycle legend position (%s)\n", position_names[position_idx]);
-    printf("  D:                  Toggle draggable mode (Floating)\n");
-    printf("  R:                  Reset to original view\n");
-    printf("  Escape:             Quit\n\n");
+    printf("  Click legend item:       Toggle curve visibility\n");
+    printf("  Mouse wheel over legend: Increase/decrease font size\n");
+    printf("  Mouse wheel elsewhere:   Zoom in/out centered on cursor\n");
+    printf("  Middle mouse drag:       Pan the view\n");
+    printf("  L:                       Cycle legend position (%s)\n", position_names[position_idx]);
+    printf("  D:                       Toggle draggable mode (Floating)\n");
+    printf("  R:                       Reset to original view\n");
+    printf("  Escape:                  Quit\n\n");
 }
 
 }  // namespace
@@ -313,7 +315,10 @@ static void event(const sapp_event* e) {
 
         case SAPP_EVENTTYPE_MOUSE_SCROLL: {
             splot::ScrollEvent scroll_evt = splot::adapters::fromSokol(e);
-            magnifier->onScroll(scroll_evt);
+            // Try legend first (font size), then magnifier (zoom)
+            if (!legend.onScroll(scroll_evt)) {
+                magnifier->onScroll(scroll_evt);
+            }
             break;
         }
 

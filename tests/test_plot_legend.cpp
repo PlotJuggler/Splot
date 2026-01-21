@@ -6,6 +6,7 @@
 #include <gtest/gtest.h>
 
 #include "splot/color.h"
+#include "splot/input_events.h"
 #include "splot/legend_item.h"
 #include "splot/plot_legend.h"
 
@@ -250,4 +251,32 @@ TEST(PlotLegend, ItemModification) {
     // Check through legend.item()
     EXPECT_EQ(legend.item(0)->name(), "Modified");
     EXPECT_FLOAT_EQ(legend.item(0)->color().b, 1.0F);
+}
+
+TEST(PlotLegend, ScrollWhenNotVisible) {
+    PlotLegend legend;
+    legend.setVisible(false);
+
+    ScrollEvent evt{};
+    evt.x = 100.0;
+    evt.y = 100.0;
+    evt.dy = 1.0;
+
+    // Should return false when legend is not visible
+    EXPECT_FALSE(legend.onScroll(evt));
+}
+
+TEST(PlotLegend, ScrollOutsideBounds) {
+    PlotLegend legend;
+    legend.addItem("Test", Color::red());
+
+    // Legend bounds are (0,0) with 0 size until render() is called
+    // Scroll at a point far from origin should not be consumed
+    ScrollEvent evt{};
+    evt.x = 1000.0;
+    evt.y = 1000.0;
+    evt.dy = 1.0;
+
+    // Should return false when point is outside legend bounds
+    EXPECT_FALSE(legend.onScroll(evt));
 }

@@ -193,6 +193,11 @@ public:
     bool onMouseMove(const MouseMoveEvent& event) override;
 
     /**
+     * @brief Handle scroll events (font size adjustment when over legend)
+     */
+    bool onScroll(const ScrollEvent& event) override;
+
+    /**
      * @brief Get item at pixel coordinates
      * @return Item under point, or nullptr if none
      */
