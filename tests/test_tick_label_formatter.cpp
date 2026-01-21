@@ -11,9 +11,12 @@
  * - Clone functionality
  */
 
+// Required for M_PI on MSVC
+#define _USE_MATH_DEFINES
+#include <cmath>
+
 #include <gtest/gtest.h>
 #include <splot/tick_label_formatter.h>
-#include <cmath>
 
 using namespace splot;
 

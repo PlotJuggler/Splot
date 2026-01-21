@@ -6,6 +6,19 @@
 #include "splot/text_renderer.h"
 
 // Disable warnings for third-party headers
+#ifdef _MSC_VER
+#pragma warning(push)
+#pragma warning(disable : 4100)  // unreferenced formal parameter
+#pragma warning(disable : 4244)  // conversion, possible loss of data
+#pragma warning(disable : 4245)  // signed/unsigned mismatch in initialization
+#pragma warning(disable : 4267)  // conversion from size_t, possible loss of data
+#pragma warning(disable : 4456)  // declaration hides previous local declaration
+#pragma warning(disable : 4457)  // declaration hides function parameter
+#pragma warning(disable : 4701)  // potentially uninitialized local variable
+#pragma warning(disable : 4702)  // unreachable code
+#pragma warning(disable : 4706)  // assignment within conditional expression
+#endif
+
 #if defined(__GNUC__) || defined(__clang__)
 #pragma GCC diagnostic push
 #pragma GCC diagnostic ignored "-Wold-style-cast"
@@ -38,6 +51,10 @@
 
 #if defined(__GNUC__) || defined(__clang__)
 #pragma GCC diagnostic pop
+#endif
+
+#ifdef _MSC_VER
+#pragma warning(pop)
 #endif
 
 // Embedded font
