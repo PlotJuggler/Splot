@@ -190,6 +190,7 @@ set(SPLOT_SOURCES
     src/plot_marker.cpp
     src/plot_text.cpp
     src/plot_exporter.cpp
+    src/streaming_buffer.cpp
 )
 
 # macOS with Metal requires Objective-C++ compilation for files that include Sokol

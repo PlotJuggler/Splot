@@ -85,3 +85,6 @@ add_splot_example(17_curve_tracker)
 
 # Example 18: Export demo (PNG/JPEG export at arbitrary resolutions)
 add_splot_example(18_export)
+
+# Example 19: Streaming performance demo (M5.3)
+add_splot_example(19_streaming)
