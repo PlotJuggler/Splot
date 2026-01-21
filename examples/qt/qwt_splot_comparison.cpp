@@ -8,6 +8,7 @@
  *
  * Controls:
  * - UP/DOWN arrows: Adjust number of points by ±100,000 (min 100,000)
+ * - D key: Toggle decimation mode for Splot
  *
  * Build with: cmake -DSPLOT_WITH_QT=ON .. (requires Qwt installed)
  */
@@ -15,6 +16,7 @@
 #include "splot/qsplot_widget.h"
 
 #include "splot/color.h"
+#include "splot/decimated_series.h"
 #include "splot/line_renderer.h"
 #include "splot/marker_renderer.h"
 #include "splot/plot_area.h"
@@ -49,6 +51,10 @@ namespace {
 // Shared data buffer for both plots
 std::vector<double> x_data;
 std::vector<double> y_data;
+
+// Decimation support
+splot::DecimatedSeries decimated_series;
+bool decimation_enabled = false;
 
 // Splot components
 std::unique_ptr<splot::PlotAxis> left_axis;
@@ -101,6 +107,30 @@ void renderSplotCurveBatched(const std::vector<double>& xs, const std::vector<do
     }
 }
 
+void renderSplotCurveDecimated(splot::PlotArea& area, splot::LineRenderer& lines,
+                                int canvas_width, int canvas_height,
+                                const splot::Color& color, float line_width) {
+    int plot_width = area.width();
+    if (plot_width <= 0) {
+        return;
+    }
+
+    auto vertical_lines = decimated_series.getVerticalLines(
+        static_cast<size_t>(plot_width),
+        static_cast<float>(area.xScaleMap().dataMin()),
+        static_cast<float>(area.xScaleMap().dataMax()));
+
+    for (const auto& vline : vertical_lines) {
+        auto px = static_cast<float>(area.dataToPixelX(vline.x));
+        auto py_min = static_cast<float>(area.dataToPixelY(vline.y_min));
+        auto py_max = static_cast<float>(area.dataToPixelY(vline.y_max));
+
+        lines.addSegment(pixelToNdcX(px, canvas_width), pixelToNdcY(py_min, canvas_height),
+                         pixelToNdcX(px, canvas_width), pixelToNdcY(py_max, canvas_height),
+                         color, line_width);
+    }
+}
+
 void renderSplot(splot::PlotArea& area, splot::LineRenderer& lines,
                  splot::TextRenderer& text, splot::MarkerRenderer& /*markers*/,
                  int width, int height) {
@@ -134,10 +164,15 @@ void renderSplot(splot::PlotArea& area, splot::LineRenderer& lines,
     grid->render(lines, area, width, height);
     lines.draw(width, height);
 
-    // 4. Render curve (batched to handle >150K segments)
+    // 4. Render curve (decimated or raw batched)
     lines.beginBatch();
-    renderSplotCurveBatched(x_data, y_data, splot::Color::rgb(LINE_R, LINE_G, LINE_B),
-                            LINE_WIDTH, area, lines, width, height);
+    if (decimation_enabled) {
+        renderSplotCurveDecimated(area, lines, width, height,
+                                  splot::Color::rgb(LINE_R, LINE_G, LINE_B), LINE_WIDTH);
+    } else {
+        renderSplotCurveBatched(x_data, y_data, splot::Color::rgb(LINE_R, LINE_G, LINE_B),
+                                LINE_WIDTH, area, lines, width, height);
+    }
     lines.draw(width, height);
 
     // 5. Clear scissor
@@ -172,6 +207,9 @@ protected:
         } else if (e->key() == Qt::Key_Down) {
             num_points_ = std::max(size_t(100000), num_points_ - 100000);
             updatePointsLabel();
+        } else if (e->key() == Qt::Key_D) {
+            decimation_enabled = !decimation_enabled;
+            updatePointsLabel();
         }
         QMainWindow::keyPressEvent(e);
     }
@@ -187,7 +225,6 @@ private:
         points_label_ = new QLabel();
         points_label_->setAlignment(Qt::AlignCenter);
         points_label_->setStyleSheet("font-weight: bold; font-size: 14px;");
-        updatePointsLabel();
         layout->addWidget(points_label_);
 
         // Qwt section
@@ -205,10 +242,10 @@ private:
         layout->addWidget(qwt_fps_label_);
 
         // Splot section
-        auto* splot_header = new QLabel("Splot (GPU Accelerated)");
-        splot_header->setAlignment(Qt::AlignCenter);
-        splot_header->setStyleSheet("background-color: #e0e0e0; padding: 2px;");
-        layout->addWidget(splot_header);
+        splot_header_ = new QLabel("Splot (GPU Accelerated - Raw)");
+        splot_header_->setAlignment(Qt::AlignCenter);
+        splot_header_->setStyleSheet("background-color: #e0e0e0; padding: 2px;");
+        layout->addWidget(splot_header_);
 
         splot_widget_ = new splot::QSplotWidget();
         splot_widget_->setMinimumSize(400, 300);
@@ -220,6 +257,9 @@ private:
         layout->addWidget(splot_fps_label_);
 
         setCentralWidget(central);
+
+        // Update points label now that all widgets are created
+        updatePointsLabel();
     }
 
     void setupQwt() {
@@ -277,6 +317,16 @@ private:
             x_data[i] = t;
             y_data[i] = std::sin(t) + noise(rng);
         }
+
+        // Update decimated series for Splot
+        std::vector<float> x_float(num_points_);
+        std::vector<float> y_float(num_points_);
+        for (size_t i = 0; i < num_points_; ++i) {
+            x_float[i] = static_cast<float>(x_data[i]);
+            y_float[i] = static_cast<float>(y_data[i]);
+        }
+        decimated_series.setData(x_float.data(), y_float.data(), num_points_);
+        decimated_series.setDecimationEnabled(true);
 
         // Update axis range based on data
         if (!x_data.empty()) {
@@ -352,8 +402,11 @@ private:
     }
 
     void updatePointsLabel() {
-        points_label_->setText(QString("Points: %1  |  UP/DOWN arrows to adjust by 100,000")
-                                   .arg(num_points_));
+        points_label_->setText(QString("Points: %1  |  UP/DOWN: ±100K  |  D: toggle decimation (%2)")
+                                   .arg(num_points_)
+                                   .arg(decimation_enabled ? "ON" : "OFF"));
+        splot_header_->setText(QString("Splot (GPU Accelerated - %1)")
+                                   .arg(decimation_enabled ? "Decimated" : "Raw"));
     }
 
     // Data
@@ -367,6 +420,7 @@ private:
     QLabel* qwt_fps_label_ = nullptr;
     QLabel* splot_fps_label_ = nullptr;
     QLabel* points_label_ = nullptr;
+    QLabel* splot_header_ = nullptr;
 
     // Animation
     QTimer* data_timer_ = nullptr;
