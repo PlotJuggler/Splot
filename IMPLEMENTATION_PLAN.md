@@ -814,6 +814,11 @@ public:
 
 **Status:** NOT STARTED
 
+### References
+
+- **Qwt source**: `git clone https://git.code.sf.net/p/qwt/git qwt-git`
+- **Datoviz source**: `datoviz-analysis/` (already cloned in repo)
+
 ### Background
 
 Initial benchmarks with `qwt_splot_comparison` example show:
