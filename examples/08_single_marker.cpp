@@ -4,7 +4,15 @@
  */
 
 // Include CLI11 BEFORE Sokol to avoid macro conflicts
+// Suppress deprecation warning for std::wstring_convert used by CLI11
+#if defined(__clang__)
+#pragma clang diagnostic push
+#pragma clang diagnostic ignored "-Wdeprecated-declarations"
+#endif
 #include <cli11/CLI11.hpp>
+#if defined(__clang__)
+#pragma clang diagnostic pop
+#endif
 #include <cstdio>
 #include <string>
 
