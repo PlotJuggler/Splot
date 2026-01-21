@@ -808,6 +808,57 @@ public:
 
 ---
 
+## Milestone 5.4: Performance Analysis - Qwt vs Splot
+
+**Goal:** Investigate why Qwt outperforms Splot and identify optimization opportunities.
+
+**Status:** NOT STARTED
+
+### Background
+
+Initial benchmarks with `qwt_splot_comparison` example show:
+- **@ 100K points:** Qwt 11.6ms (86.6 FPS) vs Splot 13.3ms (75.0 FPS)
+- Splot is ~15% slower than Qwt with OpenGL canvas
+
+Perf profiling identified `addSegmentInternal` (18%) and memory operations (10%) as hotspots, but optimizing these did not improve FPS, suggesting the bottleneck is elsewhere.
+
+### Tasks
+
+- [ ] Deep-dive profiling with GPU tracing (not just CPU perf)
+  - Use `apitrace` or `renderdoc` to analyze GPU calls
+  - Compare draw call counts: Splot vs Qwt
+  - Measure GPU buffer upload times
+- [ ] Analyze rendering architecture differences
+  - Qwt: QPainter → OpenGL (Qt's batching/caching)
+  - Splot: Direct Sokol draw calls per batch
+- [ ] Investigate specific areas:
+  - [ ] Draw call overhead (Splot batches at 140K segments)
+  - [ ] Vertex buffer upload frequency
+  - [ ] Shader complexity (fragment AA vs Qt's line rendering)
+  - [ ] State change overhead between draw calls
+- [ ] Test with decimation enabled
+  - Compare performance when Splot uses MinMaxTree decimation
+  - This is Splot's intended use case (not raw 100K+ segments)
+- [ ] Profile at different point counts (100K, 500K, 1M)
+  - Find crossover point where decimation wins
+- [ ] Document findings and optimization roadmap
+
+### Deliverables
+
+| Type | Description |
+|------|-------------|
+| **Documentation** | `docs/performance-analysis.md` - Detailed findings |
+| **Benchmark** | Extended `qwt_splot_comparison` with decimation toggle |
+| **Recommendations** | Prioritized list of optimization opportunities |
+
+### Acceptance Criteria
+
+- [ ] Root cause of performance gap identified
+- [ ] Clear understanding of when Splot beats Qwt (decimation scenarios)
+- [ ] Actionable optimization roadmap for M5.3
+
+---
+
 # Summary
 
 ## Milestone Checklist
