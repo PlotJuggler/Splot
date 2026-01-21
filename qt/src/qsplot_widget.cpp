@@ -238,7 +238,7 @@ void QSplotWidget::paintGL() {
     const int fbWidth = static_cast<int>(width() * dpr);
     const int fbHeight = static_cast<int>(height() * dpr);
 
-    // Begin pass with Qt's default framebuffer
+    // Begin pass with Qt's framebuffer (NOT 0 - QOpenGLWidget has its own FBO)
     sg_pass_action pass_action{};
     pass_action.colors[0].load_action = SG_LOADACTION_CLEAR;
     pass_action.colors[0].clear_value = {impl_->bgR, impl_->bgG, impl_->bgB, impl_->bgA};
@@ -250,6 +250,8 @@ void QSplotWidget::paintGL() {
     pass.swapchain.sample_count = 1;
     pass.swapchain.color_format = SG_PIXELFORMAT_RGBA8;
     pass.swapchain.depth_format = SG_PIXELFORMAT_DEPTH_STENCIL;
+    // CRITICAL: QOpenGLWidget uses its own FBO, not the default (0)
+    pass.swapchain.gl.framebuffer = defaultFramebufferObject();
     sg_begin_pass(pass);
 
     // Call the render callback if set
