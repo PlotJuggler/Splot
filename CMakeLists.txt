@@ -180,6 +180,7 @@ set(SPLOT_SOURCES
     src/tick_label_formatter.cpp
     src/text_renderer.cpp
     src/axis.cpp
+    src/plot_grid.cpp
     src/fonts/roboto_regular.cpp
 )
 

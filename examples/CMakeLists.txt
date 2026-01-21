@@ -67,3 +67,6 @@ add_splot_example(11_axes)
 
 # Example 12: Line width test
 add_splot_example(12_line_width_test)
+
+# Example 13: Grid rendering (M2.4)
+add_splot_example(13_grid)
