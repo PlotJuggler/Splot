@@ -119,27 +119,58 @@ inline MouseMoveEvent mouseMoveFromQt(const QMouseEvent* e) {
 inline KeyEvent keyFromQt(const QKeyEvent* e, bool pressed) {
   KeyEvent evt{};
 
-  // Qt uses its own key codes (Qt::Key_*)
-  // For ASCII characters, Qt::Key_* matches ASCII
-  // For special keys, we need to map them
+  // Translate Qt key codes to splot semantic keys
+  // Qt provides layout-aware keys (Qt::Key_Plus is '+' symbol regardless of keyboard)
+  // Map to splot::Key enum for consistency with Sokol adapter
 
   int qt_key = e->key();
 
-  // Map common keys to ASCII equivalents
-  if (qt_key >= Qt::Key_A && qt_key <= Qt::Key_Z) {
-    // Letters A-Z
+  // Map navigation keys to semantic values
+  if (qt_key == Qt::Key_Up) {
+    evt.key = KEY_UP;
+  } else if (qt_key == Qt::Key_Down) {
+    evt.key = KEY_DOWN;
+  } else if (qt_key == Qt::Key_Left) {
+    evt.key = KEY_LEFT;
+  } else if (qt_key == Qt::Key_Right) {
+    evt.key = KEY_RIGHT;
+  }
+  // Map semantic symbol keys (Qt provides layout-aware keys)
+  else if (qt_key == Qt::Key_Plus) {
+    evt.key = KEY_PLUS;  // Layout-aware '+' symbol
+  } else if (qt_key == Qt::Key_Minus) {
+    evt.key = KEY_MINUS;  // Layout-aware '-' symbol
+  } else if (qt_key == Qt::Key_Equal) {
+    evt.key = KEY_EQUAL;  // '=' symbol
+  }
+  // Map keypad keys to semantic values (distinct from main keyboard)
+  else if (qt_key == Qt::Key_Plus && (e->modifiers() & Qt::KeypadModifier)) {
+    evt.key = KEY_KP_ADD;  // Numpad '+' (if Qt provides modifier)
+  } else if (qt_key == Qt::Key_Minus && (e->modifiers() & Qt::KeypadModifier)) {
+    evt.key = KEY_KP_SUBTRACT;  // Numpad '-' (if Qt provides modifier)
+  } else if (qt_key == Qt::Key_Asterisk) {
+    evt.key = KEY_KP_MULTIPLY;
+  } else if (qt_key == Qt::Key_Slash && (e->modifiers() & Qt::KeypadModifier)) {
+    evt.key = KEY_KP_DIVIDE;
+  }
+  // Map special keys
+  else if (qt_key == Qt::Key_Escape) {
+    evt.key = KEY_ESCAPE;
+  } else if (qt_key == Qt::Key_Return || qt_key == Qt::Key_Enter) {
+    evt.key = KEY_ENTER;
+  } else if (qt_key == Qt::Key_Tab) {
+    evt.key = KEY_TAB;
+  } else if (qt_key == Qt::Key_Backspace) {
+    evt.key = KEY_BACKSPACE;
+  }
+  // ASCII range (letters, numbers)
+  else if (qt_key >= Qt::Key_A && qt_key <= Qt::Key_Z) {
     evt.key = qt_key;  // Qt::Key_A = 0x41 = ASCII 'A'
   } else if (qt_key >= Qt::Key_0 && qt_key <= Qt::Key_9) {
-    // Numbers 0-9
     evt.key = qt_key;  // Qt::Key_0 = 0x30 = ASCII '0'
-  } else if (qt_key == Qt::Key_Plus) {
-    evt.key = 43;  // ASCII '+'
-  } else if (qt_key == Qt::Key_Minus) {
-    evt.key = 45;  // ASCII '-'
-  } else if (qt_key == Qt::Key_Equal) {
-    evt.key = 61;  // ASCII '='
-  } else {
-    // For other keys, pass through Qt key code
+  }
+  // Other keys - pass through Qt key code
+  else {
     evt.key = qt_key;
   }
 

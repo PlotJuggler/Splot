@@ -69,31 +69,51 @@ inline MouseMoveEvent mouseMoveFromSokol(const sapp_event* e) {
 inline KeyEvent keyFromSokol(const sapp_event* e) {
   KeyEvent evt{};
 
-  // Map Sokol key codes to ASCII where possible
-  // For letters/numbers, Sokol uses SAPP_KEYCODE_* which match ASCII
-  // For special keys, we need to handle specific cases
+  // Translate Sokol key codes to splot semantic keys
+  // For ASCII characters (A-Z, 0-9), Sokol codes match ASCII - pass through
+  // For special/navigation keys, map to splot::Key enum values
+
   int key_code = static_cast<int>(e->key_code);
 
-  // Sokol key codes for common keys:
-  // A-Z: SAPP_KEYCODE_A (65) to SAPP_KEYCODE_Z (90) - match ASCII
-  // 0-9: SAPP_KEYCODE_0 (48) to SAPP_KEYCODE_9 (57) - match ASCII
-  // SAPP_KEYCODE_EQUAL = 61 (ASCII '=')
-  // SAPP_KEYCODE_MINUS = 45 (ASCII '-')
-
-  // Check modifiers first
-  bool shift = (e->modifiers & 0x1) != 0;  // SAPP_MODIFIER_SHIFT
-
-  // Handle special case: Shift+Equal = '+'
-  if (key_code == 61 && shift) {  // SAPP_KEYCODE_EQUAL = 61
-    evt.key = 43;                 // ASCII '+'
-  } else {
+  // Map navigation keys to semantic values (layout-independent)
+  if (key_code == SAPP_KEYCODE_UP) {
+    evt.key = KEY_UP;
+  } else if (key_code == SAPP_KEYCODE_DOWN) {
+    evt.key = KEY_DOWN;
+  } else if (key_code == SAPP_KEYCODE_LEFT) {
+    evt.key = KEY_LEFT;
+  } else if (key_code == SAPP_KEYCODE_RIGHT) {
+    evt.key = KEY_RIGHT;
+  }
+  // Map keypad keys to semantic values (layout-independent)
+  else if (key_code == SAPP_KEYCODE_KP_ADD) {
+    evt.key = KEY_KP_ADD;
+  } else if (key_code == SAPP_KEYCODE_KP_SUBTRACT) {
+    evt.key = KEY_KP_SUBTRACT;
+  } else if (key_code == SAPP_KEYCODE_KP_MULTIPLY) {
+    evt.key = KEY_KP_MULTIPLY;
+  } else if (key_code == SAPP_KEYCODE_KP_DIVIDE) {
+    evt.key = KEY_KP_DIVIDE;
+  }
+  // Map special keys
+  else if (key_code == SAPP_KEYCODE_ESCAPE) {
+    evt.key = KEY_ESCAPE;
+  } else if (key_code == SAPP_KEYCODE_ENTER) {
+    evt.key = KEY_ENTER;
+  } else if (key_code == SAPP_KEYCODE_TAB) {
+    evt.key = KEY_TAB;
+  } else if (key_code == SAPP_KEYCODE_BACKSPACE) {
+    evt.key = KEY_BACKSPACE;
+  }
+  // ASCII range (letters, numbers, symbols) - pass through
+  else {
     evt.key = key_code;
   }
 
-  evt.pressed = (e->type == 0);          // SAPP_EVENTTYPE_KEY_DOWN = 0
-  evt.ctrl = (e->modifiers & 0x2) != 0;  // SAPP_MODIFIER_CTRL = 0x2
-  evt.shift = shift;
-  evt.alt = (e->modifiers & 0x4) != 0;  // SAPP_MODIFIER_ALT = 0x4
+  evt.pressed = (e->type == SAPP_EVENTTYPE_KEY_DOWN);
+  evt.ctrl = (e->modifiers & SAPP_MODIFIER_CTRL) != 0;
+  evt.shift = (e->modifiers & SAPP_MODIFIER_SHIFT) != 0;
+  evt.alt = (e->modifiers & SAPP_MODIFIER_ALT) != 0;
   evt.timestamp = static_cast<uint64_t>(e->frame_count);
 
   return evt;

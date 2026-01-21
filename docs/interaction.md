@@ -117,7 +117,9 @@ void MyWidget::wheelEvent(QWheelEvent* event) {
 ### Features
 
 1. **Mouse Wheel Zoom** - Zoom in/out centered on cursor position
-2. **Keyboard Zoom** - `Ctrl+Plus` (zoom in), `Ctrl+Minus` (zoom out)
+2. **Keyboard Zoom** - Layout-independent shortcuts
+   - `Ctrl+Up Arrow` (zoom in), `Ctrl+Down Arrow` (zoom out) - works on all keyboard layouts
+   - `Ctrl+Numpad+` / `Ctrl+Numpad-` - alternative for desktop keyboards with numpads
 3. **Zoom Modes** - Both axes, X-axis only, Y-axis only
 4. **Zoom Limits** - Prevent infinite zoom in/out
 
@@ -206,8 +208,9 @@ This ensures the point under the cursor stays fixed during zoom, which feels nat
 
 **Controls:**
 - **Mouse wheel**: Zoom in/out centered on cursor
-- **Ctrl+Plus**: Zoom in at plot center
-- **Ctrl+Minus**: Zoom out at plot center
+- **Ctrl+Up Arrow**: Zoom in at plot center (all keyboard layouts)
+- **Ctrl+Down Arrow**: Zoom out at plot center (all keyboard layouts)
+- **Ctrl+Numpad +/-**: Alternative zoom shortcuts
 - **X**: Toggle X-axis only zoom
 - **Y**: Toggle Y-axis only zoom
 - **B**: Toggle both axes zoom

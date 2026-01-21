@@ -72,14 +72,16 @@ bool PlotMagnifier::onScroll(const ScrollEvent& event) {
 }
 
 bool PlotMagnifier::onKey(const KeyEvent& event) {
-  // Handle Ctrl+Plus/Minus for keyboard zoom
+  // Handle keyboard zoom shortcuts (layout-independent)
   if (!event.pressed || !event.ctrl) {
     return false;
   }
 
-  // ASCII: '+' = 43, '-' = 45
-  // Also handle '=' (61) which is often on the same key as '+'
-  if (event.key == 43 || event.key == 61) {
+  // Use semantic key constants from input_events.h
+  // Arrow keys work on ALL keyboard layouts (same physical position worldwide)
+  // Numpad keys are a bonus for desktop users who have numeric keypads
+
+  if (event.key == KEY_UP || event.key == KEY_KP_ADD) {
     // Zoom in at center of plot area
     ScrollEvent scroll_evt{};
     scroll_evt.x = static_cast<double>(area_.left()) + static_cast<double>(area_.width()) / 2.0;
@@ -91,7 +93,7 @@ bool PlotMagnifier::onKey(const KeyEvent& event) {
     return onScroll(scroll_evt);
   }
 
-  if (event.key == 45) {
+  if (event.key == KEY_DOWN || event.key == KEY_KP_SUBTRACT) {
     // Zoom out at center of plot area
     ScrollEvent scroll_evt{};
     scroll_evt.x = static_cast<double>(area_.left()) + static_cast<double>(area_.width()) / 2.0;

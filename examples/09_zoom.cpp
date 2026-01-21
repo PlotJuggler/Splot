@@ -6,13 +6,14 @@
  * - PlotMagnifier for mouse wheel zoom
  * - Sokol adapter for event conversion
  * - Zoom centered on cursor position
- * - Keyboard shortcuts (Ctrl+Plus/Minus)
+ * - Keyboard shortcuts (layout-independent)
  * - Zoom modes (both axes, X only, Y only)
  *
  * Controls:
  * - Mouse wheel: Zoom in/out centered on cursor
- * - Ctrl+Plus/Equals: Zoom in at center
- * - Ctrl+Minus: Zoom out at center
+ * - Ctrl+Up Arrow: Zoom in at center (works on all keyboard layouts)
+ * - Ctrl+Down Arrow: Zoom out at center (works on all keyboard layouts)
+ * - Ctrl+Numpad +/-: Alternative zoom shortcuts (desktop keyboards)
  * - X: Toggle X-axis only zoom
  * - Y: Toggle Y-axis only zoom
  * - B: Toggle both axes zoom (default)
@@ -205,8 +206,9 @@ static void init() {
   printf("\n=== Interactive Zoom Demo (M3.1) ===\n");
   printf("Controls:\n");
   printf("  Mouse wheel:     Zoom in/out centered on cursor\n");
-  printf("  Ctrl+Plus:       Zoom in at center\n");
-  printf("  Ctrl+Minus:      Zoom out at center\n");
+  printf("  Ctrl+Up:         Zoom in at center (all keyboard layouts)\n");
+  printf("  Ctrl+Down:       Zoom out at center (all keyboard layouts)\n");
+  printf("  Ctrl+Numpad+/-:  Alternative zoom shortcuts\n");
   printf("  X:               Toggle X-axis only zoom\n");
   printf("  Y:               Toggle Y-axis only zoom\n");
   printf("  B:               Toggle both axes zoom (default)\n");
@@ -262,7 +264,7 @@ static void event(const sapp_event* e) {
         zoom_mode_str = "Both Axes";
         printf("Zoom mode: %s\n", zoom_mode_str);
       } else {
-        // Try keyboard zoom (Ctrl+Plus/Minus)
+        // Try keyboard zoom
         splot::KeyEvent key_evt = splot::adapters::keyFromSokol(e);
         magnifier->onKey(key_evt);
       }
