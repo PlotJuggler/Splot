@@ -535,7 +535,9 @@ sapp_desc sokol_main([[maybe_unused]] int argc, [[maybe_unused]] char* argv[]) {
   desc.height = 720;
   desc.window_title = "Splot - Million Points Demo (M5.7)";
   desc.high_dpi = true;
-  desc.swap_interval = 0;  // Disable vsync to uncap FPS
+  // Note: Sokol defaults swap_interval=0 to 1, so vsync cannot be disabled via this setting.
+  // For uncapped FPS on Linux, run with: vblank_mode=0 __GL_SYNC_TO_VBLANK=0 ./21_million_points
+  // WASM is limited to display refresh rate by browser's requestAnimationFrame.
   desc.logger.func = slog_func;
   return desc;
 }
