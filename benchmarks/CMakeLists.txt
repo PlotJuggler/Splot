@@ -47,4 +47,6 @@ add_executable(bench_zoom bench_zoom.cpp)
 target_link_libraries(bench_zoom PRIVATE splot splot_warnings)
 
 # Benchmark: Curve rendering performance (M2.2)
+# Uses CLI11 for command-line args and screenshot support
 add_splot_benchmark(bench_curves)
+target_include_directories(bench_curves PRIVATE ${CMAKE_SOURCE_DIR}/external/cli11)

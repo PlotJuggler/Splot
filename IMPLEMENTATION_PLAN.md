@@ -914,8 +914,9 @@ The performance gap is explained by **implicit decimation in Qwt**:
 | **M4.3** | Export | ✅ |
 | **M5.1** | Qt Backend | ✅ |
 | **M5.2** | WebAssembly Build | [ ] |
-| **M5.3** | Performance Optimization | [ ] |
+| **M5.3** | Performance Optimization | ✅ |
 | **M5.4** | Performance Analysis | ✅ |
+| **M5.5** | M4 Algorithm + Marker Decimation | [ ] |
 
 ## Dependencies Between Milestones
 
@@ -937,6 +938,101 @@ M3.3 → M5.2
 M5.1 + M5.2 → M5.3
 ```
 
+---
+
+## Milestone 5.5: M4 Algorithm and Marker Decimation
+
+**Goal:** Implement the M4 algorithm for error-free line visualization and add marker decimation for scatter plots.
+
+**Status:** PLANNED
+
+### Background
+
+Research from HN thread (ChartGPU discussion, 2026-01-22) revealed:
+
+1. **M4 Algorithm** (Jugel et al., 2014 VLDB) stores 4 values per pixel column instead of 2:
+   - **First**: Initial y-value entering the pixel column
+   - **Min**: Minimum y-value in the column
+   - **Max**: Maximum y-value in the column
+   - **Last**: Final y-value exiting the pixel column
+
+2. **Visual Quality**: M4 produces **0 false pixels** vs ~30 for min-max only
+3. **uPlot Implementation**: Uses M4 in `src/paths/linear.js` with O(n) per-frame decimation
+4. **Marker Decimation**: Currently missing in Splot - DotsStyle renders ALL points
+
+### Research Sources
+
+- [M4 VLDB Paper](http://www.vldb.org/pvldb/vol7/p797-jugel.pdf)
+- [ag-grid M4 Blog](https://blog.ag-grid.com/optimizing-large-data-set-visualisations-with-the-m4-algorithm/)
+- [uPlot GitHub](https://github.com/leeoniya/uPlot)
+- [Full research notes](docs/research-notes-hn-optimizations.md)
+
+### Tasks
+
+#### Part A: M4 Algorithm for Lines
+
+- [ ] Extend `MinMaxNode` to store 4 values: `{first, min, max, last}`
+  - Current: `struct MinMaxNode { float min, max; }` (16 bytes)
+  - New: `struct M4Node { float first, min, max, last; }` (32 bytes)
+  - Memory impact: 2.5x → 5x raw data size
+- [ ] Update `MinMaxTree::query()` to return M4 result
+  - First: value at left boundary of range
+  - Last: value at right boundary of range
+  - Min/Max: unchanged (aggregate over range)
+- [ ] Update `DecimatedSeries::getVerticalLines()` to emit 4 points per bucket
+  - Current output: 2 points (min, max) per pixel column
+  - New output: 4 points (first, min, max, last) per pixel column
+  - Rendering order: first → min → max → last (or first → max → min → last based on direction)
+- [ ] Add configuration option: `setM4Enabled(bool)` with default true
+- [ ] Update benchmarks to include M4 mode
+
+#### Part B: Marker Decimation for Scatter Plots
+
+- [ ] Implement spatial decimation for `DotsStyle`
+  - Grid-based binning: one marker per pixel cell
+  - Keep marker closest to cell center (or min/max y)
+- [ ] Add decimation threshold: `setMarkerDecimationThreshold(size_t n)`
+  - Only decimate when points > n (default 10000)
+- [ ] Update `LinesAndDotsStyle` to use decimated markers
+- [ ] Benchmark marker rendering at 100K, 500K, 1M points
+
+#### Part C: 32-bit Indices for Markers (Optional)
+
+- [ ] Change marker index buffer from uint16 to uint32
+  - Current limit: 16,384 markers per batch
+  - New limit: 1M+ markers per batch
+- [ ] Update `marker_renderer.cpp` MAX_MARKERS constant
+- [ ] Measure performance impact of larger index buffer
+
+### Deliverables
+
+| Type | Description |
+|------|-------------|
+| **Documentation** | Update `docs/decimation.md` with M4 algorithm details |
+| **Example** | `examples/20_m4_comparison.cpp` - Side-by-side M4 vs min-max |
+| **Example** | `examples/21_scatter_benchmark.cpp` - Scatter plot performance |
+| **Benchmark** | `benchmarks/bench_markers.cpp` - Marker rendering at scale |
+| **Tests** | Unit tests for M4 queries and marker decimation |
+
+### Acceptance Criteria
+
+- [ ] M4 produces error-free visualizations (no false pixels)
+- [ ] M4 overhead is <2x memory vs current min-max
+- [ ] Marker decimation enables 100K+ scatter points at 50fps
+- [ ] Visual comparison shows M4 smoother transitions between pixels
+- [ ] All existing tests continue to pass
+
+### Performance Targets
+
+| Metric | Current | Target |
+|--------|---------|--------|
+| Line rendering 1M pts | ~2ms | ~2ms (no regression) |
+| Memory overhead | 2.5x | <5x with M4 |
+| Scatter 100K pts | Slow (no decimation) | <20ms with decimation |
+| Scatter 1M pts | Very slow | <20ms with decimation |
+
+---
+
 ## Estimated Order of Completion
 
 1. M1.1 → M1.2 → M1.3 → M1.4 (Foundation complete)
@@ -946,3 +1042,4 @@ M5.1 + M5.2 → M5.3
 5. M3.3 (Full interaction)
 6. M4.1 → M4.2 → M4.3 (Features)
 7. M5.1 → M5.2 → M5.3 (Integration and optimization)
+8. M5.5 (Advanced decimation - M4 algorithm, marker decimation)

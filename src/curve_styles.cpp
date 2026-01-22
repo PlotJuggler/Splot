@@ -44,7 +44,7 @@ inline float pixelToNdcY(double py, int fb_height) {
 
 class LineStyle : public CurveStyle {
 public:
-  void render(const PlotSeriesData& data, [[maybe_unused]] const DecimatedSeries* decimated,
+  void render(const PlotSeriesData& data, const DecimatedSeries* decimated,
               const PlotArea& plot_area, LineRenderer& line_renderer,
               [[maybe_unused]] MarkerRenderer& marker_renderer,
               const CurveAttributes& attrs) override {
@@ -56,10 +56,13 @@ public:
     const int fb_width = plot_area.width();
     const int fb_height = plot_area.height();
 
-    // TODO: Use decimated series when available and count is large
-    // For now, render full resolution
+    // Use decimation if available (for large datasets)
+    if (decimated != nullptr) {
+      renderDecimated(decimated, plot_area, line_renderer, attrs, fb_width, fb_height);
+      return;
+    }
 
-    // Build NDC point array for line strip
+    // Full resolution rendering for small datasets
     std::vector<float> ndc_points(count * 2);
 
     for (size_t i = 0; i < count; ++i) {
@@ -71,6 +74,64 @@ public:
 
     line_renderer.addLineStrip(ndc_points.data(), static_cast<uint32_t>(count), attrs.r, attrs.g,
                                attrs.b, attrs.alpha, attrs.line_width);
+  }
+
+private:
+  void renderDecimated(const DecimatedSeries* decimated, const PlotArea& plot_area,
+                       LineRenderer& line_renderer, const CurveAttributes& attrs, int fb_width,
+                       int fb_height) {
+    // Get visible range from scale maps and pixel count from plot area
+    const float x_min = static_cast<float>(plot_area.xScaleMap().dataMin());
+    const float x_max = static_cast<float>(plot_area.xScaleMap().dataMax());
+    const size_t pixel_count = static_cast<size_t>(plot_area.width());
+
+    // Get decimated vertical lines (one per pixel column)
+    std::vector<VerticalLine> lines = decimated->getVerticalLines(pixel_count, x_min, x_max);
+
+    if (lines.empty()) {
+      return;
+    }
+
+    // Min-max decimation rendering strategy:
+    // For each pixel column, draw the min-max envelope as vertical segments
+    // and connect them to show line continuity
+    //
+    // Pattern: Connect via path that goes through (x, y_min) and (x, y_max)
+    // This creates a filled envelope effect that represents all data in each pixel
+
+    for (size_t i = 0; i < lines.size(); ++i) {
+      const VerticalLine& line = lines[i];
+      const float ndc_x = pixelToNdcX(plot_area.dataToPixelX(static_cast<double>(line.x)), fb_width);
+      const float ndc_y_min =
+          pixelToNdcY(plot_area.dataToPixelY(static_cast<double>(line.y_min)), fb_height);
+      const float ndc_y_max =
+          pixelToNdcY(plot_area.dataToPixelY(static_cast<double>(line.y_max)), fb_height);
+
+      // Draw vertical segment for this pixel column (min to max)
+      if (line.y_min != line.y_max) {
+        line_renderer.addSegment(ndc_x, ndc_y_min, ndc_x, ndc_y_max, attrs.r, attrs.g, attrs.b,
+                                 attrs.alpha, attrs.line_width);
+      }
+
+      // Connect to next column (using midpoints for smooth visual)
+      if (i + 1 < lines.size()) {
+        const VerticalLine& next_line = lines[i + 1];
+        const float next_ndc_x =
+            pixelToNdcX(plot_area.dataToPixelX(static_cast<double>(next_line.x)), fb_width);
+        const float next_ndc_y_min =
+            pixelToNdcY(plot_area.dataToPixelY(static_cast<double>(next_line.y_min)), fb_height);
+        const float next_ndc_y_max =
+            pixelToNdcY(plot_area.dataToPixelY(static_cast<double>(next_line.y_max)), fb_height);
+
+        // Connect max of current to max of next
+        line_renderer.addSegment(ndc_x, ndc_y_max, next_ndc_x, next_ndc_y_max, attrs.r, attrs.g,
+                                 attrs.b, attrs.alpha, attrs.line_width);
+
+        // Connect min of current to min of next
+        line_renderer.addSegment(ndc_x, ndc_y_min, next_ndc_x, next_ndc_y_min, attrs.r, attrs.g,
+                                 attrs.b, attrs.alpha, attrs.line_width);
+      }
+    }
   }
 };
 
@@ -91,10 +152,15 @@ public:
     const int fb_width = plot_area.width();
     const int fb_height = plot_area.height();
 
-    // TODO: Sample/decimate for very large datasets
-    // For now, render all points
+    // Decimate markers if we have more than the renderer can handle
+    // Use uniform sampling to show markers distributed across the entire dataset
+    // NOTE: Uniform sampling may miss outliers. Future improvement: spatial
+    // decimation (one marker per pixel cell) as planned in M5.5
+    const uint32_t max_markers = MarkerRenderer::maxMarkers();
+    const size_t step =
+        (count > max_markers) ? ((count + max_markers - 1) / max_markers) : 1;
 
-    for (size_t i = 0; i < count; ++i) {
+    for (size_t i = 0; i < count; i += step) {
       const double px = plot_area.dataToPixelX(data.xAt(i));
       const double py = plot_area.dataToPixelY(data.yAt(i));
       const float ndc_x = pixelToNdcX(px, fb_width);
@@ -129,6 +195,7 @@ private:
 
 //
 // StepsStyle - Horizontal then vertical (staircase)
+// TODO(M5.5): Add decimation support for large datasets
 //
 
 class StepsStyle : public CurveStyle {
@@ -170,6 +237,7 @@ public:
 
 //
 // StepsInvertedStyle - Vertical then horizontal
+// TODO(M5.5): Add decimation support for large datasets
 //
 
 class StepsInvertedStyle : public CurveStyle {
@@ -211,6 +279,7 @@ public:
 
 //
 // SticksStyle - Vertical lines from baseline
+// TODO(M5.5): Add decimation support for large datasets
 //
 
 class SticksStyle : public CurveStyle {

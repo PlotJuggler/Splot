@@ -695,6 +695,10 @@ void MarkerRenderer::Impl::shutdown() {
 }
 
 void MarkerRenderer::Impl::expandMarkerToQuad(const Marker& marker) {
+  if (marker_count >= MAX_MARKERS) {
+    return;  // Would overflow buffers
+  }
+
   const uint32_t base_vertex = static_cast<uint32_t>(vertices.size());
 
   // Add 4 vertices (corners of the quad)

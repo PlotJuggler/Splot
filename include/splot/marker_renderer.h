@@ -132,6 +132,14 @@ public:
    */
   [[nodiscard]] uint32_t markerCount() const;
 
+  /**
+   * @brief Get the maximum number of markers per batch
+   *
+   * Markers beyond this limit are silently dropped to prevent buffer overflow.
+   * For large datasets, implement decimation to stay within this limit.
+   */
+  [[nodiscard]] static constexpr uint32_t maxMarkers() { return 16384; }
+
 private:
   struct Impl;
   std::unique_ptr<Impl> impl_;
