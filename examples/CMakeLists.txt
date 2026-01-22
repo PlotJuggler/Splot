@@ -91,3 +91,6 @@ add_splot_example(19_streaming)
 
 # Example 20: M4 vs Min-Max comparison (M5.5)
 add_splot_example(20_m4_comparison)
+
+# Example 21: Million Points Demo (M5.7)
+add_splot_example(21_million_points)
