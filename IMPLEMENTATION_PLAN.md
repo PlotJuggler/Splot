@@ -917,6 +917,7 @@ The performance gap is explained by **implicit decimation in Qwt**:
 | **M5.3** | Performance Optimization | ✅ |
 | **M5.4** | Performance Analysis | ✅ |
 | **M5.5** | M4 Algorithm + Marker Decimation | [ ] |
+| **M5.6** | Visual Regression Testing | [ ] |
 
 ## Dependencies Between Milestones
 
@@ -1033,6 +1034,82 @@ Research from HN thread (ChartGPU discussion, 2026-01-22) revealed:
 
 ---
 
+## Milestone 5.6: Visual Regression Testing
+
+**Goal:** Implement automated visual regression testing to detect unintended rendering changes.
+
+**Status:** PLANNED
+
+**Design Document:** [docs/plans/2026-01-22-visual-regression-testing-design.md](docs/plans/2026-01-22-visual-regression-testing-design.md)
+
+### Overview
+
+Visual regression tests compare rendered output against reference images to catch rendering bugs before they reach production. The system uses:
+
+- **Native rendering** via `PlotExporter` (fast, deterministic)
+- **Hybrid image comparison** (pixel-perfect + SSIM fallback)
+- **HTML report** with side-by-side comparison for failures
+- **CTest integration** for seamless CI/CD
+
+### Tasks
+
+#### Part A: Infrastructure
+
+- [ ] Create `tests/visual/` directory structure
+- [ ] Implement `ImageCompare` class with SSIM algorithm
+  - Pixel-perfect comparison (fast path)
+  - SSIM calculation with configurable threshold (default 0.99)
+  - Diff image generation (red pixels for differences)
+- [ ] Implement HTML report generator
+  - Single file with embedded base64 images
+  - Failed tests shown first with reference/actual/diff
+  - Passed tests collapsed
+- [ ] Create `visual_regression_runner.cpp`
+  - JSON config parsing
+  - Test discovery and execution
+  - `--update-baseline` flag for regenerating references
+  - `--filter` flag for running specific tests
+- [ ] CMake integration with CTest
+
+#### Part B: Test Executables
+
+- [ ] `test_visual_lines.cpp` - Line widths 1-10px, all cap styles, colors
+- [ ] `test_visual_curves.cpp` - All 6 curve styles
+- [ ] `test_visual_axes.cpp` - All 4 axis positions, tick marks, labels
+- [ ] `test_visual_grid.cpp` - Solid, dashed, dotted; major/minor
+- [ ] `test_visual_markers.cpp` - All 6 marker shapes, HLine/VLine
+- [ ] `test_visual_legend.cpp` - Positions, multi-curve
+- [ ] `test_visual_text.cpp` - Alignments, baselines, backgrounds
+- [ ] `test_visual_decimation.cpp` - Visual equivalence at 1K vs 1M points
+
+#### Part C: Configuration & CI
+
+- [ ] JSON config files for each test
+- [ ] Generate initial reference images
+- [ ] GitHub Actions workflow updates (artifact upload)
+
+### Deliverables
+
+| Type | Description |
+|------|-------------|
+| **Runner** | `visual_regression_tests` executable |
+| **Tests** | 8 visual test executables |
+| **Config** | JSON files in `tests/data/visual/config/` |
+| **References** | PNG files in `tests/data/visual/reference/` |
+| **CI** | GitHub Actions artifact upload for HTML report |
+
+### Acceptance Criteria
+
+- [ ] `ctest` runs visual tests alongside unit tests
+- [ ] Pixel-perfect matches pass instantly
+- [ ] SSIM fallback handles minor antialiasing differences
+- [ ] HTML report generated with side-by-side comparison for failures
+- [ ] `--update-baseline` regenerates reference images
+- [ ] CI uploads report as artifact on every run
+- [ ] All 8 initial tests have reference images committed
+
+---
+
 ## Estimated Order of Completion
 
 1. M1.1 → M1.2 → M1.3 → M1.4 (Foundation complete)
@@ -1043,3 +1120,4 @@ Research from HN thread (ChartGPU discussion, 2026-01-22) revealed:
 6. M4.1 → M4.2 → M4.3 (Features)
 7. M5.1 → M5.2 → M5.3 (Integration and optimization)
 8. M5.5 (Advanced decimation - M4 algorithm, marker decimation)
+9. M5.6 (Visual regression testing)
