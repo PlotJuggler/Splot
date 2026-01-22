@@ -1,0 +1,12 @@
+{
+  "name": "grid",
+  "description": "Grid line styles: Solid, Dashed, Dotted",
+  "executable": "test_visual_grid",
+  "output": "grid.png",
+  "reference": "grid.png",
+  "resolution": {
+    "width": 1920,
+    "height": 1080
+  },
+  "ssim_threshold": 0.99
+}

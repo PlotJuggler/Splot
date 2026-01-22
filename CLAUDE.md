@@ -264,6 +264,15 @@ Use subagents to preserve main context:
 "Spawn a code-review subagent to verify the MinMaxTree implementation is correct"
 ```
 
+### Testing Principles
+
+**NEVER add workarounds in tests.** If a test reveals a bug, fix the bug in the library. Tests should exercise the library's public API as a user would. Workarounds in tests:
+- Hide real bugs from users
+- Create divergence between test code and real usage
+- Make tests unreliable indicators of library quality
+
+If a component doesn't work correctly, fix the component - don't hack the test to make it pass.
+
 ### Test-Driven Development
 
 For this project, TDD is especially valuable:
@@ -324,6 +333,100 @@ static const char* shader = R"(#version 300 es
 ...
 )";
 ```
+
+### Visual Regression Testing
+
+Visual regression tests compare rendered output against reference images using SSIM (Structural Similarity Index). They live in `tests/visual/`.
+
+**Directory Structure:**
+```
+tests/visual/
+├── test_visual_*.cpp      # Test executables
+├── CMakeLists.txt         # Build configuration
+├── visual_regression_runner.cpp  # Test runner
+└── ...
+
+tests/data/visual/
+├── config/                # Test configuration JSON files
+│   └── *.json
+└── reference/             # Reference images (committed to git)
+    └── *.png
+```
+
+**Creating a New Visual Test:**
+
+1. **Create the test file** (`tests/visual/test_visual_<name>.cpp`):
+```cpp
+// Follow existing tests as templates (test_visual_text.cpp, test_visual_axes.cpp)
+// Key pattern:
+void renderTestPattern(int canvas_width, int canvas_height) {
+    // Set up PlotArea
+    g_state.plot_area.setCanvasSize(canvas_width, canvas_height);
+    g_state.plot_area.setMargins(...);
+
+    g_state.line_renderer.beginBatch();
+
+    // IMPORTANT: Call beginFrame before ANY text rendering
+    g_state.text_renderer.beginFrame(canvas_width, canvas_height);
+
+    // Render your components...
+
+    g_state.line_renderer.draw(canvas_width, canvas_height);
+    g_state.text_renderer.flush(canvas_width, canvas_height);
+}
+```
+
+2. **Add to CMakeLists.txt**:
+```cmake
+add_visual_test(<name>)  # Creates test_visual_<name> target
+```
+
+3. **Create config JSON** (`tests/data/visual/config/<name>.json`):
+```json
+{
+    "name": "<name>",
+    "description": "What this test verifies",
+    "executable": "test_visual_<name>",
+    "output": "<name>.png",
+    "reference": "<name>.png",
+    "resolution": {
+        "width": 1920,
+        "height": 1080
+    },
+    "ssim_threshold": 0.99
+}
+```
+
+4. **Generate reference image**:
+```bash
+./tests/visual/test_visual_<name> -o tests/data/visual/reference/<name>.png
+```
+
+5. **Run tests**:
+```bash
+./tests/visual/visual_regression_tests
+```
+
+**Critical TextRenderer Pattern:**
+
+Always call `beginFrame()` before any text rendering:
+```cpp
+// WRONG - text will render at wrong positions or not at all
+text_renderer.drawText(...);
+text_renderer.flush(width, height);
+
+// CORRECT - projection matrix must be set first
+text_renderer.beginFrame(width, height);  // Sets up projection
+text_renderer.drawText(...);              // Queue text
+text_renderer.flush(width, height);       // Render to screen
+```
+
+**Resolution:** Use 1920x1080 for HD-quality reference images that catch subtle rendering issues.
+
+**SSIM Thresholds:**
+- `0.99` - Standard threshold, allows minor antialiasing differences
+- `0.98` - For tests with more variation (decimation, noise)
+- `1.0` - Exact match required (rarely used)
 
 ### Built-in Commands
 

@@ -1,0 +1,12 @@
+{
+  "name": "decimation",
+  "description": "Decimation: Min-Max vs M4 at different zoom levels (100K points)",
+  "executable": "test_visual_decimation",
+  "output": "decimation.png",
+  "reference": "decimation.png",
+  "resolution": {
+    "width": 1920,
+    "height": 1080
+  },
+  "ssim_threshold": 0.98
+}

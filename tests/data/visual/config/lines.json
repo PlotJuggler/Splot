@@ -1,0 +1,12 @@
+{
+  "name": "lines",
+  "description": "Line rendering with various widths, cap styles, and colors",
+  "executable": "test_visual_lines",
+  "output": "lines.png",
+  "reference": "lines.png",
+  "resolution": {
+    "width": 1920,
+    "height": 1080
+  },
+  "ssim_threshold": 0.99
+}

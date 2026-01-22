@@ -89,10 +89,11 @@ void TextRenderer::init() {
   sgl_desc_t sgl_desc = {};
   sgl_setup(&sgl_desc);
 
-  // Create fontstash context
+  // Create fontstash context with larger atlas for HD rendering
+  // 2048x2048 provides better glyph quality at high resolutions
   sfons_desc_t sfons_desc = {};
-  sfons_desc.width = 512;
-  sfons_desc.height = 512;
+  sfons_desc.width = 2048;
+  sfons_desc.height = 2048;
   impl_->fons_context = sfons_create(&sfons_desc);
   assert(impl_->fons_context);
 
@@ -124,6 +125,19 @@ void TextRenderer::shutdown() {
 
 bool TextRenderer::isInitialized() const {
   return impl_->initialized;
+}
+
+void TextRenderer::beginFrame(int canvas_width, int canvas_height) {
+  if (!impl_->initialized) {
+    return;
+  }
+
+  // Set up projection matrix for text rendering
+  // This must be called before any drawText() calls in the frame
+  sgl_defaults();
+  sgl_matrix_mode_projection();
+  sgl_ortho(0.0F, static_cast<float>(canvas_width), static_cast<float>(canvas_height), 0.0F, -1.0F,
+            1.0F);
 }
 
 void TextRenderer::drawText(const char* text, float x, float y, float font_size, uint32_t color,
@@ -184,17 +198,12 @@ float TextRenderer::textWidth(const char* text, float font_size) {
   return fonsTextBounds(impl_->fons_context, 0, 0, text, nullptr, nullptr);
 }
 
-void TextRenderer::flush(int canvas_width, int canvas_height) {
+void TextRenderer::flush(int /*canvas_width*/, int /*canvas_height*/) {
   if (!impl_->initialized) {
     return;
   }
 
   sfons_flush(impl_->fons_context);
-
-  sgl_defaults();
-  sgl_matrix_mode_projection();
-  sgl_ortho(0.0F, static_cast<float>(canvas_width), static_cast<float>(canvas_height), 0.0F, -1.0F,
-            1.0F);
   sgl_draw();
 }
 

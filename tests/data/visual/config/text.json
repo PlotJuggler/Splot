@@ -1,0 +1,12 @@
+{
+  "name": "text",
+  "description": "Text annotations with various alignments, baselines, sizes, and backgrounds",
+  "executable": "test_visual_text",
+  "output": "text.png",
+  "reference": "text.png",
+  "resolution": {
+    "width": 1920,
+    "height": 1080
+  },
+  "ssim_threshold": 0.99
+}

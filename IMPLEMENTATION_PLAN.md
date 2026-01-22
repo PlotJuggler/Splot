@@ -6,7 +6,7 @@ This document provides a detailed implementation plan with milestones for the Sp
 
 ## Overview
 
-The implementation is divided into **5 phases** with **17 milestones**. Each milestone produces working, testable code with documentation, examples, and benchmarks.
+The implementation is divided into **5 phases** with **20 milestones**. Each milestone produces working, testable code with documentation, examples, and benchmarks.
 
 ### Phase Summary
 
@@ -16,7 +16,7 @@ The implementation is divided into **5 phases** with **17 milestones**. Each mil
 | **2. Core Visuals** | Curves, axes, text, grid | M2.1 - M2.4 |
 | **3. Interaction** | Zoom, pan, mouse tracking | M3.1 - M3.3 |
 | **4. Features** | Legend, markers, export | M4.1 - M4.3 |
-| **5. Integration** | Qt backend, WASM, optimization | M5.1 - M5.3 |
+| **5. Integration** | Qt backend, WASM, optimization, testing, demos | M5.1 - M5.7 |
 
 ---
 
@@ -1110,6 +1110,141 @@ Visual regression tests compare rendered output against reference images to catc
 
 ---
 
+## Milestone 5.7: Million Points Demo (ChartGPU Replication)
+
+**Goal:** Create a showcase demo replicating [ChartGPU's Million Points example](https://github.com/ChartGPU/ChartGPU/tree/main/examples/million-points) to demonstrate Splot's performance.
+
+**Status:** PLANNED
+
+**Reference:** [ChartGPU Million Points Demo Screenshot](docs/plans/chartgpu-million-points-reference.png)
+
+### Overview
+
+This milestone creates a WASM-deployable demo that showcases Splot rendering 1,000,000 points with smooth horizontal zoom. It serves as both a benchmark and a marketing demonstration of Splot's capabilities.
+
+### Demo Features
+
+| Feature | Description |
+|---------|-------------|
+| **Data** | 1,000,000 points with reproducible noisy sine wave pattern |
+| **Zoom** | Horizontal-only mouse wheel zoom (X-axis only) |
+| **Sampling Toggle** | On-screen toggle to enable/disable decimation |
+| **Benchmark Mode** | Toggle continuous rendering vs render-on-demand |
+| **Stats** | FPS, Total points, Rendered points |
+| **Theme** | Dark background matching ChartGPU aesthetic |
+| **Reset** | Key or on-screen button to reset zoom |
+
+### Data Generation
+
+The curve uses a deterministic noisy sine wave (same as ChartGPU for visual comparison):
+
+```cpp
+// xorshift32 PRNG for reproducible noise (seed: 0x12345678)
+uint32_t xorshift32(uint32_t& state) {
+    state ^= state << 13;
+    state ^= state >> 17;
+    state ^= state << 5;
+    return state;
+}
+
+// Generate 1M points
+constexpr size_t kNumPoints = 1'000'000;
+constexpr double kFreq = 0.001;      // Primary sine frequency
+constexpr double kLowFreq = 0.0001;  // Low-frequency modulation
+constexpr double kNoiseAmp = 0.3;    // Noise amplitude
+
+for (size_t i = 0; i < kNumPoints; ++i) {
+    double y = sin(i * kFreq) * 0.95 +
+               sin(i * kLowFreq + 1.1) * 0.6 +
+               (rand01() - 0.5) * kNoiseAmp;
+    data.append(static_cast<double>(i), y);
+}
+```
+
+### Tasks
+
+#### Part A: Core Demo Executable
+
+- [ ] Create `examples/21_million_points.cpp`
+  - Sokol app with dark theme background (`#0a0a0a`)
+  - Generate 1M points using xorshift32 PRNG for reproducibility
+  - Horizontal-only zoom using `PlotMagnifier` with `ZoomMode::X_AXIS`
+  - Reset zoom button functionality
+- [ ] Implement sampling toggle
+  - When enabled: use existing Min-Max tree decimation
+  - When disabled: render all visible points (may be slow)
+- [ ] Implement benchmark mode toggle
+  - On: Continuous 60Hz rendering loop
+  - Off: Render-on-demand (only when zooming/panning)
+
+#### Part B: Stats Display
+
+- [ ] FPS calculation (rolling 60-frame average)
+- [ ] Rendered points count from `DecimatedSeries`
+- [ ] On-screen text overlay showing: FPS, Total points, Rendered points
+
+#### Part C: UI Layout (Simple)
+
+- [ ] On-screen text controls (keyboard shortcuts):
+  - `S` key: Toggle sampling on/off
+  - `B` key: Toggle benchmark mode on/off
+  - `R` key: Reset zoom
+- [ ] Stats overlay in corner showing:
+  - FPS
+  - Total: 1,000,000
+  - Rendered: <decimated count>
+  - Sampling: ON/OFF
+  - Benchmark: ON/OFF
+- [ ] Chart with grid lines (no axis labels)
+- **Note:** NO slider/range selector at bottom (excluded per requirements)
+
+#### Part D: WASM Deployment
+
+- [ ] Verify WASM build works
+- [ ] Create `examples/21_million_points.html` with proper styling
+  - Dark theme CSS matching ChartGPU aesthetic
+  - Responsive layout
+- [ ] Test in multiple browsers (Chrome, Firefox, Safari)
+- [ ] Add to README examples section
+
+### Deliverables
+
+| Type | Description |
+|------|-------------|
+| **Example** | `examples/21_million_points.cpp` - Native version |
+| **HTML** | `examples/21_million_points.html` - WASM wrapper |
+| **CSS** | Dark theme styling in HTML or separate file |
+| **Documentation** | README update with demo link |
+| **Screenshot** | Reference image for visual comparison |
+
+### Acceptance Criteria
+
+- [ ] 1,000,000 points rendered with matching curve shape to ChartGPU
+- [ ] Horizontal-only zoom works smoothly (mouse wheel)
+- [ ] Sampling toggle visibly changes rendered point count
+- [ ] Benchmark mode achieves 60 FPS with decimation enabled
+- [ ] FPS counter updates in real-time
+- [ ] WASM version works in Chrome, Firefox, Safari
+- [ ] Dark theme matches ChartGPU aesthetic
+- [ ] No slider/range selector at bottom
+- [ ] Keyboard shortcuts work (S, B, R)
+
+### Performance Targets
+
+| Metric | With Sampling | Without Sampling |
+|--------|---------------|------------------|
+| FPS | 60 | 30+ (may vary with zoom) |
+| Rendered points | ~5K-50K | All visible |
+
+### Dependencies
+
+- Existing: `PlotMagnifier`, `PlotArea`, `PlotCurve`, `PlotGrid`
+- Existing: `MinMaxTree` / `DecimatedSeries` for decimation
+- Existing: `TextRenderer` for stats overlay
+- New: None (uses existing Splot features)
+
+---
+
 ## Estimated Order of Completion
 
 1. M1.1 → M1.2 → M1.3 → M1.4 (Foundation complete)
@@ -1121,3 +1256,4 @@ Visual regression tests compare rendered output against reference images to catc
 7. M5.1 → M5.2 → M5.3 (Integration and optimization)
 8. M5.5 (Advanced decimation - M4 algorithm, marker decimation)
 9. M5.6 (Visual regression testing)
+10. M5.7 (Million Points Demo)

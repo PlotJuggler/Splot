@@ -55,6 +55,17 @@ public:
   [[nodiscard]] bool isInitialized() const;
 
   /**
+   * @brief Begin text rendering for a frame
+   *
+   * Must be called once at the start of each frame, before any drawText() calls.
+   * Sets up the projection matrix for 2D text rendering.
+   *
+   * @param canvas_width Canvas width in pixels
+   * @param canvas_height Canvas height in pixels
+   */
+  void beginFrame(int canvas_width, int canvas_height);
+
+  /**
    * @brief Draw text at pixel position
    *
    * @param text The text string to render

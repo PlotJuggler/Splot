@@ -1,0 +1,12 @@
+{
+  "name": "axes",
+  "description": "Axes at all 4 positions: Left, Right, Top, Bottom",
+  "executable": "test_visual_axes",
+  "output": "axes.png",
+  "reference": "axes.png",
+  "resolution": {
+    "width": 1920,
+    "height": 1080
+  },
+  "ssim_threshold": 0.99
+}

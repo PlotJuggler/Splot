@@ -1,0 +1,12 @@
+{
+  "name": "curves",
+  "description": "Curve styles: Lines, Dots, LinesAndDots, Steps, StepsInverted, Sticks",
+  "executable": "test_visual_curves",
+  "output": "curves.png",
+  "reference": "curves.png",
+  "resolution": {
+    "width": 1920,
+    "height": 1080
+  },
+  "ssim_threshold": 0.99
+}

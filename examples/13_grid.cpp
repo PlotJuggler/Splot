@@ -143,6 +143,10 @@ static void frame() {
 
   // 1. Render axes first (no clipping - they render in margins)
   line_renderer.beginBatch();
+
+  // Set up text rendering projection - must be called before any drawText
+  text_renderer.beginFrame(g_fb_width, g_fb_height);
+
   left_axis->render(line_renderer, text_renderer, plot_area, g_fb_width, g_fb_height);
   bottom_axis->render(line_renderer, text_renderer, plot_area, g_fb_width, g_fb_height);
   line_renderer.draw(g_fb_width, g_fb_height);

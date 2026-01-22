@@ -1,0 +1,12 @@
+{
+  "name": "legend",
+  "description": "Legend at all 4 positions: TopLeft, TopRight, BottomLeft, BottomRight",
+  "executable": "test_visual_legend",
+  "output": "legend.png",
+  "reference": "legend.png",
+  "resolution": {
+    "width": 1920,
+    "height": 1080
+  },
+  "ssim_threshold": 0.99
+}

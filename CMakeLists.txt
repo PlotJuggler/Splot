@@ -100,6 +100,15 @@ FetchContent_Declare(
 )
 FetchContent_MakeAvailable(cglm)
 
+# nlohmann/json - header-only JSON library (for visual regression tests)
+FetchContent_Declare(
+    nlohmann_json
+    GIT_REPOSITORY https://github.com/nlohmann/json.git
+    GIT_TAG v3.11.3
+    GIT_SHALLOW TRUE
+)
+FetchContent_MakeAvailable(nlohmann_json)
+
 # Platform-specific libraries for Sokol
 if(EMSCRIPTEN)
     # No platform libraries needed for WASM - WebGL is implicit
