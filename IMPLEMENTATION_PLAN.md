@@ -736,13 +736,15 @@ public:
 
 ---
 
-## Milestone 5.2: WebAssembly Build
+## Milestone 5.2: WebAssembly Build ✅
 
 **Goal:** Compile and run Splot in web browsers.
 
+**Status:** COMPLETE
+
 ### Tasks
 
-- [ ] Configure Emscripten build
+- [x] Configure Emscripten build
   - CMake toolchain file
   - WebGL2 backend
   - HTML shell template
@@ -913,11 +915,12 @@ The performance gap is explained by **implicit decimation in Qwt**:
 | **M4.2** | Markers and Annotations | ✅ |
 | **M4.3** | Export | ✅ |
 | **M5.1** | Qt Backend | ✅ |
-| **M5.2** | WebAssembly Build | [ ] |
+| **M5.2** | WebAssembly Build | ✅ |
 | **M5.3** | Performance Optimization | ✅ |
 | **M5.4** | Performance Analysis | ✅ |
-| **M5.5** | M4 Algorithm + Marker Decimation | [ ] |
-| **M5.6** | Visual Regression Testing | [ ] |
+| **M5.5** | M4 Algorithm + Marker Decimation | ✅ |
+| **M5.6** | Visual Regression Testing | ✅ |
+| **M5.7** | Million Points Demo | ✅ |
 
 ## Dependencies Between Milestones
 
@@ -941,11 +944,11 @@ M5.1 + M5.2 → M5.3
 
 ---
 
-## Milestone 5.5: M4 Algorithm and Marker Decimation
+## Milestone 5.5: M4 Algorithm and Marker Decimation ✅
 
 **Goal:** Implement the M4 algorithm for error-free line visualization and add marker decimation for scatter plots.
 
-**Status:** PLANNED
+**Status:** COMPLETE (commit a7eeb7a)
 
 ### Background
 
@@ -1034,11 +1037,11 @@ Research from HN thread (ChartGPU discussion, 2026-01-22) revealed:
 
 ---
 
-## Milestone 5.6: Visual Regression Testing
+## Milestone 5.6: Visual Regression Testing ✅
 
 **Goal:** Implement automated visual regression testing to detect unintended rendering changes.
 
-**Status:** PLANNED
+**Status:** COMPLETE (commit 4fc28d4)
 
 **Design Document:** [docs/plans/2026-01-22-visual-regression-testing-design.md](docs/plans/2026-01-22-visual-regression-testing-design.md)
 
@@ -1110,11 +1113,11 @@ Visual regression tests compare rendered output against reference images to catc
 
 ---
 
-## Milestone 5.7: Million Points Demo (ChartGPU Replication)
+## Milestone 5.7: Million Points Demo (ChartGPU Replication) ✅
 
 **Goal:** Create a showcase demo replicating [ChartGPU's Million Points example](https://github.com/ChartGPU/ChartGPU/tree/main/examples/million-points) to demonstrate Splot's performance.
 
-**Status:** PLANNED
+**Status:** COMPLETE (commit aab813e)
 
 **Reference:** [ChartGPU Million Points Demo Screenshot](docs/plans/chartgpu-million-points-reference.png)
 
