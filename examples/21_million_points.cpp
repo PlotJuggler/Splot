@@ -535,6 +535,7 @@ sapp_desc sokol_main([[maybe_unused]] int argc, [[maybe_unused]] char* argv[]) {
   desc.height = 720;
   desc.window_title = "Splot - Million Points Demo (M5.7)";
   desc.high_dpi = true;
+  desc.swap_interval = 0;  // Disable vsync to uncap FPS
   desc.logger.func = slog_func;
   return desc;
 }
