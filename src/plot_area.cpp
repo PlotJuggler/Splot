@@ -87,4 +87,58 @@ void PlotArea::updateScaleMapRanges() {
   y_scale_.setPixelRange(static_cast<double>(top()), static_cast<double>(bottom()));
 }
 
+// =============================================================================
+// Zoom Base Implementation
+// =============================================================================
+
+void PlotArea::setZoomBase(const RectF& bounds) {
+  zoom_base_ = bounds;
+  has_zoom_base_ = bounds.isValid();
+}
+
+void PlotArea::clearZoomBase() {
+  zoom_base_ = RectF();
+  has_zoom_base_ = false;
+}
+
+bool PlotArea::hasZoomBase() const {
+  return has_zoom_base_;
+}
+
+const RectF& PlotArea::zoomBase() const {
+  return zoom_base_;
+}
+
+void PlotArea::constrainToZoomBase(RectF& rect) const {
+  if (!has_zoom_base_ || !rect.isValid()) {
+    return;
+  }
+
+  // Constrain width/height to not exceed zoom base
+  double max_width = zoom_base_.width();
+  double max_height = zoom_base_.height();
+
+  if (rect.width() > max_width) {
+    rect.setWidth(max_width);
+  }
+  if (rect.height() > max_height) {
+    rect.setHeight(max_height);
+  }
+
+  // Constrain position to stay within zoom base
+  if (rect.xMin() < zoom_base_.xMin()) {
+    rect.setX(zoom_base_.xMin());
+  }
+  if (rect.xMax() > zoom_base_.xMax()) {
+    rect.setX(zoom_base_.xMax() - rect.width());
+  }
+
+  if (rect.yMin() < zoom_base_.yMin()) {
+    rect.setY(zoom_base_.yMin());
+  }
+  if (rect.yMax() > zoom_base_.yMax()) {
+    rect.setY(zoom_base_.yMax() - rect.height());
+  }
+}
+
 }  // namespace splot

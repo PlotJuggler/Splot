@@ -18,14 +18,16 @@ struct PlotAxis::Impl {
   bool visible = true;
   int major_tick_count = 5;
 
+  // Configurable colors (RGBA format: 0xRRGGBBAA)
+  uint32_t axis_color = 0x000000FFU;   // Black
+  uint32_t label_color = 0x000000FFU;  // Black
+
   // Styling constants
   static constexpr float AXIS_LINE_WIDTH = 1.0F;
   static constexpr float MAJOR_TICK_LENGTH = 10.0F;
   static constexpr float MINOR_TICK_LENGTH = 5.0F;
   static constexpr float LABEL_OFFSET = 6.0F;
   static constexpr float FONT_SIZE = 16.0F;
-  static constexpr uint32_t AXIS_COLOR = 0x000000FFU;   // Black
-  static constexpr uint32_t LABEL_COLOR = 0x000000FFU;  // Black
 };
 
 PlotAxis::PlotAxis(AxisPosition position, ScaleMap* scale_map) : impl_(std::make_unique<Impl>()) {
@@ -52,6 +54,22 @@ void PlotAxis::setFormatter(std::unique_ptr<TickLabelFormatter> formatter) {
 
 void PlotAxis::setMajorTickCount(int count) {
   impl_->major_tick_count = count;
+}
+
+void PlotAxis::setAxisColor(uint32_t color) {
+  impl_->axis_color = color;
+}
+
+uint32_t PlotAxis::axisColor() const {
+  return impl_->axis_color;
+}
+
+void PlotAxis::setLabelColor(uint32_t color) {
+  impl_->label_color = color;
+}
+
+uint32_t PlotAxis::labelColor() const {
+  return impl_->label_color;
 }
 
 AxisPosition PlotAxis::position() const {
@@ -102,10 +120,10 @@ void PlotAxis::render(LineRenderer& line_renderer, TextRenderer& text_renderer,
 
   // Extract color components from axis color (RGBA format)
   constexpr float COLOR_SCALE = 1.0F / 255.0F;
-  float r_color = static_cast<float>((Impl::AXIS_COLOR >> 24U) & 0xFFU) * COLOR_SCALE;
-  float g_color = static_cast<float>((Impl::AXIS_COLOR >> 16U) & 0xFFU) * COLOR_SCALE;
-  float b_color = static_cast<float>((Impl::AXIS_COLOR >> 8U) & 0xFFU) * COLOR_SCALE;
-  float a_color = static_cast<float>(Impl::AXIS_COLOR & 0xFFU) * COLOR_SCALE;
+  float r_color = static_cast<float>((impl_->axis_color >> 24U) & 0xFFU) * COLOR_SCALE;
+  float g_color = static_cast<float>((impl_->axis_color >> 16U) & 0xFFU) * COLOR_SCALE;
+  float b_color = static_cast<float>((impl_->axis_color >> 8U) & 0xFFU) * COLOR_SCALE;
+  float a_color = static_cast<float>(impl_->axis_color & 0xFFU) * COLOR_SCALE;
 
   if (is_horizontal) {
     // Bottom or Top axis
@@ -134,7 +152,7 @@ void PlotAxis::render(LineRenderer& line_renderer, TextRenderer& text_renderer,
       float label_y = axis_y + tick_dir * (Impl::MAJOR_TICK_LENGTH + Impl::LABEL_OFFSET);
       TextBaseline baseline =
           (impl_->position == AxisPosition::BOTTOM) ? TextBaseline::TOP : TextBaseline::BOTTOM;
-      text_renderer.drawText(label.c_str(), px, label_y, Impl::FONT_SIZE, Impl::LABEL_COLOR,
+      text_renderer.drawText(label.c_str(), px, label_y, Impl::FONT_SIZE, impl_->label_color,
                              TextAlign::CENTER, baseline);
     }
 
@@ -177,7 +195,7 @@ void PlotAxis::render(LineRenderer& line_renderer, TextRenderer& text_renderer,
       float label_x = axis_x + tick_dir * (Impl::MAJOR_TICK_LENGTH + Impl::LABEL_OFFSET);
       TextAlign align =
           (impl_->position == AxisPosition::LEFT) ? TextAlign::RIGHT : TextAlign::LEFT;
-      text_renderer.drawText(label.c_str(), label_x, py, Impl::FONT_SIZE, Impl::LABEL_COLOR, align,
+      text_renderer.drawText(label.c_str(), label_x, py, Impl::FONT_SIZE, impl_->label_color, align,
                              TextBaseline::MIDDLE);
     }
 

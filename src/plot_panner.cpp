@@ -5,6 +5,7 @@
 
 #include "splot/plot_panner.h"
 #include "splot/plot_area.h"
+#include "splot/rect.h"
 #include "splot/scale_map.h"
 
 #include <algorithm>
@@ -100,6 +101,11 @@ bool PlotPanner::onMouseMove(const MouseMoveEvent& event) {
   ScaleMap& x_map = area_.xScaleMap();
   ScaleMap& y_map = area_.yScaleMap();
 
+  double new_x_min = x_map.dataMin();
+  double new_x_max = x_map.dataMax();
+  double new_y_min = y_map.dataMin();
+  double new_y_max = y_map.dataMax();
+
   // Pan X axis if enabled
   if (pan_mode_ == PanMode::BOTH_AXES || pan_mode_ == PanMode::X_AXIS) {
     // Convert pixel delta to data delta
@@ -108,10 +114,8 @@ bool PlotPanner::onMouseMove(const MouseMoveEvent& event) {
         (x_map.dataMax() - x_map.dataMin()) / (x_map.pixelMax() - x_map.pixelMin());
     double dx_data = -dx_px * data_per_pixel_x;  // Negative: drag right = view moves left
 
-    double new_x_min = x_map.dataMin() + dx_data;
-    double new_x_max = x_map.dataMax() + dx_data;
-
-    x_map.setDataRange(new_x_min, new_x_max);
+    new_x_min = x_map.dataMin() + dx_data;
+    new_x_max = x_map.dataMax() + dx_data;
   }
 
   // Pan Y axis if enabled
@@ -125,13 +129,19 @@ bool PlotPanner::onMouseMove(const MouseMoveEvent& event) {
         (y_map.dataMax() - y_map.dataMin()) / (y_map.pixelMax() - y_map.pixelMin());
     double dy_data = dy_px * data_per_pixel_y;
 
-    double new_y_min = y_map.dataMin() + dy_data;
-    double new_y_max = y_map.dataMax() + dy_data;
-
-    y_map.setDataRange(new_y_min, new_y_max);
+    new_y_min = y_map.dataMin() + dy_data;
+    new_y_max = y_map.dataMax() + dy_data;
   }
 
-  // Apply limits if enabled
+  // Constrain to zoom base if set (centralized limits from PlotArea)
+  RectF proposed = RectF::fromCoords(new_x_min, new_y_min, new_x_max, new_y_max);
+  area_.constrainToZoomBase(proposed);
+
+  // Apply the constrained ranges
+  x_map.setDataRange(proposed.xMin(), proposed.xMax());
+  y_map.setDataRange(proposed.yMin(), proposed.yMax());
+
+  // Apply per-panner limits if enabled (legacy behavior)
   if (limits_enabled_) {
     applyLimits();
   }

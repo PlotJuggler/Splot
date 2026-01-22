@@ -9,6 +9,7 @@
 
 #pragma once
 
+#include <splot/rect.h>
 #include <splot/scale_map.h>
 
 namespace splot {
@@ -105,6 +106,39 @@ public:
   /// Check if pixel coordinate is inside the plot area
   [[nodiscard]] bool contains(int x, int y) const;
 
+  // =========================================================================
+  // Zoom Base - Maximum visible bounds (prevents over-zooming)
+  // =========================================================================
+
+  /**
+   * @brief Set the zoom base (maximum visible bounds)
+   *
+   * When set, zoom and pan operations cannot exceed these bounds.
+   * This is the Qwt "zoom base" concept - the rectangle you cannot zoom beyond.
+   *
+   * @param bounds Rectangle defining the maximum visible area
+   */
+  void setZoomBase(const RectF& bounds);
+
+  /// Clear zoom base (allow unlimited zoom/pan)
+  void clearZoomBase();
+
+  /// Check if zoom base is set
+  [[nodiscard]] bool hasZoomBase() const;
+
+  /// Get zoom base bounds (returns invalid RectF if not set)
+  [[nodiscard]] const RectF& zoomBase() const;
+
+  /**
+   * @brief Constrain proposed range to zoom base
+   *
+   * Modifies the input range to fit within the zoom base.
+   * If zoom base is not set, range is unchanged.
+   *
+   * @param rect Proposed visible range (modified in place)
+   */
+  void constrainToZoomBase(RectF& rect) const;
+
 private:
   /// Update scale map pixel ranges when canvas/margins change
   void updateScaleMapRanges();
@@ -118,6 +152,9 @@ private:
 
   ScaleMap x_scale_;
   ScaleMap y_scale_;
+
+  RectF zoom_base_;  ///< Maximum visible bounds (invalid = no limit)
+  bool has_zoom_base_ = false;
 };
 
 }  // namespace splot

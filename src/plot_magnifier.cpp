@@ -5,6 +5,7 @@
 
 #include "splot/plot_magnifier.h"
 #include "splot/plot_area.h"
+#include "splot/rect.h"
 #include "splot/scale_map.h"
 
 #include <algorithm>
@@ -32,6 +33,12 @@ bool PlotMagnifier::onScroll(const ScrollEvent& event) {
   double x_range = x_map.dataMax() - x_map.dataMin();
   double y_range = y_map.dataMax() - y_map.dataMin();
 
+  // Compute new ranges
+  double new_x_min = x_map.dataMin();
+  double new_x_max = x_map.dataMax();
+  double new_y_min = y_map.dataMin();
+  double new_y_max = y_map.dataMax();
+
   // Apply zoom to X axis if enabled
   if (zoom_mode_ == ZoomMode::BOTH_AXES || zoom_mode_ == ZoomMode::X_AXIS) {
     // Calculate new range
@@ -44,10 +51,8 @@ bool PlotMagnifier::onScroll(const ScrollEvent& event) {
     // Keep mouse position fixed (proportional distance from edges)
     double x_ratio = (center_x - x_map.dataMin()) / x_range;
 
-    double new_x_min = center_x - x_ratio * new_x_range;
-    double new_x_max = new_x_min + new_x_range;
-
-    x_map.setDataRange(new_x_min, new_x_max);
+    new_x_min = center_x - x_ratio * new_x_range;
+    new_x_max = new_x_min + new_x_range;
   }
 
   // Apply zoom to Y axis if enabled
@@ -62,11 +67,17 @@ bool PlotMagnifier::onScroll(const ScrollEvent& event) {
     // Keep mouse position fixed (proportional distance from edges)
     double y_ratio = (center_y - y_map.dataMin()) / y_range;
 
-    double new_y_min = center_y - y_ratio * new_y_range;
-    double new_y_max = new_y_min + new_y_range;
-
-    y_map.setDataRange(new_y_min, new_y_max);
+    new_y_min = center_y - y_ratio * new_y_range;
+    new_y_max = new_y_min + new_y_range;
   }
+
+  // Constrain to zoom base if set
+  RectF proposed = RectF::fromCoords(new_x_min, new_y_min, new_x_max, new_y_max);
+  area_.constrainToZoomBase(proposed);
+
+  // Apply the constrained ranges
+  x_map.setDataRange(proposed.xMin(), proposed.xMax());
+  y_map.setDataRange(proposed.yMin(), proposed.yMax());
 
   return true;  // Event consumed
 }

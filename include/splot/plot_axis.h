@@ -9,6 +9,7 @@
 #include "splot/scale_map.h"
 #include "splot/tick_label_formatter.h"
 
+#include <cstdint>
 #include <memory>
 
 namespace splot {
@@ -67,6 +68,14 @@ public:
 
   /// Set target number of major ticks
   void setMajorTickCount(int count);
+
+  /// Set axis line and tick color (RGBA, 0xRRGGBBAA)
+  void setAxisColor(uint32_t color);
+  [[nodiscard]] uint32_t axisColor() const;
+
+  /// Set label text color (RGBA, 0xRRGGBBAA)
+  void setLabelColor(uint32_t color);
+  [[nodiscard]] uint32_t labelColor() const;
 
   /// Get axis position
   [[nodiscard]] AxisPosition position() const;

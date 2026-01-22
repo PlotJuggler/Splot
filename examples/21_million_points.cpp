@@ -7,16 +7,15 @@
  *
  * Features:
  * - 1,000,000 points with deterministic noisy sine wave (xorshift32 PRNG)
- * - Horizontal-only zoom (mouse wheel)
+ * - Horizontal-only zoom (mouse wheel) and pan (left drag)
  * - Sampling toggle (S key) - enables/disables decimation
- * - Benchmark mode (B key) - continuous vs render-on-demand
  * - Real-time stats: FPS, Total points, Rendered points
  * - Dark theme matching ChartGPU aesthetic
  *
  * Controls:
  * - Mouse wheel: Horizontal zoom in/out
+ * - Left drag: Horizontal pan
  * - S: Toggle sampling (decimation) on/off
- * - B: Toggle benchmark mode on/off
  * - R: Reset zoom to full view
  * - Escape: Quit
  */
@@ -32,6 +31,7 @@
 #include "splot/decimated_series.h"
 #include "splot/line_renderer.h"
 #include "splot/plot_area.h"
+#include "splot/plot_axis.h"
 #include "splot/plot_grid.h"
 #include "splot/plot_magnifier.h"
 #include "splot/plot_panner.h"
@@ -93,6 +93,8 @@ struct AppState {
   // Plot components
   splot::PlotArea plot_area;
   std::unique_ptr<splot::PlotGrid> grid;
+  std::unique_ptr<splot::PlotAxis> left_axis;
+  std::unique_ptr<splot::PlotAxis> bottom_axis;
   splot::PlotMagnifier* magnifier = nullptr;
   splot::PlotPanner* panner = nullptr;
 
@@ -111,7 +113,6 @@ struct AppState {
 
   // State toggles
   bool sampling_enabled = true;
-  bool benchmark_mode = false;
 
   // FPS tracking (rolling 60-frame average)
   static constexpr int kFpsWindowSize = 60;
@@ -329,13 +330,6 @@ void renderStatsOverlay() {
   g_state.text_renderer.drawText(buf, x, y, 18.0F,
                                  g_state.sampling_enabled ? kActiveColor.toUint32() :
                                                             kInactiveColor.toUint32());
-  x += spacing;
-
-  // Benchmark mode status
-  std::snprintf(buf, sizeof(buf), "Benchmark [B]: %s", g_state.benchmark_mode ? "ON" : "OFF");
-  g_state.text_renderer.drawText(buf, x, y, 18.0F,
-                                 g_state.benchmark_mode ? kActiveColor.toUint32() :
-                                                          kInactiveColor.toUint32());
 
   // Second row with controls info
   y = 48.0F;
@@ -373,6 +367,10 @@ void init() {
   g_state.plot_area.setMargins(60, 20, 100, 40);  // Top margin: 100px for stats
   resetView();
 
+  // Set zoom base to prevent zooming/panning beyond data bounds
+  g_state.plot_area.setZoomBase(splot::RectF::fromCoords(g_state.orig_x_min, g_state.orig_y_min,
+                                                         g_state.orig_x_max, g_state.orig_y_max));
+
   // Setup grid with dark theme colors
   g_state.grid = std::make_unique<splot::PlotGrid>(&g_state.plot_area.xScaleMap(),
                                                    &g_state.plot_area.yScaleMap());
@@ -386,6 +384,17 @@ void init() {
   splot::GridConfig minor_config;
   minor_config.enabled = false;
   g_state.grid->setMinorGridConfig(minor_config);
+
+  // Setup axes with dark theme colors
+  g_state.left_axis =
+      std::make_unique<splot::PlotAxis>(splot::AxisPosition::LEFT, &g_state.plot_area.yScaleMap());
+  g_state.left_axis->setAxisColor(kTextColor.toUint32());
+  g_state.left_axis->setLabelColor(kTextColor.toUint32());
+
+  g_state.bottom_axis = std::make_unique<splot::PlotAxis>(splot::AxisPosition::BOTTOM,
+                                                          &g_state.plot_area.xScaleMap());
+  g_state.bottom_axis->setAxisColor(kTextColor.toUint32());
+  g_state.bottom_axis->setLabelColor(kTextColor.toUint32());
 
   // Setup magnifier for horizontal-only zoom
   g_state.magnifier = new splot::PlotMagnifier(g_state.plot_area);
@@ -406,7 +415,6 @@ void init() {
   std::printf("  Mouse wheel: Horizontal zoom\n");
   std::printf("  Left drag:   Horizontal pan\n");
   std::printf("  S: Toggle sampling (decimation)\n");
-  std::printf("  B: Toggle benchmark mode (continuous rendering)\n");
   std::printf("  R: Reset zoom\n");
   std::printf("  Escape: Quit\n\n");
 }
@@ -450,11 +458,19 @@ void frame() {
   renderCurve();
   g_state.line_renderer.draw(g_state.canvas_width, g_state.canvas_height);
 
-  // Clear clipping for overlay
+  // Clear clipping for overlay and axes
   splot::adapters::clearPlotAreaClip(g_state.canvas_width, g_state.canvas_height);
 
-  // 3. Render stats overlay
+  // 3. Render axes (outside clip region)
+  g_state.line_renderer.beginBatch();
   g_state.text_renderer.beginFrame(g_state.canvas_width, g_state.canvas_height);
+  g_state.left_axis->render(g_state.line_renderer, g_state.text_renderer, g_state.plot_area,
+                            g_state.canvas_width, g_state.canvas_height);
+  g_state.bottom_axis->render(g_state.line_renderer, g_state.text_renderer, g_state.plot_area,
+                              g_state.canvas_width, g_state.canvas_height);
+  g_state.line_renderer.draw(g_state.canvas_width, g_state.canvas_height);
+
+  // 4. Render stats overlay
   renderStatsOverlay();
   g_state.text_renderer.flush(g_state.canvas_width, g_state.canvas_height);
 
@@ -473,11 +489,6 @@ void event(const sapp_event* e) {
           g_state.sampling_enabled = !g_state.sampling_enabled;
           g_state.series.setDecimationEnabled(g_state.sampling_enabled);
           std::printf("Sampling: %s\n", g_state.sampling_enabled ? "ON" : "OFF");
-          break;
-
-        case SAPP_KEYCODE_B:
-          g_state.benchmark_mode = !g_state.benchmark_mode;
-          std::printf("Benchmark mode: %s\n", g_state.benchmark_mode ? "ON" : "OFF");
           break;
 
         case SAPP_KEYCODE_R:
@@ -517,6 +528,9 @@ void event(const sapp_event* e) {
 void cleanup() {
   delete g_state.panner;
   delete g_state.magnifier;
+  g_state.left_axis.reset();
+  g_state.bottom_axis.reset();
+  g_state.grid.reset();
   g_state.text_renderer.shutdown();
   g_state.line_renderer.shutdown();
   g_state.renderer.shutdown();
@@ -535,9 +549,6 @@ sapp_desc sokol_main([[maybe_unused]] int argc, [[maybe_unused]] char* argv[]) {
   desc.height = 720;
   desc.window_title = "Splot - Million Points Demo (M5.7)";
   desc.high_dpi = true;
-  // Note: Sokol defaults swap_interval=0 to 1, so vsync cannot be disabled via this setting.
-  // For uncapped FPS on Linux, run with: vblank_mode=0 __GL_SYNC_TO_VBLANK=0 ./21_million_points
-  // WASM is limited to display refresh rate by browser's requestAnimationFrame.
   desc.logger.func = slog_func;
   return desc;
 }
