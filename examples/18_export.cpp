@@ -171,12 +171,12 @@ void renderPlot(int canvas_width, int canvas_height) {
 
   // 4. Render curves
   state.line_renderer.beginBatch();
-  renderCurve(state.curve1_x, state.curve1_y, splot::Color::rgb(0.2F, 0.6F, 0.9F), 2.5F,
-              canvas_width, canvas_height);
-  renderCurve(state.curve2_x, state.curve2_y, splot::Color::rgb(0.9F, 0.3F, 0.3F), 2.5F,
-              canvas_width, canvas_height);
-  renderCurve(state.curve3_x, state.curve3_y, splot::Color::rgb(0.3F, 0.8F, 0.3F), 2.5F,
-              canvas_width, canvas_height);
+  renderCurve(state.curve1_x, state.curve1_y, splot::Color::rgb8(51, 153, 230), 2.5F, canvas_width,
+              canvas_height);
+  renderCurve(state.curve2_x, state.curve2_y, splot::Color::rgb8(230, 77, 77), 2.5F, canvas_width,
+              canvas_height);
+  renderCurve(state.curve3_x, state.curve3_y, splot::Color::rgb8(77, 204, 77), 2.5F, canvas_width,
+              canvas_height);
   state.line_renderer.draw(canvas_width, canvas_height);
 
   // 5. Clear scissor

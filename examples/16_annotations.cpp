@@ -121,7 +121,7 @@ void createAnnotations() {
     auto crossing = std::make_unique<splot::PlotMarker>(splot::MarkerType::POINT,
                                                         static_cast<double>(i) * pi, 0.0);
     crossing->setShape(splot::MarkerShape::Circle);
-    crossing->setColor(splot::Color::rgb(0.2F, 0.6F, 1.0F));
+    crossing->setColor(splot::Color::rgb8(51, 153, 255));
     crossing->setSize(8.0F);
     markers.push_back(std::move(crossing));
   }
@@ -131,7 +131,7 @@ void createAnnotations() {
   // Upper threshold line
   auto upper_thresh = std::make_unique<splot::PlotMarker>(splot::MarkerType::HLINE, 0.0, 2.0);
   upper_thresh->setLineStyle(splot::LineStyle::DASHED);
-  upper_thresh->setColor(splot::Color::rgba(1.0F, 0.0F, 0.0F, 0.6F));
+  upper_thresh->setColor(splot::Color::rgba8(255, 0, 0, 153));
   upper_thresh->setLineWidth(1.5F);
   upper_thresh->setLabel("upper_threshold");
   markers.push_back(std::move(upper_thresh));
@@ -139,7 +139,7 @@ void createAnnotations() {
   // Zero baseline
   auto baseline = std::make_unique<splot::PlotMarker>(splot::MarkerType::HLINE, 0.0, 0.0);
   baseline->setLineStyle(splot::LineStyle::SOLID);
-  baseline->setColor(splot::Color::rgba(0.3F, 0.3F, 0.3F, 0.4F));
+  baseline->setColor(splot::Color::rgba8(77, 77, 77, 102));
   baseline->setLineWidth(1.0F);
   markers.push_back(std::move(baseline));
 
@@ -148,7 +148,7 @@ void createAnnotations() {
   // Event marker at t = 5 (anomaly location)
   auto event_line = std::make_unique<splot::PlotMarker>(splot::MarkerType::VLINE, 5.0, 0.0);
   event_line->setLineStyle(splot::LineStyle::DOTTED);
-  event_line->setColor(splot::Color::rgba(1.0F, 0.5F, 0.0F, 0.7F));
+  event_line->setColor(splot::Color::rgba8(255, 128, 0, 179));
   event_line->setLineWidth(1.5F);
   markers.push_back(std::move(event_line));
 
@@ -157,7 +157,7 @@ void createAnnotations() {
     auto period = std::make_unique<splot::PlotMarker>(splot::MarkerType::VLINE,
                                                       static_cast<double>(i) * pi, 0.0);
     period->setLineStyle(splot::LineStyle::DOTTED);
-    period->setColor(splot::Color::rgba(0.3F, 0.3F, 0.8F, 0.6F));  // Blue, more visible
+    period->setColor(splot::Color::rgba8(77, 77, 204, 153));  // Blue, more visible
     period->setLineWidth(1.5F);
     markers.push_back(std::move(period));
   }
@@ -171,13 +171,13 @@ void createAnnotations() {
   anomaly_label->setAlign(splot::TextAlign::CENTER);
   anomaly_label->setBaseline(splot::TextBaseline::BOTTOM);
   anomaly_label->setBackgroundEnabled(true);
-  anomaly_label->setBackgroundColor(splot::Color::rgba(1.0F, 1.0F, 0.9F, 0.9F));
+  anomaly_label->setBackgroundColor(splot::Color::rgba8(255, 255, 230, 230));
   anomaly_label->setPadding(6.0F);
   texts.push_back(std::move(anomaly_label));
 
   // Label for the threshold
   auto thresh_label = std::make_unique<splot::PlotText>(0.3, 2.1, "Threshold");
-  thresh_label->setColor(splot::Color::rgba(0.8F, 0.0F, 0.0F, 1.0F));
+  thresh_label->setColor(splot::Color::rgb8(204, 0, 0));
   thresh_label->setFontSize(24.0F);
   thresh_label->setAlign(splot::TextAlign::LEFT);
   thresh_label->setBaseline(splot::TextBaseline::BOTTOM);
@@ -285,7 +285,7 @@ static void frame() {
 
   // 4. Render curve (clipped to plot area)
   line_renderer.beginBatch();
-  splot::Color curve_color = splot::Color::rgb(0.2F, 0.6F, 0.2F);
+  splot::Color curve_color = splot::Color::rgb8(51, 153, 51);
   for (size_t i = 0; i + 1 < curve_x.size(); ++i) {
     auto px0 = static_cast<float>(plot_area.dataToPixelX(curve_x[i]));
     auto py0 = static_cast<float>(plot_area.dataToPixelY(curve_y[i]));

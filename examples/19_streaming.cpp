@@ -103,7 +103,7 @@ void renderCurve(int fb_width, int fb_height) {
   }
 
   // Convert to NDC and render
-  splot::Color color = splot::Color::rgb(0.2F, 0.7F, 1.0F);
+  splot::Color color = splot::Color::rgb8(51, 179, 255);
 
   for (size_t i = 0; i < lines.size(); ++i) {
     auto px = static_cast<float>(plot_area.dataToPixelX(static_cast<double>(lines[i].x)));
@@ -187,7 +187,7 @@ void init() {
   stm_setup();
   renderer.init();
   line_renderer.init();
-  renderer.setClearColor(splot::Color::rgb(0.1F, 0.1F, 0.15F));
+  renderer.setClearColor(splot::Color::fromHex("#1a1a26"));
 
   plot_area.setMargins(60, 20, 20, 40);
 

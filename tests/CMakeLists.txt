@@ -67,6 +67,16 @@ add_executable(test_tick_label_formatter test_tick_label_formatter.cpp)
 target_link_libraries(test_tick_label_formatter PRIVATE GTest::gtest_main splot)
 gtest_discover_tests(test_tick_label_formatter)
 
+# Color tests
+add_executable(test_color test_color.cpp)
+target_link_libraries(test_color PRIVATE GTest::gtest_main splot)
+gtest_discover_tests(test_color)
+
+# Point tests
+add_executable(test_point test_point.cpp)
+target_link_libraries(test_point PRIVATE GTest::gtest_main splot)
+gtest_discover_tests(test_point)
+
 # On macOS, sokol_impl_stub.cpp needs to be compiled as Objective-C++ for Metal backend
 if(APPLE)
     set_source_files_properties(sokol_impl_stub.cpp PROPERTIES LANGUAGE OBJCXX)

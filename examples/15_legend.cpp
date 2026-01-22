@@ -103,7 +103,7 @@ void generateData() {
   // Curve 1: sin(x)
   CurveData sin_curve;
   sin_curve.name = "sin(x)";
-  sin_curve.color = splot::Color::rgb(1.0F, 0.4F, 0.2F);  // Orange-red
+  sin_curve.color = splot::Color::rgb8(255, 102, 51);  // Orange-red
   sin_curve.x.resize(num_points);
   sin_curve.y.resize(num_points);
   for (size_t i = 0; i < num_points; ++i) {
@@ -116,7 +116,7 @@ void generateData() {
   // Curve 2: cos(x)
   CurveData cos_curve;
   cos_curve.name = "cos(x)";
-  cos_curve.color = splot::Color::rgb(0.2F, 0.6F, 1.0F);  // Blue
+  cos_curve.color = splot::Color::rgb8(51, 153, 255);  // Blue
   cos_curve.x.resize(num_points);
   cos_curve.y.resize(num_points);
   for (size_t i = 0; i < num_points; ++i) {
@@ -129,7 +129,7 @@ void generateData() {
   // Curve 3: sin(2x) * 0.5
   CurveData harmonic_curve;
   harmonic_curve.name = "sin(2x)*0.5";
-  harmonic_curve.color = splot::Color::rgb(0.2F, 0.8F, 0.4F);  // Green
+  harmonic_curve.color = splot::Color::rgb8(51, 204, 102);  // Green
   harmonic_curve.x.resize(num_points);
   harmonic_curve.y.resize(num_points);
   for (size_t i = 0; i < num_points; ++i) {

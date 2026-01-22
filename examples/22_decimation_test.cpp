@@ -49,12 +49,12 @@ constexpr double kNoiseAmp = 0.35;
 constexpr uint32_t kPrngSeed = 0x12345678;
 
 // Dark theme colors
-const splot::Color kBackgroundColor = splot::Color::rgb(0.102F, 0.102F, 0.180F);  // #1a1a2e
-const splot::Color kLineColor = splot::Color::rgb(0.29F, 0.62F, 1.0F);            // #4a9eff
-const splot::Color kGridColor = splot::Color::rgba(0.3F, 0.3F, 0.3F, 0.5F);
-const splot::Color kTextColor = splot::Color::rgb(0.8F, 0.8F, 0.8F);
-const splot::Color kActiveColor = splot::Color::rgb(0.3F, 0.9F, 0.3F);
-const splot::Color kInactiveColor = splot::Color::rgb(0.9F, 0.3F, 0.3F);
+const splot::Color kBackgroundColor = splot::Color::fromHex("#1a1a2e");
+const splot::Color kLineColor = splot::Color::fromHex("#4a9eff");
+const splot::Color kGridColor = splot::Color::rgba8(76, 76, 76, 128);  // Gray with 50% alpha
+const splot::Color kTextColor = splot::Color::rgb8(204, 204, 204);
+const splot::Color kActiveColor = splot::Color::rgb8(76, 230, 76);    // Bright green
+const splot::Color kInactiveColor = splot::Color::rgb8(230, 76, 76);  // Bright red
 
 // Zoomed-in test range (this should show the visual shift)
 constexpr double kTestXMin = 45000.0;

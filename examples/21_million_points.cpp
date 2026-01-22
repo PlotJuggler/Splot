@@ -58,12 +58,12 @@ constexpr double kNoiseAmp = 0.35;   // Noise amplitude
 constexpr uint32_t kPrngSeed = 0x12345678;
 
 // Dark theme colors (ChartGPU-style)
-const splot::Color kBackgroundColor = splot::Color::rgb(0.102F, 0.102F, 0.180F);  // #1a1a2e
-const splot::Color kLineColor = splot::Color::rgb(0.29F, 0.62F, 1.0F);            // #4a9eff
-const splot::Color kGridColor = splot::Color::rgba(0.3F, 0.3F, 0.3F, 0.5F);
-const splot::Color kTextColor = splot::Color::rgb(0.8F, 0.8F, 0.8F);
-const splot::Color kActiveColor = splot::Color::rgb(0.3F, 0.9F, 0.3F);    // Green for ON
-const splot::Color kInactiveColor = splot::Color::rgb(0.9F, 0.3F, 0.3F);  // Red for OFF
+const splot::Color kBackgroundColor = splot::Color::fromHex("#1a1a2e");  // #1a1a2e
+const splot::Color kLineColor = splot::Color::fromHex("#4a9eff");        // #4a9eff
+const splot::Color kGridColor = splot::Color::rgba8(76, 76, 76, 128);
+const splot::Color kTextColor = splot::Color::rgb8(204, 204, 204);
+const splot::Color kActiveColor = splot::Color::rgb8(76, 230, 76);    // Green for ON
+const splot::Color kInactiveColor = splot::Color::rgb8(230, 76, 76);  // Red for OFF
 
 // =============================================================================
 // xorshift32 PRNG (same as ChartGPU for reproducibility)
@@ -377,7 +377,7 @@ void renderStatsOverlay() {
   y = 48.0F;
   x = start_x;
   g_state.text_renderer.drawText("Mouse wheel: Zoom  |  Left drag: Pan  |  [R]: Reset", x, y, 14.0F,
-                                 splot::Color::rgba(0.6F, 0.6F, 0.6F, 1.0F).toUint32());
+                                 splot::Color::rgb8(153, 153, 153).toUint32());
 }
 
 void resetView() {

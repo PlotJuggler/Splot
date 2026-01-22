@@ -97,7 +97,7 @@ void generateData() {
   // Create a cosine curve
   Curve cos_curve;
   cos_curve.name = "_cos";
-  cos_curve.color = splot::Color::rgb(0.2F, 0.5F, 1.0F);
+  cos_curve.color = splot::Color::rgb8(51, 128, 255);  // Light blue
 
   const size_t num_points = 500;
   cos_curve.x.resize(num_points);
@@ -114,7 +114,7 @@ void generateData() {
   // Create a sine curve
   Curve sin_curve;
   sin_curve.name = "_sin";
-  sin_curve.color = splot::Color::rgb(1.0F, 0.4F, 0.2F);
+  sin_curve.color = splot::Color::rgb8(255, 102, 51);  // Orange-red
 
   sin_curve.x.resize(num_points);
   sin_curve.y.resize(num_points);
@@ -333,7 +333,7 @@ static void frame() {
     float by1 = tooltip_y + box_height + padding;
 
     // Draw border rectangle
-    splot::Color border_color = splot::Color::rgba(0.7F, 0.7F, 0.7F, 1.0F);
+    splot::Color border_color = splot::Color::rgb8(179, 179, 179);  // Light gray
     line_renderer.addSegment(pixelToNdcX(bx0), pixelToNdcY(by0), pixelToNdcX(bx1), pixelToNdcY(by0),
                              border_color, 1.0F);
     line_renderer.addSegment(pixelToNdcX(bx1), pixelToNdcY(by0), pixelToNdcX(bx1), pixelToNdcY(by1),
