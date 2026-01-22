@@ -87,7 +87,7 @@ void renderCurve(int fb_width, int fb_height) {
 
   plot_area.setCanvasSize(fb_width, fb_height);
   plot_area.setXRange(static_cast<double>(x_min), static_cast<double>(x_max));
-  plot_area.setYRange(-1.5, 1.5);
+  plot_area.setYRange(splot::RangeD(-1.5, 1.5));
 
   // Get vertical lines for rendering
   int plot_width = plot_area.width();

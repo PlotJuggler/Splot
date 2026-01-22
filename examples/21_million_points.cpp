@@ -381,8 +381,8 @@ void renderStatsOverlay() {
 }
 
 void resetView() {
-  g_state.plot_area.setXRange(g_state.orig_x_min, g_state.orig_x_max);
-  g_state.plot_area.setYRange(g_state.orig_y_min, g_state.orig_y_max);
+  g_state.plot_area.setXRange(splot::RangeD(g_state.orig_x_min, g_state.orig_x_max));
+  g_state.plot_area.setYRange(splot::RangeD(g_state.orig_y_min, g_state.orig_y_max));
 }
 
 // =============================================================================

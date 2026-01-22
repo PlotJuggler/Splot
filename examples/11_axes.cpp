@@ -68,8 +68,8 @@ static void init() {
   plot_area.setMargins(60, 20, 20, 40);  // left, right, top, bottom
 
   // Set data range
-  plot_area.setXRange(0.0, 10.0);
-  plot_area.setYRange(-1.5, 1.5);
+  plot_area.setXRange(splot::RangeD(0.0, 10.0));
+  plot_area.setYRange(splot::RangeD(-1.5, 1.5));
 
   // Create axes
   left_axis = std::make_unique<splot::PlotAxis>(splot::AxisPosition::LEFT, &plot_area.yScaleMap());

@@ -59,8 +59,8 @@ TestState g_state;
 void renderTestPattern(int canvas_width, int canvas_height) {
   g_state.plot_area.setCanvasSize(canvas_width, canvas_height);
   g_state.plot_area.setMargins(80, 80, 60, 60);
-  g_state.plot_area.setXRange(0.0, 100.0);
-  g_state.plot_area.setYRange(-50.0, 50.0);
+  g_state.plot_area.setXRange(splot::RangeD(0.0, 100.0));
+  g_state.plot_area.setYRange(splot::RangeD(-50.0, 50.0));
 
   g_state.line_renderer.beginBatch();
 

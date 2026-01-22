@@ -110,8 +110,10 @@ void generateData() {
 }
 
 void autoScale() {
-  plot_area.autoScale(static_cast<double>(data_x_min), static_cast<double>(data_x_max),
-                      static_cast<double>(data_y_min), static_cast<double>(data_y_max), 0.05);
+  plot_area.autoScale(
+      splot::RectF::fromCoords(static_cast<double>(data_x_min), static_cast<double>(data_y_min),
+                               static_cast<double>(data_x_max), static_cast<double>(data_y_max)),
+      0.05);
 }
 
 void drawAxes() {
@@ -227,8 +229,9 @@ static void init() {
   panner = new splot::PlotPanner(plot_area);
 
   // Configure pan limits (optional - disabled by default)
-  panner->setLimits(static_cast<double>(data_x_min), static_cast<double>(data_x_max),
-                    static_cast<double>(data_y_min), static_cast<double>(data_y_max));
+  panner->setLimits(
+      splot::RectF::fromCoords(static_cast<double>(data_x_min), static_cast<double>(data_y_min),
+                               static_cast<double>(data_x_max), static_cast<double>(data_y_max)));
 
   printf("\n=== Interactive Pan & Zoom Demo (M3.2) ===\n");
   printf("Controls:\n");

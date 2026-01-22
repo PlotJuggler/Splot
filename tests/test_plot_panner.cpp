@@ -26,8 +26,8 @@ TEST(PlotPanner, PanRightMovesViewLeft) {
   PlotArea area;
   area.setCanvasSize(800, 600);
   area.setMargins(0, 0, 0, 0);
-  area.setXRange(0.0, 10.0);
-  area.setYRange(0.0, 10.0);
+  area.setXRange(splot::RangeD(0.0, 10.0));
+  area.setYRange(splot::RangeD(0.0, 10.0));
 
   PlotPanner panner(area);
   panner.setPanButton(PanButton::LEFT);  // Use left button for simpler test
@@ -69,8 +69,8 @@ TEST(PlotPanner, PanDownMovesView) {
   PlotArea area;
   area.setCanvasSize(800, 600);
   area.setMargins(0, 0, 0, 0);
-  area.setXRange(0.0, 10.0);
-  area.setYRange(0.0, 10.0);
+  area.setXRange(splot::RangeD(0.0, 10.0));
+  area.setYRange(splot::RangeD(0.0, 10.0));
   area.setYAxisInverted(true);  // Default: pixel 0 at top, data 0 at bottom
 
   PlotPanner panner(area);
@@ -111,8 +111,8 @@ TEST(PlotPanner, ReleaseStopsPan) {
   PlotArea area;
   area.setCanvasSize(800, 600);
   area.setMargins(0, 0, 0, 0);
-  area.setXRange(0.0, 10.0);
-  area.setYRange(0.0, 10.0);
+  area.setXRange(splot::RangeD(0.0, 10.0));
+  area.setYRange(splot::RangeD(0.0, 10.0));
 
   PlotPanner panner(area);
   panner.setPanButton(PanButton::LEFT);
@@ -163,8 +163,8 @@ TEST(PlotPanner, MiddleButtonDefault) {
   PlotArea area;
   area.setCanvasSize(800, 600);
   area.setMargins(0, 0, 0, 0);
-  area.setXRange(0.0, 10.0);
-  area.setYRange(0.0, 10.0);
+  area.setXRange(splot::RangeD(0.0, 10.0));
+  area.setYRange(splot::RangeD(0.0, 10.0));
 
   PlotPanner panner(area);
   // Default is MIDDLE button
@@ -196,8 +196,8 @@ TEST(PlotPanner, RightButtonConfig) {
   PlotArea area;
   area.setCanvasSize(800, 600);
   area.setMargins(0, 0, 0, 0);
-  area.setXRange(0.0, 10.0);
-  area.setYRange(0.0, 10.0);
+  area.setXRange(splot::RangeD(0.0, 10.0));
+  area.setYRange(splot::RangeD(0.0, 10.0));
 
   PlotPanner panner(area);
   panner.setPanButton(PanButton::RIGHT);
@@ -222,8 +222,8 @@ TEST(PlotPanner, PanXAxisOnly) {
   PlotArea area;
   area.setCanvasSize(800, 600);
   area.setMargins(0, 0, 0, 0);
-  area.setXRange(0.0, 10.0);
-  area.setYRange(0.0, 10.0);
+  area.setXRange(splot::RangeD(0.0, 10.0));
+  area.setYRange(splot::RangeD(0.0, 10.0));
 
   PlotPanner panner(area);
   panner.setPanButton(PanButton::LEFT);
@@ -259,8 +259,8 @@ TEST(PlotPanner, PanYAxisOnly) {
   PlotArea area;
   area.setCanvasSize(800, 600);
   area.setMargins(0, 0, 0, 0);
-  area.setXRange(0.0, 10.0);
-  area.setYRange(0.0, 10.0);
+  area.setXRange(splot::RangeD(0.0, 10.0));
+  area.setYRange(splot::RangeD(0.0, 10.0));
 
   PlotPanner panner(area);
   panner.setPanButton(PanButton::LEFT);
@@ -300,12 +300,12 @@ TEST(PlotPanner, PanLimitsPreventOverPan) {
   PlotArea area;
   area.setCanvasSize(800, 600);
   area.setMargins(0, 0, 0, 0);
-  area.setXRange(0.0, 10.0);
-  area.setYRange(0.0, 10.0);
+  area.setXRange(splot::RangeD(0.0, 10.0));
+  area.setYRange(splot::RangeD(0.0, 10.0));
 
   PlotPanner panner(area);
   panner.setPanButton(PanButton::LEFT);
-  panner.setLimits(0.0, 10.0, 0.0, 10.0);  // Limit to data bounds
+  panner.setLimits(splot::RectF::fromCoords(0.0, 0.0, 10.0, 10.0));  // Limit to data bounds
   panner.setLimitsEnabled(true);
 
   // Start pan
@@ -337,8 +337,8 @@ TEST(PlotPanner, LimitsDisabledByDefault) {
   PlotArea area;
   area.setCanvasSize(800, 600);
   area.setMargins(0, 0, 0, 0);
-  area.setXRange(0.0, 10.0);
-  area.setYRange(0.0, 10.0);
+  area.setXRange(splot::RangeD(0.0, 10.0));
+  area.setYRange(splot::RangeD(0.0, 10.0));
 
   PlotPanner panner(area);
 
@@ -458,8 +458,8 @@ TEST(PlotPanner, PanNotStartedOutsidePlotArea) {
   PlotArea area;
   area.setCanvasSize(800, 600);
   area.setMargins(60, 40, 40, 60);  // With margins
-  area.setXRange(0.0, 10.0);
-  area.setYRange(0.0, 10.0);
+  area.setXRange(splot::RangeD(0.0, 10.0));
+  area.setYRange(splot::RangeD(0.0, 10.0));
 
   PlotPanner panner(area);
   panner.setPanButton(PanButton::LEFT);

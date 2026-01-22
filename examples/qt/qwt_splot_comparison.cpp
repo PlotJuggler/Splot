@@ -284,8 +284,8 @@ private:
 
   void setupSplot() {
     // Configure plot area to match Qwt range
-    splot_widget_->plotArea().setXRange(0.0, x_data.back());
-    splot_widget_->plotArea().setYRange(-2.0, 2.0);
+    splot_widget_->plotArea().setXRange(splot::RangeD(0.0, x_data.back()));
+    splot_widget_->plotArea().setYRange(splot::RangeD(-2.0, 2.0));
     splot_widget_->plotArea().setMargins(60, 20, 20, 40);
 
     // Set render callback

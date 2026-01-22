@@ -59,8 +59,8 @@ void benchZoomLatency(size_t iterations) {
   splot::PlotArea area;
   area.setCanvasSize(1920, 1080);
   area.setMargins(60, 40, 40, 60);
-  area.setXRange(0.0, 10.0);
-  area.setYRange(0.0, 10.0);
+  area.setXRange(splot::RangeD(0.0, 10.0));
+  area.setYRange(splot::RangeD(0.0, 10.0));
 
   splot::PlotMagnifier magnifier(area);
 
@@ -79,8 +79,8 @@ void benchZoomLatency(size_t iterations) {
   }
 
   // Reset range
-  area.setXRange(0.0, 10.0);
-  area.setYRange(0.0, 10.0);
+  area.setXRange(splot::RangeD(0.0, 10.0));
+  area.setYRange(splot::RangeD(0.0, 10.0));
 
   // Benchmark
   auto start = Clock::now();
@@ -101,8 +101,8 @@ void benchZoomAtDifferentPositions(size_t iterations) {
   splot::PlotArea area;
   area.setCanvasSize(1920, 1080);
   area.setMargins(60, 40, 40, 60);
-  area.setXRange(0.0, 10.0);
-  area.setYRange(0.0, 10.0);
+  area.setXRange(splot::RangeD(0.0, 10.0));
+  area.setYRange(splot::RangeD(0.0, 10.0));
 
   splot::PlotMagnifier magnifier(area);
 
@@ -126,8 +126,8 @@ void benchZoomAtDifferentPositions(size_t iterations) {
   }
 
   // Reset
-  area.setXRange(0.0, 10.0);
-  area.setYRange(0.0, 10.0);
+  area.setXRange(splot::RangeD(0.0, 10.0));
+  area.setYRange(splot::RangeD(0.0, 10.0));
 
   // Benchmark
   auto start = Clock::now();
@@ -147,8 +147,8 @@ void benchZoomXAxisOnly(size_t iterations) {
   splot::PlotArea area;
   area.setCanvasSize(1920, 1080);
   area.setMargins(60, 40, 40, 60);
-  area.setXRange(0.0, 10.0);
-  area.setYRange(0.0, 10.0);
+  area.setXRange(splot::RangeD(0.0, 10.0));
+  area.setYRange(splot::RangeD(0.0, 10.0));
 
   splot::PlotMagnifier magnifier(area);
   magnifier.setZoomMode(splot::ZoomMode::X_AXIS);
@@ -167,8 +167,8 @@ void benchZoomXAxisOnly(size_t iterations) {
   }
 
   // Reset
-  area.setXRange(0.0, 10.0);
-  area.setYRange(0.0, 10.0);
+  area.setXRange(splot::RangeD(0.0, 10.0));
+  area.setYRange(splot::RangeD(0.0, 10.0));
 
   // Benchmark
   auto start = Clock::now();
@@ -189,8 +189,8 @@ void benchZoomYAxisOnly(size_t iterations) {
   splot::PlotArea area;
   area.setCanvasSize(1920, 1080);
   area.setMargins(60, 40, 40, 60);
-  area.setXRange(0.0, 10.0);
-  area.setYRange(0.0, 10.0);
+  area.setXRange(splot::RangeD(0.0, 10.0));
+  area.setYRange(splot::RangeD(0.0, 10.0));
 
   splot::PlotMagnifier magnifier(area);
   magnifier.setZoomMode(splot::ZoomMode::Y_AXIS);
@@ -209,8 +209,8 @@ void benchZoomYAxisOnly(size_t iterations) {
   }
 
   // Reset
-  area.setXRange(0.0, 10.0);
-  area.setYRange(0.0, 10.0);
+  area.setXRange(splot::RangeD(0.0, 10.0));
+  area.setYRange(splot::RangeD(0.0, 10.0));
 
   // Benchmark
   auto start = Clock::now();
@@ -231,8 +231,8 @@ void benchZoomWithLimits(size_t iterations) {
   splot::PlotArea area;
   area.setCanvasSize(1920, 1080);
   area.setMargins(60, 40, 40, 60);
-  area.setXRange(0.0, 10.0);
-  area.setYRange(0.0, 10.0);
+  area.setXRange(splot::RangeD(0.0, 10.0));
+  area.setYRange(splot::RangeD(0.0, 10.0));
 
   splot::PlotMagnifier magnifier(area);
   magnifier.setMinRange(0.1);
@@ -252,8 +252,8 @@ void benchZoomWithLimits(size_t iterations) {
   }
 
   // Reset
-  area.setXRange(0.0, 10.0);
-  area.setYRange(0.0, 10.0);
+  area.setXRange(splot::RangeD(0.0, 10.0));
+  area.setYRange(splot::RangeD(0.0, 10.0));
 
   // Benchmark
   auto start = Clock::now();

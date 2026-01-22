@@ -90,7 +90,7 @@ struct AppState {
 
 AppState state;
 
-const char* styleNames[] = {"Lines", "Dots", "LinesAndDots", "Steps", "StepsInverted", "Sticks"};
+const char* styleNames[] = { "Lines", "Dots", "LinesAndDots", "Steps", "StepsInverted", "Sticks" };
 
 const char* getStyleName(splot::CurveStyleType style) {
   return styleNames[static_cast<int>(style)];
@@ -107,12 +107,24 @@ splot::CurveStyleType parseStyle(const std::string& style_str) {
   std::transform(lower.begin(), lower.end(), lower.begin(),
                  [](unsigned char c) { return std::tolower(c); });
 
-  if (lower == "lines" || lower == "line") return splot::CurveStyleType::Lines;
-  if (lower == "dots" || lower == "dot") return splot::CurveStyleType::Dots;
-  if (lower == "linesanddots") return splot::CurveStyleType::LinesAndDots;
-  if (lower == "steps" || lower == "step") return splot::CurveStyleType::Steps;
-  if (lower == "stepsinverted") return splot::CurveStyleType::StepsInverted;
-  if (lower == "sticks" || lower == "stick") return splot::CurveStyleType::Sticks;
+  if (lower == "lines" || lower == "line") {
+    return splot::CurveStyleType::Lines;
+  }
+  if (lower == "dots" || lower == "dot") {
+    return splot::CurveStyleType::Dots;
+  }
+  if (lower == "linesanddots") {
+    return splot::CurveStyleType::LinesAndDots;
+  }
+  if (lower == "steps" || lower == "step") {
+    return splot::CurveStyleType::Steps;
+  }
+  if (lower == "stepsinverted") {
+    return splot::CurveStyleType::StepsInverted;
+  }
+  if (lower == "sticks" || lower == "stick") {
+    return splot::CurveStyleType::Sticks;
+  }
 
   // Default to Lines
   return splot::CurveStyleType::Lines;
@@ -144,7 +156,7 @@ void generateData(uint32_t count) {
   double yMin = 0.0;
   double yMax = 0.0;
   state.curve->data().bounds(xMin, xMax, yMin, yMax);
-  state.plotArea.autoScale(xMin, xMax, yMin, yMax, 0.05);
+  state.plotArea.autoScale(splot::RectF::fromCoords(xMin, yMin, xMax, yMax), 0.05);
 
   std::printf("Generated %u data points\n", count);
 }
@@ -202,8 +214,8 @@ void init() {
     std::printf("  Escape: Quit\n\n");
     std::printf("Target: 1M points @ 50fps (<20ms frame time)\n\n");
   } else {
-    std::printf("Screenshot mode: style=%s, points=%u, output=%s\n", getStyleName(state.currentStyle),
-                state.pointCount, state.screenshotFile.c_str());
+    std::printf("Screenshot mode: style=%s, points=%u, output=%s\n",
+                getStyleName(state.currentStyle), state.pointCount, state.screenshotFile.c_str());
   }
   std::fflush(stdout);
 }
@@ -308,7 +320,7 @@ void event(const sapp_event* ev) {
 }  // anonymous namespace
 
 int main(int argc, char* argv[]) {
-  CLI::App app{"Curve Rendering Benchmark - Tests curve styles with large datasets"};
+  CLI::App app{ "Curve Rendering Benchmark - Tests curve styles with large datasets" };
 
   app.add_option("-s,--style", state.styleArg,
                  "Curve style: Lines, Dots, LinesAndDots, Steps, StepsInverted, Sticks (or 1-6)")

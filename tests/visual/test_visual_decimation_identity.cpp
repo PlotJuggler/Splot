@@ -280,8 +280,8 @@ void init() {
   // Setup plot area (no margins, full canvas for pixel-perfect comparison)
   g_state.plot_area.setCanvasSize(kCanvasWidth, kCanvasHeight);
   g_state.plot_area.setMargins(0, 0, 0, 0);
-  g_state.plot_area.setXRange(kViewXMin, kViewXMax);
-  g_state.plot_area.setYRange(kViewYMin, kViewYMax);
+  g_state.plot_area.setXRange(splot::RangeD(kViewXMin, kViewXMax));
+  g_state.plot_area.setYRange(splot::RangeD(kViewYMin, kViewYMax));
 
   std::printf("Plot area: %dx%d\n", g_state.plot_area.width(), g_state.plot_area.height());
   std::printf("View range: X[%.0f, %.0f], Y[%.1f, %.1f]\n", kViewXMin, kViewXMax, kViewYMin,

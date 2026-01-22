@@ -326,8 +326,8 @@ void init() {
   // Setup plot area
   g_state.plot_area.setCanvasSize(1920, 1080);
   g_state.plot_area.setMargins(60, 20, 100, 40);
-  g_state.plot_area.setXRange(kTestXMin, kTestXMax);
-  g_state.plot_area.setYRange(g_state.y_min, g_state.y_max);
+  g_state.plot_area.setXRange(splot::RangeD(kTestXMin, kTestXMax));
+  g_state.plot_area.setYRange(splot::RangeD(g_state.y_min, g_state.y_max));
 
   // Setup grid
   g_state.grid = std::make_unique<splot::PlotGrid>(&g_state.plot_area.xScaleMap(),

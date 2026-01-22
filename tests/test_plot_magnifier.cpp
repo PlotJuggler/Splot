@@ -26,8 +26,8 @@ TEST(PlotMagnifier, ZoomInAtCenter) {
   PlotArea area;
   area.setCanvasSize(800, 600);
   area.setMargins(0, 0, 0, 0);  // No margins for simple math
-  area.setXRange(0.0, 10.0);
-  area.setYRange(0.0, 10.0);
+  area.setXRange(splot::RangeD(0.0, 10.0));
+  area.setYRange(splot::RangeD(0.0, 10.0));
 
   PlotMagnifier magnifier(area);
 
@@ -63,8 +63,8 @@ TEST(PlotMagnifier, ZoomOutAtCenter) {
   PlotArea area;
   area.setCanvasSize(800, 600);
   area.setMargins(0, 0, 0, 0);
-  area.setXRange(0.0, 10.0);
-  area.setYRange(0.0, 10.0);
+  area.setXRange(splot::RangeD(0.0, 10.0));
+  area.setYRange(splot::RangeD(0.0, 10.0));
 
   PlotMagnifier magnifier(area);
 
@@ -91,8 +91,8 @@ TEST(PlotMagnifier, ZoomCenteredOnCursor) {
   PlotArea area;
   area.setCanvasSize(800, 600);
   area.setMargins(0, 0, 0, 0);
-  area.setXRange(0.0, 10.0);
-  area.setYRange(0.0, 10.0);
+  area.setXRange(splot::RangeD(0.0, 10.0));
+  area.setYRange(splot::RangeD(0.0, 10.0));
 
   PlotMagnifier magnifier(area);
 
@@ -126,8 +126,8 @@ TEST(PlotMagnifier, CustomZoomFactor) {
   PlotArea area;
   area.setCanvasSize(800, 600);
   area.setMargins(0, 0, 0, 0);
-  area.setXRange(0.0, 10.0);
-  area.setYRange(0.0, 10.0);
+  area.setXRange(splot::RangeD(0.0, 10.0));
+  area.setYRange(splot::RangeD(0.0, 10.0));
 
   PlotMagnifier magnifier(area);
   magnifier.setZoomFactor(0.2);  // 20% zoom per tick
@@ -156,8 +156,8 @@ TEST(PlotMagnifier, ZoomXAxisOnly) {
   PlotArea area;
   area.setCanvasSize(800, 600);
   area.setMargins(0, 0, 0, 0);
-  area.setXRange(0.0, 10.0);
-  area.setYRange(0.0, 10.0);
+  area.setXRange(splot::RangeD(0.0, 10.0));
+  area.setYRange(splot::RangeD(0.0, 10.0));
 
   PlotMagnifier magnifier(area);
   magnifier.setZoomMode(ZoomMode::X_AXIS);
@@ -183,8 +183,8 @@ TEST(PlotMagnifier, ZoomYAxisOnly) {
   PlotArea area;
   area.setCanvasSize(800, 600);
   area.setMargins(0, 0, 0, 0);
-  area.setXRange(0.0, 10.0);
-  area.setYRange(0.0, 10.0);
+  area.setXRange(splot::RangeD(0.0, 10.0));
+  area.setYRange(splot::RangeD(0.0, 10.0));
 
   PlotMagnifier magnifier(area);
   magnifier.setZoomMode(ZoomMode::Y_AXIS);
@@ -214,8 +214,8 @@ TEST(PlotMagnifier, MinRangeLimit) {
   PlotArea area;
   area.setCanvasSize(800, 600);
   area.setMargins(0, 0, 0, 0);
-  area.setXRange(0.0, 0.01);  // Very small range
-  area.setYRange(0.0, 0.01);
+  area.setXRange(splot::RangeD(0.0, 0.01));  // Very small range
+  area.setYRange(splot::RangeD(0.0, 0.01));
 
   PlotMagnifier magnifier(area);
   magnifier.setMinRange(0.005);  // Minimum range of 0.005
@@ -242,8 +242,8 @@ TEST(PlotMagnifier, MaxRangeLimit) {
   PlotArea area;
   area.setCanvasSize(800, 600);
   area.setMargins(0, 0, 0, 0);
-  area.setXRange(0.0, 100.0);
-  area.setYRange(0.0, 100.0);
+  area.setXRange(splot::RangeD(0.0, 100.0));
+  area.setYRange(splot::RangeD(0.0, 100.0));
 
   PlotMagnifier magnifier(area);
   magnifier.setMaxRange(150.0);  // Maximum range of 150
@@ -274,8 +274,8 @@ TEST(PlotMagnifier, KeyboardZoomIn) {
   PlotArea area;
   area.setCanvasSize(800, 600);
   area.setMargins(0, 0, 0, 0);
-  area.setXRange(0.0, 10.0);
-  area.setYRange(0.0, 10.0);
+  area.setXRange(splot::RangeD(0.0, 10.0));
+  area.setYRange(splot::RangeD(0.0, 10.0));
 
   PlotMagnifier magnifier(area);
 
@@ -302,8 +302,8 @@ TEST(PlotMagnifier, KeyboardZoomOut) {
   PlotArea area;
   area.setCanvasSize(800, 600);
   area.setMargins(0, 0, 0, 0);
-  area.setXRange(0.0, 10.0);
-  area.setYRange(0.0, 10.0);
+  area.setXRange(splot::RangeD(0.0, 10.0));
+  area.setYRange(splot::RangeD(0.0, 10.0));
 
   PlotMagnifier magnifier(area);
 
@@ -330,8 +330,8 @@ TEST(PlotMagnifier, KeyboardRequiresCtrl) {
   PlotArea area;
   area.setCanvasSize(800, 600);
   area.setMargins(0, 0, 0, 0);
-  area.setXRange(0.0, 10.0);
-  area.setYRange(0.0, 10.0);
+  area.setXRange(splot::RangeD(0.0, 10.0));
+  area.setYRange(splot::RangeD(0.0, 10.0));
 
   PlotMagnifier magnifier(area);
 
@@ -361,8 +361,8 @@ TEST(PlotMagnifier, ScrollEventConsumed) {
   PlotArea area;
   area.setCanvasSize(800, 600);
   area.setMargins(0, 0, 0, 0);
-  area.setXRange(0.0, 10.0);
-  area.setYRange(0.0, 10.0);
+  area.setXRange(splot::RangeD(0.0, 10.0));
+  area.setYRange(splot::RangeD(0.0, 10.0));
 
   PlotMagnifier magnifier(area);
 

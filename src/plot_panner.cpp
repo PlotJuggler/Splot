@@ -208,11 +208,11 @@ void PlotPanner::setPanMode(PanMode mode) {
   pan_mode_ = mode;
 }
 
-void PlotPanner::setLimits(double x_min, double x_max, double y_min, double y_max) {
-  limit_x_min_ = x_min;
-  limit_x_max_ = x_max;
-  limit_y_min_ = y_min;
-  limit_y_max_ = y_max;
+void PlotPanner::setLimits(const RectF& limits) {
+  limit_x_min_ = limits.xMin();
+  limit_x_max_ = limits.xMax();
+  limit_y_min_ = limits.yMin();
+  limit_y_max_ = limits.yMax();
 }
 
 void PlotPanner::setLimitsEnabled(bool enabled) {

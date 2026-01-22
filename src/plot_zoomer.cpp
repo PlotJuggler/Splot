@@ -98,8 +98,8 @@ bool PlotZoomer::onMouseButton(const MouseButtonEvent& event) {
         double data_y_max = impl_->area.pixelToDataY(min_py);
 
         // Apply new zoom
-        impl_->area.setXRange(data_x_min, data_x_max);
-        impl_->area.setYRange(data_y_min, data_y_max);
+        impl_->area.setXRange(splot::RangeD(data_x_min, data_x_max));
+        impl_->area.setYRange(splot::RangeD(data_y_min, data_y_max));
       }
 
       return true;
@@ -210,8 +210,8 @@ bool PlotZoomer::popZoomStack() {
   ZoomLevel level = impl_->zoom_stack.back();
   impl_->zoom_stack.pop_back();
 
-  impl_->area.setXRange(level.x_min, level.x_max);
-  impl_->area.setYRange(level.y_min, level.y_max);
+  impl_->area.setXRange(splot::RangeD(level.x_min, level.x_max));
+  impl_->area.setYRange(splot::RangeD(level.y_min, level.y_max));
 
   return true;
 }

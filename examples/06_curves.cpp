@@ -129,7 +129,7 @@ void updatePlotAreas(int fb_width, int fb_height) {
       double y_min = 0.0;
       double y_max = 0.0;
       curves[idx]->data().bounds(x_min, x_max, y_min, y_max);
-      plot_areas[idx].autoScale(x_min, x_max, y_min, y_max, 0.05);
+      plot_areas[idx].autoScale(splot::RectF::fromCoords(x_min, y_min, x_max, y_max), 0.05);
     }
   }
 }

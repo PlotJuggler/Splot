@@ -76,8 +76,8 @@ void renderSubplot(int idx, int canvas_width, int canvas_height, splot::GridLine
   splot::PlotArea area;
   area.setCanvasSize(subplot_width, subplot_height);
   area.setMargins(kSubplotMargin, kSubplotMargin, kSubplotMargin, kSubplotMargin);
-  area.setXRange(0.0, 10.0);
-  area.setYRange(0.0, 10.0);
+  area.setXRange(splot::RangeD(0.0, 10.0));
+  area.setYRange(splot::RangeD(0.0, 10.0));
 
   // Create grid with specified style
   splot::PlotGrid grid(&area.xScaleMap(), &area.yScaleMap());

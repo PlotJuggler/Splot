@@ -187,8 +187,8 @@ void renderPlot(int canvas_width, int canvas_height) {
 }
 
 void resetView() {
-  state.plot_area.setXRange(state.orig_x_min, state.orig_x_max);
-  state.plot_area.setYRange(state.orig_y_min, state.orig_y_max);
+  state.plot_area.setXRange(splot::RangeD(state.orig_x_min, state.orig_x_max));
+  state.plot_area.setYRange(splot::RangeD(state.orig_y_min, state.orig_y_max));
 }
 
 bool hasEnding(const std::string& str, const std::string& ending) {
@@ -270,8 +270,8 @@ static void init() {
 
   state.plot_area.setCanvasSize(800, 600);
   state.plot_area.setMargins(60, 20, 20, 40);
-  state.plot_area.setXRange(state.orig_x_min, state.orig_x_max);
-  state.plot_area.setYRange(state.orig_y_min, state.orig_y_max);
+  state.plot_area.setXRange(splot::RangeD(state.orig_x_min, state.orig_x_max));
+  state.plot_area.setYRange(splot::RangeD(state.orig_y_min, state.orig_y_max));
 
   state.left_axis =
       std::make_unique<splot::PlotAxis>(splot::AxisPosition::LEFT, &state.plot_area.yScaleMap());

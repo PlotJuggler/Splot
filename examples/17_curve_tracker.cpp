@@ -201,8 +201,8 @@ void updateTracker(float px, float py) {
 }
 
 void resetView() {
-  plot_area.setXRange(orig_x_min, orig_x_max);
-  plot_area.setYRange(orig_y_min, orig_y_max);
+  plot_area.setXRange(splot::RangeD(orig_x_min, orig_x_max));
+  plot_area.setYRange(splot::RangeD(orig_y_min, orig_y_max));
 }
 
 void printControls() {
@@ -234,8 +234,8 @@ static void init() {
   // Setup plot area
   plot_area.setCanvasSize(800, 600);
   plot_area.setMargins(60, 20, 20, 40);
-  plot_area.setXRange(orig_x_min, orig_x_max);
-  plot_area.setYRange(orig_y_min, orig_y_max);
+  plot_area.setXRange(splot::RangeD(orig_x_min, orig_x_max));
+  plot_area.setYRange(splot::RangeD(orig_y_min, orig_y_max));
 
   // Create axes
   left_axis = std::make_unique<splot::PlotAxis>(splot::AxisPosition::LEFT, &plot_area.yScaleMap());

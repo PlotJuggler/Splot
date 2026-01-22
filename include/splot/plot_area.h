@@ -9,6 +9,7 @@
 
 #pragma once
 
+#include <splot/range.h>
 #include <splot/rect.h>
 #include <splot/scale_map.h>
 
@@ -88,11 +89,11 @@ public:
   }
 
   /// Set data ranges
-  void setXRange(double min, double max);
-  void setYRange(double min, double max);
+  void setXRange(RangeD x_range);
+  void setYRange(RangeD y_range);
 
   /// Auto-scale from data bounds with optional padding (0.0 = no padding, 0.1 = 10% each side)
-  void autoScale(double x_min, double x_max, double y_min, double y_max, double padding = 0.0);
+  void autoScale(const RectF& data_bounds, double padding = 0.0);
 
   /// Set Y-axis inversion (default: true, 0 at bottom)
   void setYAxisInverted(bool inverted);

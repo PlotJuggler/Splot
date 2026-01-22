@@ -155,8 +155,8 @@ void benchPlotAreaTransform(size_t count) {
   splot::PlotArea area;
   area.setCanvasSize(1920, 1080);
   area.setMargins(60, 20, 20, 40);
-  area.setXRange(0.0, 1000.0);
-  area.setYRange(-100.0, 100.0);
+  area.setXRange(splot::RangeD(0.0, 1000.0));
+  area.setYRange(splot::RangeD(-100.0, 100.0));
 
   std::vector<double> xInputs(count);
   std::vector<double> yInputs(count);
@@ -190,8 +190,8 @@ void benchPlotAreaInvTransform(size_t count) {
   splot::PlotArea area;
   area.setCanvasSize(1920, 1080);
   area.setMargins(60, 20, 20, 40);
-  area.setXRange(0.0, 1000.0);
-  area.setYRange(-100.0, 100.0);
+  area.setXRange(splot::RangeD(0.0, 1000.0));
+  area.setYRange(splot::RangeD(-100.0, 100.0));
 
   std::vector<double> pxInputs(count);
   std::vector<double> pyInputs(count);
@@ -247,7 +247,7 @@ void benchStreamingTransform() {
     // Update data range (simulating scrolling)
     double xMin = static_cast<double>(frame) * 10.0;
     double xMax = xMin + 1000.0;
-    area.setXRange(xMin, xMax);
+    area.setXRange(splot::RangeD(xMin, xMax));
 
     // Generate frame data
     for (size_t i = 0; i < pointsPerFrame; ++i) {

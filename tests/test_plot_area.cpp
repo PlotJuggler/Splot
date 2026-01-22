@@ -107,7 +107,7 @@ TEST(PlotArea, YScaleMapAccess) {
 
 TEST(PlotArea, SetXRange) {
   PlotArea area;
-  area.setXRange(0.0, 100.0);
+  area.setXRange(splot::RangeD(0.0, 100.0));
 
   ScaleMap& xMap = area.xScaleMap();
   EXPECT_DOUBLE_EQ(xMap.dataMin(), 0.0);
@@ -116,7 +116,7 @@ TEST(PlotArea, SetXRange) {
 
 TEST(PlotArea, SetYRange) {
   PlotArea area;
-  area.setYRange(-50.0, 150.0);
+  area.setYRange(splot::RangeD(-50.0, 150.0));
 
   ScaleMap& yMap = area.yScaleMap();
   EXPECT_DOUBLE_EQ(yMap.dataMin(), -50.0);
@@ -131,8 +131,8 @@ TEST(PlotArea, DataToPixel) {
   PlotArea area;
   area.setCanvasSize(800, 600);
   area.setMargins(0, 0, 0, 0);  // No margins for simple math
-  area.setXRange(0.0, 100.0);
-  area.setYRange(0.0, 100.0);
+  area.setXRange(splot::RangeD(0.0, 100.0));
+  area.setYRange(splot::RangeD(0.0, 100.0));
 
   // X: 0 -> 0, 100 -> 800, 50 -> 400
   double px = area.dataToPixelX(50.0);
@@ -148,8 +148,8 @@ TEST(PlotArea, PixelToData) {
   PlotArea area;
   area.setCanvasSize(800, 600);
   area.setMargins(0, 0, 0, 0);
-  area.setXRange(0.0, 100.0);
-  area.setYRange(0.0, 100.0);
+  area.setXRange(splot::RangeD(0.0, 100.0));
+  area.setYRange(splot::RangeD(0.0, 100.0));
 
   // X: 400 pixel -> 50 data
   double dx = area.pixelToDataX(400.0);
@@ -164,8 +164,8 @@ TEST(PlotArea, DataToPixelWithMargins) {
   PlotArea area;
   area.setCanvasSize(800, 600);
   area.setMargins(100, 100, 50, 50);  // Plot area: 600 x 500
-  area.setXRange(0.0, 100.0);
-  area.setYRange(0.0, 100.0);
+  area.setXRange(splot::RangeD(0.0, 100.0));
+  area.setYRange(splot::RangeD(0.0, 100.0));
 
   // Data 0 should map to left margin edge (100)
   EXPECT_DOUBLE_EQ(area.dataToPixelX(0.0), 100.0);
@@ -185,7 +185,7 @@ TEST(PlotArea, AutoScaleFromDataBounds) {
   area.setMargins(0, 0, 0, 0);
 
   // Provide data bounds
-  area.autoScale(-10.0, 110.0, -5.0, 55.0);  // xMin, xMax, yMin, yMax
+  area.autoScale(splot::RectF::fromCoords(-10.0, 110.0, -5.0, 55.0));  // xMin, xMax, yMin, yMax
 
   ScaleMap& xMap = area.xScaleMap();
   ScaleMap& yMap = area.yScaleMap();
@@ -202,7 +202,7 @@ TEST(PlotArea, AutoScaleWithPadding) {
   area.setMargins(0, 0, 0, 0);
 
   // Auto-scale with 10% padding
-  area.autoScale(0.0, 100.0, 0.0, 100.0, 0.1);
+  area.autoScale(splot::RectF::fromCoords(0.0, 0.0, 100.0, 100.0), 0.1);
 
   ScaleMap& xMap = area.xScaleMap();
   ScaleMap& yMap = area.yScaleMap();
@@ -222,7 +222,7 @@ TEST(PlotArea, YAxisInvertedByDefault) {
   PlotArea area;
   area.setCanvasSize(800, 600);
   area.setMargins(0, 0, 0, 0);
-  area.setYRange(0.0, 100.0);
+  area.setYRange(splot::RangeD(0.0, 100.0));
 
   // Screen coordinates: Y=0 at top
   // Data coordinates: Y=0 typically at bottom
@@ -239,7 +239,7 @@ TEST(PlotArea, SetYAxisNotInverted) {
   PlotArea area;
   area.setCanvasSize(800, 600);
   area.setMargins(0, 0, 0, 0);
-  area.setYRange(0.0, 100.0);
+  area.setYRange(splot::RangeD(0.0, 100.0));
   area.setYAxisInverted(false);
 
   // Without inversion: data Y=0 -> pixel Y=0
@@ -275,8 +275,8 @@ TEST(PlotArea, ResizeUpdatesScaleMaps) {
   PlotArea area;
   area.setCanvasSize(800, 600);
   area.setMargins(50, 50, 50, 50);
-  area.setXRange(0.0, 100.0);
-  area.setYRange(0.0, 100.0);
+  area.setXRange(splot::RangeD(0.0, 100.0));
+  area.setYRange(splot::RangeD(0.0, 100.0));
 
   // Resize canvas
   area.setCanvasSize(1600, 1200);

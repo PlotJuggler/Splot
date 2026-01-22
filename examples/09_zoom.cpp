@@ -105,8 +105,10 @@ void generateData() {
 }
 
 void autoScale() {
-  plot_area.autoScale(static_cast<double>(data_x_min), static_cast<double>(data_x_max),
-                      static_cast<double>(data_y_min), static_cast<double>(data_y_max), 0.05);
+  plot_area.autoScale(
+      splot::RectF::fromCoords(static_cast<double>(data_x_min), static_cast<double>(data_y_min),
+                               static_cast<double>(data_x_max), static_cast<double>(data_y_max)),
+      0.05);
 }
 
 void drawAxes() {

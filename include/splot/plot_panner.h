@@ -8,6 +8,7 @@
 #pragma once
 
 #include "input_handler.h"
+#include <splot/rect.h>
 
 namespace splot {
 
@@ -99,12 +100,9 @@ public:
    *
    * When enabled, panning cannot move the view beyond these data bounds.
    *
-   * @param x_min Minimum X data value
-   * @param x_max Maximum X data value
-   * @param y_min Minimum Y data value
-   * @param y_max Maximum Y data value
+   * @param limits Rectangle defining the data bounds (x_min, y_min, x_max, y_max)
    */
-  void setLimits(double x_min, double x_max, double y_min, double y_max);
+  void setLimits(const RectF& limits);
 
   /**
    * @brief Enable or disable pan limits

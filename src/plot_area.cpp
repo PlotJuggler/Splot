@@ -35,24 +35,21 @@ int PlotArea::height() const {
   return canvas_height_ - margin_top_ - margin_bottom_;
 }
 
-void PlotArea::setXRange(double min, double max) {
-  x_scale_.setDataRange(min, max);
+void PlotArea::setXRange(RangeD x_range) {
+  x_scale_.setDataRange(x_range.min, x_range.max);
 }
 
-void PlotArea::setYRange(double min, double max) {
-  y_scale_.setDataRange(min, max);
+void PlotArea::setYRange(RangeD y_range) {
+  y_scale_.setDataRange(y_range.min, y_range.max);
 }
 
-void PlotArea::autoScale(double x_min, double x_max, double y_min, double y_max, double padding) {
+void PlotArea::autoScale(const RectF& data_bounds, double padding) {
   // Apply padding to both X and Y ranges
-  double x_range = x_max - x_min;
-  double y_range = y_max - y_min;
+  double x_padding = data_bounds.width() * padding;
+  double y_padding = data_bounds.height() * padding;
 
-  double x_padding = x_range * padding;
-  double y_padding = y_range * padding;
-
-  x_scale_.setDataRange(x_min - x_padding, x_max + x_padding);
-  y_scale_.setDataRange(y_min - y_padding, y_max + y_padding);
+  x_scale_.setDataRange(data_bounds.xMin() - x_padding, data_bounds.xMax() + x_padding);
+  y_scale_.setDataRange(data_bounds.yMin() - y_padding, data_bounds.yMax() + y_padding);
 }
 
 void PlotArea::setYAxisInverted(bool inverted) {
