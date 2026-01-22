@@ -94,3 +94,6 @@ add_splot_example(20_m4_comparison)
 
 # Example 21: Million Points Demo (M5.7)
 add_splot_example(21_million_points)
+
+# Example 22: Decimation pixel-perfect test
+add_splot_example(22_decimation_test)

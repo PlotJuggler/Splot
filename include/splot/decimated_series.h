@@ -39,11 +39,12 @@ struct VerticalLine {
  * vs ~30 for min-max only.
  */
 struct M4Line {
-  float x;      // X position (center of pixel column)
-  float first;  // First Y value entering this column
-  float min;    // Minimum Y value in this column
-  float max;    // Maximum Y value in this column
-  float last;   // Last Y value exiting this column
+  float x_first;  // X coordinate of first point in pixel column
+  float x_last;   // X coordinate of last point in pixel column
+  float first;    // First Y value entering this column
+  float min;      // Minimum Y value in this column
+  float max;      // Maximum Y value in this column
+  float last;     // Last Y value exiting this column
 };
 
 /**

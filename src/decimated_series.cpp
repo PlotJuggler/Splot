@@ -207,6 +207,9 @@ std::vector<VerticalLine> DecimatedSeries::getVerticalLines(size_t pixel_count, 
   // Calculate pixel width in X units
   float pixel_width = (x_max_range - x_min_range) / static_cast<float>(pixel_count);
 
+  // MinMax doesn't need a threshold - it works at any point density
+  // (Unlike M4, it doesn't have complex connection logic between buckets)
+
   result.reserve(pixel_count);
 
   // Use raw pointer for cache-friendly access
@@ -275,9 +278,10 @@ std::vector<VerticalLine> DecimatedSeries::getVerticalLines(size_t pixel_count, 
       }
     }
 
-    // Create vertical line at pixel center
+    // Create vertical line at the X coordinate of the first data point in this pixel
+    // This ensures decimated rendering matches raw rendering pixel-perfectly
     VerticalLine line{};
-    line.x = pixel_x_min + pixel_width * 0.5F;
+    line.x = xValues_[pixel_start_idx];  // Use actual X value, not pixel center
     line.y_min = min_y;
     line.y_max = max_y;
     result.push_back(line);
@@ -319,6 +323,13 @@ std::vector<M4Line> DecimatedSeries::getM4Lines(size_t pixel_count, float x_min_
 
   // Calculate pixel width in X units
   float pixel_width = (x_max_range - x_min_range) / static_cast<float>(pixel_count);
+
+  // M4 requires at least 2 points per pixel to avoid empty buckets
+  // which would create visual artifacts in the connecting segments
+  size_t visible_points = end_idx - start_idx;
+  if (visible_points < pixel_count * 2) {
+    return result;  // Too few points - use raw rendering to avoid artifacts
+  }
 
   result.reserve(pixel_count);
 
@@ -393,9 +404,11 @@ std::vector<M4Line> DecimatedSeries::getM4Lines(size_t pixel_count, float x_min_
       }
     }
 
-    // Create M4 line at pixel center
+    // Create M4 line with X coordinates of first and last points in the pixel
+    // This ensures connecting segments match raw rendering pixel-perfectly
     M4Line line{};
-    line.x = pixel_x_min + pixel_width * 0.5F;
+    line.x_first = xValues_[pixel_start_idx];     // First point's X
+    line.x_last = xValues_[pixel_end_idx - 1];    // Last point's X
     line.first = first_y;
     line.min = min_y;
     line.max = max_y;
