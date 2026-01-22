@@ -81,15 +81,15 @@ private:
                        LineRenderer& line_renderer, const CurveAttributes& attrs, int fb_width,
                        int fb_height) {
     // Get visible range from scale maps and pixel count from plot area
-    const float x_min = static_cast<float>(plot_area.xScaleMap().dataMin());
-    const float x_max = static_cast<float>(plot_area.xScaleMap().dataMax());
+    RangeF x_range(static_cast<float>(plot_area.xScaleMap().dataMin()),
+                   static_cast<float>(plot_area.xScaleMap().dataMax()));
     const size_t pixel_count = static_cast<size_t>(plot_area.width());
 
     // Try M4 rendering if enabled (better than MinMax, fewer artifacts)
     // M4 will fall back to next method if point density is too low (< 2 pts/pixel)
     if (decimated->isM4Enabled()) {
       bool m4_rendered = renderM4(decimated, plot_area, line_renderer, attrs, fb_width, fb_height,
-                                   pixel_count, x_min, x_max);
+                                  pixel_count, x_range);
       if (m4_rendered) {
         return;  // M4 succeeded, done
       }
@@ -98,14 +98,14 @@ private:
 
     // Fall back to min-max rendering
     renderMinMax(decimated, plot_area, line_renderer, attrs, fb_width, fb_height, pixel_count,
-                 x_min, x_max);
+                 x_range);
   }
 
   void renderMinMax(const DecimatedSeries* decimated, const PlotArea& plot_area,
                     LineRenderer& line_renderer, const CurveAttributes& attrs, int fb_width,
-                    int fb_height, size_t pixel_count, float x_min, float x_max) {
+                    int fb_height, size_t pixel_count, RangeF x_range) {
     // Get decimated vertical lines (one per pixel column)
-    std::vector<VerticalLine> lines = decimated->getVerticalLines(pixel_count, x_min, x_max);
+    std::vector<VerticalLine> lines = decimated->getVerticalLines(pixel_count, x_range);
 
     if (lines.empty()) {
       return;
@@ -120,7 +120,8 @@ private:
 
     for (size_t i = 0; i < lines.size(); ++i) {
       const VerticalLine& line = lines[i];
-      const float ndc_x = pixelToNdcX(plot_area.dataToPixelX(static_cast<double>(line.x)), fb_width);
+      const float ndc_x =
+          pixelToNdcX(plot_area.dataToPixelX(static_cast<double>(line.x)), fb_width);
       const float ndc_y_min =
           pixelToNdcY(plot_area.dataToPixelY(static_cast<double>(line.y_min)), fb_height);
       const float ndc_y_max =
@@ -155,9 +156,9 @@ private:
 
   bool renderM4(const DecimatedSeries* decimated, const PlotArea& plot_area,
                 LineRenderer& line_renderer, const CurveAttributes& attrs, int fb_width,
-                int fb_height, size_t pixel_count, float x_min, float x_max) {
+                int fb_height, size_t pixel_count, RangeF x_range) {
     // Get M4 lines (one per pixel column with first, min, max, last)
-    std::vector<M4Line> lines = decimated->getM4Lines(pixel_count, x_min, x_max);
+    std::vector<M4Line> lines = decimated->getM4Lines(pixel_count, x_range);
 
     // If M4 returns empty (point density too low), caller should fall back to raw rendering
     if (lines.empty()) {
@@ -239,8 +240,7 @@ public:
     // NOTE: Uniform sampling may miss outliers. Future improvement: spatial
     // decimation (one marker per pixel cell) as planned in M5.5
     const uint32_t max_markers = MarkerRenderer::maxMarkers();
-    const size_t step =
-        (count > max_markers) ? ((count + max_markers - 1) / max_markers) : 1;
+    const size_t step = (count > max_markers) ? ((count + max_markers - 1) / max_markers) : 1;
 
     for (size_t i = 0; i < count; i += step) {
       const double px = plot_area.dataToPixelX(data.xAt(i));

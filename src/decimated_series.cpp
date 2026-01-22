@@ -14,9 +14,9 @@
 namespace splot {
 
 // Memory management constants for shrink strategy
-constexpr size_t SHRINK_MIN_POINTS = 100000;      // Only shrink for datasets larger than this
-constexpr size_t SHRINK_RATIO_NUM = 5;            // Shrink ratio numerator (5/2 = 2.5)
-constexpr size_t SHRINK_RATIO_DEN = 2;            // Shrink ratio denominator
+constexpr size_t SHRINK_MIN_POINTS = 100000;  // Only shrink for datasets larger than this
+constexpr size_t SHRINK_RATIO_NUM = 5;        // Shrink ratio numerator (5/2 = 2.5)
+constexpr size_t SHRINK_RATIO_DEN = 2;        // Shrink ratio denominator
 
 DecimatedSeries::DecimatedSeries(size_t initial_capacity) : decimationEnabled_(false) {
   xValues_.reserve(initial_capacity);
@@ -173,23 +173,25 @@ float DecimatedSeries::yMax() const {
   return *std::max_element(yValues_.begin(), yValues_.end());
 }
 
-std::vector<VerticalLine> DecimatedSeries::getVerticalLines(size_t pixel_count, float x_min_range,
-                                                            float x_max_range) const {
+std::vector<VerticalLine> DecimatedSeries::getVerticalLines(size_t pixel_count,
+                                                            RangeF x_range) const {
   std::vector<VerticalLine> result;
 
   // Handle edge cases
-  if (pixel_count == 0 || xValues_.empty() || x_min_range >= x_max_range) {
+  if (pixel_count == 0 || xValues_.empty() || !x_range.isValid()) {
     return result;
   }
 
   // Check if range is completely outside data
-  if (x_max_range <= xValues_.front() || x_min_range >= xValues_.back()) {
+  RangeF data_range(xValues_.front(), xValues_.back());
+  if (!x_range.overlaps(data_range)) {
     return result;
   }
 
   // Clamp range to actual data
-  float actual_x_min = std::max(x_min_range, xValues_.front());
-  float actual_x_max = std::min(x_max_range, xValues_.back());
+  RangeF actual_range = x_range.intersection(data_range);
+  float actual_x_min = actual_range.min;
+  float actual_x_max = actual_range.max;
 
   // Handle single point case: actual_x_min == actual_x_max is valid
   if (actual_x_min > actual_x_max) {
@@ -205,7 +207,7 @@ std::vector<VerticalLine> DecimatedSeries::getVerticalLines(size_t pixel_count, 
   }
 
   // Calculate pixel width in X units
-  float pixel_width = (x_max_range - x_min_range) / static_cast<float>(pixel_count);
+  float pixel_width = x_range.span() / static_cast<float>(pixel_count);
 
   // MinMax doesn't need a threshold - it works at any point density
   // (Unlike M4, it doesn't have complex connection logic between buckets)
@@ -221,7 +223,7 @@ std::vector<VerticalLine> DecimatedSeries::getVerticalLines(size_t pixel_count, 
 
   // Generate one vertical line per pixel
   for (size_t pixel = 0; pixel < pixel_count; ++pixel) {
-    float pixel_x_min = x_min_range + static_cast<float>(pixel) * pixel_width;
+    float pixel_x_min = x_range.min + static_cast<float>(pixel) * pixel_width;
     float pixel_x_max = pixel_x_min + pixel_width;
 
     // Skip pixels outside actual data range
@@ -290,23 +292,24 @@ std::vector<VerticalLine> DecimatedSeries::getVerticalLines(size_t pixel_count, 
   return result;
 }
 
-std::vector<M4Line> DecimatedSeries::getM4Lines(size_t pixel_count, float x_min_range,
-                                                 float x_max_range) const {
+std::vector<M4Line> DecimatedSeries::getM4Lines(size_t pixel_count, RangeF x_range) const {
   std::vector<M4Line> result;
 
   // Handle edge cases
-  if (pixel_count == 0 || xValues_.empty() || x_min_range >= x_max_range) {
+  if (pixel_count == 0 || xValues_.empty() || !x_range.isValid()) {
     return result;
   }
 
   // Check if range is completely outside data
-  if (x_max_range <= xValues_.front() || x_min_range >= xValues_.back()) {
+  RangeF data_range(xValues_.front(), xValues_.back());
+  if (!x_range.overlaps(data_range)) {
     return result;
   }
 
   // Clamp range to actual data
-  float actual_x_min = std::max(x_min_range, xValues_.front());
-  float actual_x_max = std::min(x_max_range, xValues_.back());
+  RangeF actual_range = x_range.intersection(data_range);
+  float actual_x_min = actual_range.min;
+  float actual_x_max = actual_range.max;
 
   // Handle single point case: actual_x_min == actual_x_max is valid
   if (actual_x_min > actual_x_max) {
@@ -322,7 +325,7 @@ std::vector<M4Line> DecimatedSeries::getM4Lines(size_t pixel_count, float x_min_
   }
 
   // Calculate pixel width in X units
-  float pixel_width = (x_max_range - x_min_range) / static_cast<float>(pixel_count);
+  float pixel_width = x_range.span() / static_cast<float>(pixel_count);
 
   // M4 requires at least 2 points per pixel to avoid empty buckets
   // which would create visual artifacts in the connecting segments
@@ -342,7 +345,7 @@ std::vector<M4Line> DecimatedSeries::getM4Lines(size_t pixel_count, float x_min_
 
   // Generate one M4 line per pixel
   for (size_t pixel = 0; pixel < pixel_count; ++pixel) {
-    float pixel_x_min = x_min_range + static_cast<float>(pixel) * pixel_width;
+    float pixel_x_min = x_range.min + static_cast<float>(pixel) * pixel_width;
     float pixel_x_max = pixel_x_min + pixel_width;
 
     // Skip pixels outside actual data range
@@ -407,8 +410,8 @@ std::vector<M4Line> DecimatedSeries::getM4Lines(size_t pixel_count, float x_min_
     // Create M4 line with X coordinates of first and last points in the pixel
     // This ensures connecting segments match raw rendering pixel-perfectly
     M4Line line{};
-    line.x_first = xValues_[pixel_start_idx];     // First point's X
-    line.x_last = xValues_[pixel_end_idx - 1];    // Last point's X
+    line.x_first = xValues_[pixel_start_idx];   // First point's X
+    line.x_last = xValues_[pixel_end_idx - 1];  // Last point's X
     line.first = first_y;
     line.min = min_y;
     line.max = max_y;

@@ -12,6 +12,7 @@
 
 #include <splot/minmax_tree.h>
 #include <splot/m4_tree.h>
+#include <splot/range.h>
 #include <vector>
 #include <memory>
 #include <cstddef>
@@ -130,12 +131,11 @@ public:
    * @brief Get vertical lines for rendering (main decimation method)
    *
    * @param pixel_count Number of pixels (vertical lines) to generate
-   * @param x_min Left edge of visible range
-   * @param x_max Right edge of visible range
+   * @param x_range Visible X range
    * @return Vector of vertical line segments
    */
-  [[nodiscard]] std::vector<VerticalLine> getVerticalLines(size_t pixel_count, float x_min,
-                                                           float x_max) const;
+  [[nodiscard]] std::vector<VerticalLine> getVerticalLines(size_t pixel_count,
+                                                           RangeF x_range) const;
 
   /**
    * @brief Get M4 lines for error-free rendering
@@ -144,12 +144,10 @@ public:
    * eliminating false pixel artifacts. Requires M4 mode to be enabled.
    *
    * @param pixel_count Number of pixels (M4 lines) to generate
-   * @param x_min Left edge of visible range
-   * @param x_max Right edge of visible range
+   * @param x_range Visible X range
    * @return Vector of M4 line segments
    */
-  [[nodiscard]] std::vector<M4Line> getM4Lines(size_t pixel_count, float x_min,
-                                                float x_max) const;
+  [[nodiscard]] std::vector<M4Line> getM4Lines(size_t pixel_count, RangeF x_range) const;
 
   /**
    * @brief Find the index of the first point with x >= target_x

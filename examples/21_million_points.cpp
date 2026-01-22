@@ -59,7 +59,7 @@ constexpr uint32_t kPrngSeed = 0x12345678;
 
 // Dark theme colors (ChartGPU-style)
 const splot::Color kBackgroundColor = splot::Color::rgb(0.102F, 0.102F, 0.180F);  // #1a1a2e
-const splot::Color kLineColor = splot::Color::rgb(0.29F, 0.62F, 1.0F);         // #4a9eff
+const splot::Color kLineColor = splot::Color::rgb(0.29F, 0.62F, 1.0F);            // #4a9eff
 const splot::Color kGridColor = splot::Color::rgba(0.3F, 0.3F, 0.3F, 0.5F);
 const splot::Color kTextColor = splot::Color::rgb(0.8F, 0.8F, 0.8F);
 const splot::Color kActiveColor = splot::Color::rgb(0.3F, 0.9F, 0.3F);    // Green for ON
@@ -202,7 +202,8 @@ void renderCurve() {
   // Try M4 decimation first (if enabled)
   if (use_m4) {
     // Note: getM4Lines returns empty if < 2 points per pixel (avoids artifacts)
-    auto m4_lines = g_state.series.getM4Lines(pixel_count, x_min, x_max);
+    splot::RangeF x_range(x_min, x_max);
+    auto m4_lines = g_state.series.getM4Lines(pixel_count, x_range);
 
     if (!m4_lines.empty()) {
       // Use M4 decimated rendering
@@ -263,7 +264,8 @@ void renderCurve() {
 
   // Try Min-Max decimation
   if (use_minmax) {
-    auto minmax_lines = g_state.series.getVerticalLines(pixel_count, x_min, x_max);
+    splot::RangeF x_range(x_min, x_max);
+    auto minmax_lines = g_state.series.getVerticalLines(pixel_count, x_range);
 
     if (!minmax_lines.empty()) {
       // Use Min-Max decimated rendering

@@ -1,0 +1,13 @@
+{
+  "name": "decimation_identity",
+  "description": "Verifies M4 decimation produces pixel-identical output to raw rendering",
+  "executable": "test_visual_decimation_identity",
+  "output": "decimation_identity.png",
+  "reference": "decimation_identity_raw.png",
+  "resolution": {
+    "width": 1920,
+    "height": 1080
+  },
+  "ssim_threshold": 1.0,
+  "comment": "SSIM must be 1.0 (perfect match) - any sub-pixel shift indicates a bug"
+}

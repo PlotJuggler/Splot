@@ -170,7 +170,7 @@ void renderSubplot(int row, int col, int canvas_width, int canvas_height, float 
 
   if (use_m4) {
     // M4 rendering: first-min-max-last per pixel
-    auto m4_lines = g_state.series.getM4Lines(pixel_count, x_min, x_max);
+    auto m4_lines = g_state.series.getM4Lines(pixel_count, splot::RangeF(x_min, x_max));
 
     float prev_last_x = 0.0F;
     float prev_last_y = 0.0F;
@@ -198,7 +198,7 @@ void renderSubplot(int row, int col, int canvas_width, int canvas_height, float 
     }
   } else {
     // Min-Max rendering: vertical lines
-    auto vert_lines = g_state.series.getVerticalLines(pixel_count, x_min, x_max);
+    auto vert_lines = g_state.series.getVerticalLines(pixel_count, splot::RangeF(x_min, x_max));
 
     for (const auto& line : vert_lines) {
       auto [nx1, ny_min] = dataToNdc(line.x, line.y_min);

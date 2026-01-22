@@ -95,7 +95,8 @@ void renderCurve(int fb_width, int fb_height) {
     return;
   }
 
-  auto lines = series.getVerticalLines(static_cast<size_t>(plot_width), x_min, x_max);
+  auto lines =
+      series.getVerticalLines(static_cast<size_t>(plot_width), splot::RangeF(x_min, x_max));
 
   if (lines.empty()) {
     return;
@@ -111,8 +112,8 @@ void renderCurve(int fb_width, int fb_height) {
 
     // Draw vertical segment
     line_renderer.addSegment(pixelToNdcX(px, fb_width), pixelToNdcY(py_min, fb_height),
-                              pixelToNdcX(px, fb_width), pixelToNdcY(py_max, fb_height), color,
-                              LINE_WIDTH);
+                             pixelToNdcX(px, fb_width), pixelToNdcY(py_max, fb_height), color,
+                             LINE_WIDTH);
 
     // Connect to next vertical line
     if (i + 1 < lines.size()) {
@@ -121,8 +122,8 @@ void renderCurve(int fb_width, int fb_height) {
       auto next_py_max =
           static_cast<float>(plot_area.dataToPixelY(static_cast<double>(lines[i + 1].y_max)));
       line_renderer.addSegment(pixelToNdcX(px, fb_width), pixelToNdcY(py_max, fb_height),
-                                pixelToNdcX(next_px, fb_width), pixelToNdcY(next_py_max, fb_height),
-                                color, LINE_WIDTH);
+                               pixelToNdcX(next_px, fb_width), pixelToNdcY(next_py_max, fb_height),
+                               color, LINE_WIDTH);
     }
   }
 }
@@ -158,11 +159,11 @@ void generateStreamingData(double dt) {
     x[i] = t;
 
     // Complex signal with multiple components
-    float signal = std::sin(t * 2.0F * PI * 2.0F);           // 2 Hz fundamental
-    signal += 0.3F * std::sin(t * 2.0F * PI * 7.0F);         // 7 Hz harmonic
-    signal += 0.1F * std::sin(t * 2.0F * PI * 23.0F);        // 23 Hz component
-    signal += 0.05F * std::cos(t * 2.0F * PI * 100.0F);      // 100 Hz high-freq
-    signal *= (0.8F + 0.2F * std::sin(t * 0.5F));            // Amplitude modulation
+    float signal = std::sin(t * 2.0F * PI * 2.0F);       // 2 Hz fundamental
+    signal += 0.3F * std::sin(t * 2.0F * PI * 7.0F);     // 7 Hz harmonic
+    signal += 0.1F * std::sin(t * 2.0F * PI * 23.0F);    // 23 Hz component
+    signal += 0.05F * std::cos(t * 2.0F * PI * 100.0F);  // 100 Hz high-freq
+    signal *= (0.8F + 0.2F * std::sin(t * 0.5F));        // Amplitude modulation
     y[i] = signal;
   }
 

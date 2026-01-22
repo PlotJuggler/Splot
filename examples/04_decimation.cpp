@@ -225,7 +225,8 @@ void renderFifoSeries(const FifoSeries& fifo, int fb_width, float r, float g, fl
     return;
   }
 
-  auto lines = fifo.series.getVerticalLines(static_cast<size_t>(fb_width), x_min, x_max);
+  auto lines =
+      fifo.series.getVerticalLines(static_cast<size_t>(fb_width), splot::RangeF(x_min, x_max));
 
   if (lines.empty()) {
     return;

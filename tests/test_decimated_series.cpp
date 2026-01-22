@@ -118,7 +118,7 @@ TEST(DecimatedSeries, AppendBatch) {
 
 TEST(DecimatedSeries, GetVerticalLinesEmptySeries) {
   DecimatedSeries series;
-  auto lines = series.getVerticalLines(100, 0.0f, 10.0f);
+  auto lines = series.getVerticalLines(100, splot::RangeF(0.0f, 10.0f));
 
   EXPECT_TRUE(lines.empty());
 }
@@ -134,7 +134,7 @@ TEST(DecimatedSeries, GetVerticalLinesNarrowRange) {
   series.setData(x.data(), y.data(), x.size());
 
   // Query only part of the range
-  auto lines = series.getVerticalLines(10, 2.0f, 4.0f);
+  auto lines = series.getVerticalLines(10, splot::RangeF(2.0f, 4.0f));
 
   // Should get approximately 10 vertical lines for the visible range
   EXPECT_GE(lines.size(), 1u);
@@ -154,7 +154,7 @@ TEST(DecimatedSeries, GetVerticalLinesFullRange) {
   series.setData(x.data(), y.data(), x.size());
 
   // Request 5 pixels, one per data point
-  auto lines = series.getVerticalLines(5, 0.0f, 4.0f);
+  auto lines = series.getVerticalLines(5, splot::RangeF(0.0f, 4.0f));
 
   // Should get vertical lines, each containing min/max for its pixel
   EXPECT_FALSE(lines.empty());
@@ -172,7 +172,7 @@ TEST(DecimatedSeries, GetVerticalLinesDecimatesLargeDataset) {
   series.setData(x.data(), y.data(), dataSize);
 
   // Request 1000 pixels for 100000 points - should decimate heavily
-  auto lines = series.getVerticalLines(1000, 0.0f, static_cast<float>(dataSize - 1));
+  auto lines = series.getVerticalLines(1000, splot::RangeF(0.0f, static_cast<float>(dataSize - 1)));
 
   // Should get roughly 1000 lines (one per pixel)
   EXPECT_GE(lines.size(), 500u);
@@ -194,7 +194,7 @@ TEST(DecimatedSeries, GetVerticalLinesSinglePoint) {
   DecimatedSeries series;
   series.append(5.0f, 10.0f);
 
-  auto lines = series.getVerticalLines(100, 0.0f, 10.0f);
+  auto lines = series.getVerticalLines(100, splot::RangeF(0.0f, 10.0f));
 
   // Should get at least one line for the single point
   EXPECT_GE(lines.size(), 1u);
@@ -206,7 +206,7 @@ TEST(DecimatedSeries, GetVerticalLinesZeroPixels) {
   std::vector<float> y = { 1.0f, 2.0f, 3.0f };
   series.setData(x.data(), y.data(), x.size());
 
-  auto lines = series.getVerticalLines(0, 0.0f, 2.0f);
+  auto lines = series.getVerticalLines(0, splot::RangeF(0.0f, 2.0f));
 
   EXPECT_TRUE(lines.empty());
 }
@@ -218,7 +218,7 @@ TEST(DecimatedSeries, GetVerticalLinesRangeOutsideData) {
   series.setData(x.data(), y.data(), x.size());
 
   // Query a range completely outside the data
-  auto lines = series.getVerticalLines(100, 10.0f, 20.0f);
+  auto lines = series.getVerticalLines(100, splot::RangeF(10.0f, 20.0f));
 
   EXPECT_TRUE(lines.empty());
 }
@@ -274,7 +274,7 @@ TEST(DecimatedSeries, StreamingAppendPerformance) {
 
   // Verify decimation still works
   series.setDecimationEnabled(true);
-  auto lines = series.getVerticalLines(100, 0.0f, 9999.0f);
+  auto lines = series.getVerticalLines(100, splot::RangeF(0.0f, 9999.0f));
   EXPECT_GE(lines.size(), 50u);
   EXPECT_LE(lines.size(), 200u);
 }
@@ -349,7 +349,7 @@ TEST(DecimatedSeries, GetVerticalLinesWithoutDecimation) {
 
   // Decimation disabled - should still work (linear scan fallback)
   EXPECT_FALSE(series.isDecimationEnabled());
-  auto lines = series.getVerticalLines(5, 0.0f, 4.0f);
+  auto lines = series.getVerticalLines(5, splot::RangeF(0.0f, 4.0f));
 
   // Should still return valid vertical lines
   EXPECT_FALSE(lines.empty());

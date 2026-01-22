@@ -46,8 +46,8 @@ splot::DecimatedSeries series_m4;
 splot::DecimatedSeries series_minmax;
 
 // Parameters
-size_t point_count = 100000;       // Number of points to generate
-float signal_frequency = 500.0F;   // Hz - higher shows more difference
+size_t point_count = 100000;      // Number of points to generate
+float signal_frequency = 500.0F;  // Hz - higher shows more difference
 bool use_decimation = true;
 bool use_m4 = true;
 uint64_t last_time = 0;
@@ -121,7 +121,7 @@ void renderSeries(const splot::DecimatedSeries& series, int fb_width, float r, f
 
   if (use_m4_rendering && series.isM4Enabled()) {
     // Render using M4 lines
-    auto lines = series.getM4Lines(pixel_count, x_min, x_max);
+    auto lines = series.getM4Lines(pixel_count, splot::RangeF(x_min, x_max));
     if (lines.empty()) {
       return;
     }
@@ -160,7 +160,7 @@ void renderSeries(const splot::DecimatedSeries& series, int fb_width, float r, f
     }
   } else {
     // Render using Min-Max lines
-    auto lines = series.getVerticalLines(pixel_count, x_min, x_max);
+    auto lines = series.getVerticalLines(pixel_count, splot::RangeF(x_min, x_max));
     if (lines.empty()) {
       return;
     }
