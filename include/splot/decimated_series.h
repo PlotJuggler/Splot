@@ -11,6 +11,7 @@
 #define SPLOT_DECIMATED_SERIES_H
 
 #include <splot/minmax_tree.h>
+#include <splot/m4_tree.h>
 #include <vector>
 #include <memory>
 #include <cstddef>
@@ -26,6 +27,23 @@ struct VerticalLine {
   float x;      // X position (center of pixel column)
   float y_min;  // Minimum Y value in this column
   float y_max;  // Maximum Y value in this column
+};
+
+/**
+ * @brief M4 line segment for error-free decimated rendering
+ *
+ * M4 algorithm stores 4 values per pixel column (first, min, max, last)
+ * instead of 2 (min, max), eliminating false pixel artifacts.
+ *
+ * Research basis: Jugel et al., 2014 VLDB - M4 produces 0 false pixels
+ * vs ~30 for min-max only.
+ */
+struct M4Line {
+  float x;      // X position (center of pixel column)
+  float first;  // First Y value entering this column
+  float min;    // Minimum Y value in this column
+  float max;    // Maximum Y value in this column
+  float last;   // Last Y value exiting this column
 };
 
 /**
@@ -119,6 +137,20 @@ public:
                                                            float x_max) const;
 
   /**
+   * @brief Get M4 lines for error-free rendering
+   *
+   * M4 stores 4 values per pixel column (first, min, max, last) instead of 2,
+   * eliminating false pixel artifacts. Requires M4 mode to be enabled.
+   *
+   * @param pixel_count Number of pixels (M4 lines) to generate
+   * @param x_min Left edge of visible range
+   * @param x_max Right edge of visible range
+   * @return Vector of M4 line segments
+   */
+  [[nodiscard]] std::vector<M4Line> getM4Lines(size_t pixel_count, float x_min,
+                                                float x_max) const;
+
+  /**
    * @brief Find the index of the first point with x >= target_x
    * @param target_x X value to search for
    * @return Index, or size() if all points have x < target_x
@@ -144,6 +176,21 @@ public:
    */
   [[nodiscard]] bool isDecimationEnabled() const;
 
+  /**
+   * @brief Enable or disable M4 mode (4 values per pixel: first, min, max, last)
+   *
+   * M4 provides error-free visualization but uses 2x memory of min-max.
+   * When enabled, builds the M4 tree alongside or instead of min-max tree.
+   *
+   * @param enabled true to build M4 tree, false to destroy it
+   */
+  void setM4Enabled(bool enabled);
+
+  /**
+   * @brief Check if M4 mode is currently enabled
+   */
+  [[nodiscard]] bool isM4Enabled() const;
+
   // =========================================================================
   // Raw Data Access
   // =========================================================================
@@ -164,7 +211,9 @@ private:
   std::vector<float> xValues_;         // X values (always stored)
   std::vector<float> yValues_;         // Y values (always stored)
   std::unique_ptr<MinMaxTree> yTree_;  // Min-max tree (optional, built on demand)
+  std::unique_ptr<M4Tree> m4Tree_;     // M4 tree (optional, built on demand)
   bool decimationEnabled_ = false;
+  bool m4Enabled_ = false;
 
   /**
    * @brief Binary search for index of first x >= target

@@ -85,6 +85,21 @@ private:
     const float x_max = static_cast<float>(plot_area.xScaleMap().dataMax());
     const size_t pixel_count = static_cast<size_t>(plot_area.width());
 
+    // Use M4 rendering if enabled (error-free visualization)
+    if (decimated->isM4Enabled()) {
+      renderM4(decimated, plot_area, line_renderer, attrs, fb_width, fb_height, pixel_count, x_min,
+               x_max);
+      return;
+    }
+
+    // Fall back to min-max rendering
+    renderMinMax(decimated, plot_area, line_renderer, attrs, fb_width, fb_height, pixel_count,
+                 x_min, x_max);
+  }
+
+  void renderMinMax(const DecimatedSeries* decimated, const PlotArea& plot_area,
+                    LineRenderer& line_renderer, const CurveAttributes& attrs, int fb_width,
+                    int fb_height, size_t pixel_count, float x_min, float x_max) {
     // Get decimated vertical lines (one per pixel column)
     std::vector<VerticalLine> lines = decimated->getVerticalLines(pixel_count, x_min, x_max);
 
@@ -129,6 +144,62 @@ private:
 
         // Connect min of current to min of next
         line_renderer.addSegment(ndc_x, ndc_y_min, next_ndc_x, next_ndc_y_min, attrs.r, attrs.g,
+                                 attrs.b, attrs.alpha, attrs.line_width);
+      }
+    }
+  }
+
+  void renderM4(const DecimatedSeries* decimated, const PlotArea& plot_area,
+                LineRenderer& line_renderer, const CurveAttributes& attrs, int fb_width,
+                int fb_height, size_t pixel_count, float x_min, float x_max) {
+    // Get M4 lines (one per pixel column with first, min, max, last)
+    std::vector<M4Line> lines = decimated->getM4Lines(pixel_count, x_min, x_max);
+
+    if (lines.empty()) {
+      return;
+    }
+
+    // M4 rendering strategy:
+    // - Within each column: draw path first → min → max → last (4 values)
+    // - Between columns: connect last of previous to first of current
+    // This preserves temporal ordering and eliminates false pixels
+
+    for (size_t i = 0; i < lines.size(); ++i) {
+      const M4Line& line = lines[i];
+      const float ndc_x = pixelToNdcX(plot_area.dataToPixelX(static_cast<double>(line.x)), fb_width);
+      const float ndc_first =
+          pixelToNdcY(plot_area.dataToPixelY(static_cast<double>(line.first)), fb_height);
+      const float ndc_min =
+          pixelToNdcY(plot_area.dataToPixelY(static_cast<double>(line.min)), fb_height);
+      const float ndc_max =
+          pixelToNdcY(plot_area.dataToPixelY(static_cast<double>(line.max)), fb_height);
+      const float ndc_last =
+          pixelToNdcY(plot_area.dataToPixelY(static_cast<double>(line.last)), fb_height);
+
+      // Within-column path: first → min → max → last
+      // Only draw if values differ (avoid zero-length segments)
+      if (ndc_first != ndc_min) {
+        line_renderer.addSegment(ndc_x, ndc_first, ndc_x, ndc_min, attrs.r, attrs.g, attrs.b,
+                                 attrs.alpha, attrs.line_width);
+      }
+      if (ndc_min != ndc_max) {
+        line_renderer.addSegment(ndc_x, ndc_min, ndc_x, ndc_max, attrs.r, attrs.g, attrs.b,
+                                 attrs.alpha, attrs.line_width);
+      }
+      if (ndc_max != ndc_last) {
+        line_renderer.addSegment(ndc_x, ndc_max, ndc_x, ndc_last, attrs.r, attrs.g, attrs.b,
+                                 attrs.alpha, attrs.line_width);
+      }
+
+      // Connect to next column: last of current → first of next
+      if (i + 1 < lines.size()) {
+        const M4Line& next_line = lines[i + 1];
+        const float next_ndc_x =
+            pixelToNdcX(plot_area.dataToPixelX(static_cast<double>(next_line.x)), fb_width);
+        const float next_ndc_first =
+            pixelToNdcY(plot_area.dataToPixelY(static_cast<double>(next_line.first)), fb_height);
+
+        line_renderer.addSegment(ndc_x, ndc_last, next_ndc_x, next_ndc_first, attrs.r, attrs.g,
                                  attrs.b, attrs.alpha, attrs.line_width);
       }
     }

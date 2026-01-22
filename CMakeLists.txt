@@ -167,6 +167,7 @@ set(SPLOT_SOURCES
     src/line_renderer.cpp
     src/marker_renderer.cpp
     src/minmax_tree.cpp
+    src/m4_tree.cpp
     src/decimated_series.cpp
     src/scale_map.cpp
     src/scale_engine.cpp

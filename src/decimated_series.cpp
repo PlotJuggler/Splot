@@ -13,6 +13,11 @@
 
 namespace splot {
 
+// Memory management constants for shrink strategy
+constexpr size_t SHRINK_MIN_POINTS = 100000;      // Only shrink for datasets larger than this
+constexpr size_t SHRINK_RATIO_NUM = 5;            // Shrink ratio numerator (5/2 = 2.5)
+constexpr size_t SHRINK_RATIO_DEN = 2;            // Shrink ratio denominator
+
 DecimatedSeries::DecimatedSeries(size_t initial_capacity) : decimationEnabled_(false) {
   xValues_.reserve(initial_capacity);
   yValues_.reserve(initial_capacity);
@@ -25,18 +30,46 @@ void DecimatedSeries::setData(const float* x, const float* y, size_t count) {
     return;
   }
 
-  // Reserve space
+  // Shrink if capacity is more than 2.5x required size to avoid memory bloat
+  // Only apply for large datasets to avoid thrashing on small data
+  if (count >= SHRINK_MIN_POINTS &&
+      xValues_.capacity() > (count * SHRINK_RATIO_NUM) / SHRINK_RATIO_DEN) {
+    xValues_.shrink_to_fit();
+    yValues_.shrink_to_fit();
+  }
+
+  // Reserve space and copy raw data
   xValues_.reserve(count);
   yValues_.reserve(count);
-
-  // Copy raw data
   xValues_.assign(x, x + count);
   yValues_.assign(y, y + count);
 
   // Build tree if decimation is enabled
   if (decimationEnabled_) {
-    yTree_ = std::make_unique<MinMaxTree>(count);
+    if (!yTree_) {
+      yTree_ = std::make_unique<MinMaxTree>(count);
+    } else if (count >= SHRINK_MIN_POINTS &&
+               yTree_->capacity() > (count * SHRINK_RATIO_NUM) / SHRINK_RATIO_DEN) {
+      // Shrink if capacity is more than 2.5x required size to avoid memory bloat
+      yTree_ = std::make_unique<MinMaxTree>(count);
+    }
+    // Tree was already cleared by clear() above, just ensure capacity and rebuild
+    yTree_->reserve(count);
     yTree_->appendBatch(y, count);
+  }
+
+  // Build M4 tree if M4 mode is enabled
+  if (m4Enabled_) {
+    if (!m4Tree_) {
+      m4Tree_ = std::make_unique<M4Tree>(count);
+    } else if (count >= SHRINK_MIN_POINTS &&
+               m4Tree_->capacity() > (count * SHRINK_RATIO_NUM) / SHRINK_RATIO_DEN) {
+      // Shrink if capacity is more than 2.5x required size to avoid memory bloat
+      m4Tree_ = std::make_unique<M4Tree>(count);
+    }
+    // Tree was already cleared by clear() above, just ensure capacity and rebuild
+    m4Tree_->reserve(count);
+    m4Tree_->appendBatch(y, count);
   }
 }
 
@@ -46,6 +79,10 @@ void DecimatedSeries::append(float x, float y) {
 
   if (decimationEnabled_ && yTree_) {
     yTree_->append(y);
+  }
+
+  if (m4Enabled_ && m4Tree_) {
+    m4Tree_->append(y);
   }
 }
 
@@ -66,6 +103,11 @@ void DecimatedSeries::appendBatch(const float* x, const float* y, size_t count) 
   if (decimationEnabled_ && yTree_) {
     yTree_->appendBatch(y, count);
   }
+
+  // Append to M4 tree if M4 mode is enabled
+  if (m4Enabled_ && m4Tree_) {
+    m4Tree_->appendBatch(y, count);
+  }
 }
 
 void DecimatedSeries::clear() {
@@ -73,6 +115,9 @@ void DecimatedSeries::clear() {
   yValues_.clear();
   if (yTree_) {
     yTree_->clear();
+  }
+  if (m4Tree_) {
+    m4Tree_->clear();
   }
 }
 
@@ -164,6 +209,13 @@ std::vector<VerticalLine> DecimatedSeries::getVerticalLines(size_t pixel_count, 
 
   result.reserve(pixel_count);
 
+  // Use raw pointer for cache-friendly access
+  const float* x_data = xValues_.data();
+
+  // Linear sweep index - only advances forward since pixels are consecutive
+  // and X data is sorted. This is O(n) total instead of O(pixel_count × log n).
+  size_t sweep_idx = start_idx;
+
   // Generate one vertical line per pixel
   for (size_t pixel = 0; pixel < pixel_count; ++pixel) {
     float pixel_x_min = x_min_range + static_cast<float>(pixel) * pixel_width;
@@ -175,16 +227,16 @@ std::vector<VerticalLine> DecimatedSeries::getVerticalLines(size_t pixel_count, 
       continue;
     }
 
-    // Find data indices for this pixel
-    size_t pixel_start_idx = lowerBoundIndex(pixel_x_min);
-    size_t pixel_end_idx = upperBoundIndex(pixel_x_max);
-
-    // Clamp to valid range
-    if (pixel_start_idx < start_idx) {
-      pixel_start_idx = start_idx;
+    // Advance sweep_idx to first point >= pixel_x_min (linear scan forward)
+    while (sweep_idx < end_idx && x_data[sweep_idx] < pixel_x_min) {
+      ++sweep_idx;
     }
-    if (pixel_end_idx > end_idx) {
-      pixel_end_idx = end_idx;
+    size_t pixel_start_idx = sweep_idx;
+
+    // Find pixel_end_idx by scanning forward from pixel_start_idx
+    size_t pixel_end_idx = pixel_start_idx;
+    while (pixel_end_idx < end_idx && x_data[pixel_end_idx] <= pixel_x_max) {
+      ++pixel_end_idx;
     }
 
     if (pixel_start_idx >= pixel_end_idx) {
@@ -234,6 +286,126 @@ std::vector<VerticalLine> DecimatedSeries::getVerticalLines(size_t pixel_count, 
   return result;
 }
 
+std::vector<M4Line> DecimatedSeries::getM4Lines(size_t pixel_count, float x_min_range,
+                                                 float x_max_range) const {
+  std::vector<M4Line> result;
+
+  // Handle edge cases
+  if (pixel_count == 0 || xValues_.empty() || x_min_range >= x_max_range) {
+    return result;
+  }
+
+  // Check if range is completely outside data
+  if (x_max_range <= xValues_.front() || x_min_range >= xValues_.back()) {
+    return result;
+  }
+
+  // Clamp range to actual data
+  float actual_x_min = std::max(x_min_range, xValues_.front());
+  float actual_x_max = std::min(x_max_range, xValues_.back());
+
+  // Handle single point case: actual_x_min == actual_x_max is valid
+  if (actual_x_min > actual_x_max) {
+    return result;
+  }
+
+  // Find index range that overlaps with the query range
+  size_t start_idx = lowerBoundIndex(actual_x_min);
+  size_t end_idx = upperBoundIndex(actual_x_max);
+
+  if (start_idx >= end_idx) {
+    return result;
+  }
+
+  // Calculate pixel width in X units
+  float pixel_width = (x_max_range - x_min_range) / static_cast<float>(pixel_count);
+
+  result.reserve(pixel_count);
+
+  // Use raw pointer for cache-friendly access
+  const float* x_data = xValues_.data();
+
+  // Linear sweep index - only advances forward since pixels are consecutive
+  // and X data is sorted. This is O(n) total instead of O(pixel_count × log n).
+  size_t sweep_idx = start_idx;
+
+  // Generate one M4 line per pixel
+  for (size_t pixel = 0; pixel < pixel_count; ++pixel) {
+    float pixel_x_min = x_min_range + static_cast<float>(pixel) * pixel_width;
+    float pixel_x_max = pixel_x_min + pixel_width;
+
+    // Skip pixels outside actual data range
+    if (pixel_x_max <= actual_x_min || pixel_x_min > actual_x_max) {
+      continue;
+    }
+
+    // Advance sweep_idx to first point >= pixel_x_min (linear scan forward)
+    while (sweep_idx < end_idx && x_data[sweep_idx] < pixel_x_min) {
+      ++sweep_idx;
+    }
+    size_t pixel_start_idx = sweep_idx;
+
+    // Find pixel_end_idx by scanning forward from pixel_start_idx
+    size_t pixel_end_idx = pixel_start_idx;
+    while (pixel_end_idx < end_idx && x_data[pixel_end_idx] <= pixel_x_max) {
+      ++pixel_end_idx;
+    }
+
+    if (pixel_start_idx >= pixel_end_idx) {
+      continue;
+    }
+
+    float first_y = 0.0F;
+    float min_y = 0.0F;
+    float max_y = 0.0F;
+    float last_y = 0.0F;
+
+    // Use M4 tree if enabled, otherwise linear scan
+    if (m4Enabled_ && m4Tree_) {
+      M4Node m4 = m4Tree_->query(pixel_start_idx, pixel_end_idx);
+
+      // Skip if no valid data (identity node)
+      if (m4.isIdentity()) {
+        continue;
+      }
+      first_y = m4.first;
+      min_y = m4.min;
+      max_y = m4.max;
+      last_y = m4.last;
+    } else {
+      // Linear scan over the pixel's data range
+      first_y = yValues_[pixel_start_idx];
+      last_y = yValues_[pixel_end_idx - 1];
+      min_y = std::numeric_limits<float>::infinity();
+      max_y = -std::numeric_limits<float>::infinity();
+      for (size_t i = pixel_start_idx; i < pixel_end_idx; ++i) {
+        if (yValues_[i] < min_y) {
+          min_y = yValues_[i];
+        }
+        if (yValues_[i] > max_y) {
+          max_y = yValues_[i];
+        }
+      }
+
+      // Skip if no valid data
+      if (min_y > max_y) {
+        continue;
+      }
+    }
+
+    // Create M4 line at pixel center
+    M4Line line{};
+    line.x = pixel_x_min + pixel_width * 0.5F;
+    line.first = first_y;
+    line.min = min_y;
+    line.max = max_y;
+    line.last = last_y;
+    result.push_back(line);
+  }
+
+  return result;
+}
+
 size_t DecimatedSeries::findIndexForX(float target_x) const {
   // Return index of largest element <= target_x
   // This is upper_bound - 1, but clamped to valid range
@@ -269,6 +441,29 @@ void DecimatedSeries::setDecimationEnabled(bool enabled) {
 
 bool DecimatedSeries::isDecimationEnabled() const {
   return decimationEnabled_;
+}
+
+void DecimatedSeries::setM4Enabled(bool enabled) {
+  if (enabled == m4Enabled_) {
+    return;  // No change needed
+  }
+
+  m4Enabled_ = enabled;
+
+  if (enabled) {
+    // Build the M4 tree from existing Y data
+    m4Tree_ = std::make_unique<M4Tree>(yValues_.size());
+    if (!yValues_.empty()) {
+      m4Tree_->appendBatch(yValues_.data(), yValues_.size());
+    }
+  } else {
+    // Destroy the tree to save memory
+    m4Tree_.reset();
+  }
+}
+
+bool DecimatedSeries::isM4Enabled() const {
+  return m4Enabled_;
 }
 
 // =========================================================================

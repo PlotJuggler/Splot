@@ -88,3 +88,6 @@ add_splot_example(18_export)
 
 # Example 19: Streaming performance demo (M5.3)
 add_splot_example(19_streaming)
+
+# Example 20: M4 vs Min-Max comparison (M5.5)
+add_splot_example(20_m4_comparison)

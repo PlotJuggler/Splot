@@ -52,9 +52,13 @@ namespace {
 std::vector<double> x_data;
 std::vector<double> y_data;
 
+// Reusable float buffers to avoid allocation every frame
+std::vector<float> x_float;
+std::vector<float> y_float;
+
 // Decimation support
 splot::DecimatedSeries decimated_series;
-bool decimation_enabled = false;
+bool decimation_enabled = true;  // Default ON for fair comparison at large point counts
 
 // Splot components
 std::unique_ptr<splot::PlotAxis> left_axis;
@@ -234,6 +238,8 @@ private:
         layout->addWidget(qwt_header);
 
         qwt_plot_ = new QwtPlot();
+        qwt_plot_->setMinimumHeight(300);
+        qwt_plot_->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Expanding);
         layout->addWidget(qwt_plot_, 1);
 
         qwt_fps_label_ = new QLabel("FPS: --");
@@ -248,7 +254,8 @@ private:
         layout->addWidget(splot_header_);
 
         splot_widget_ = new splot::QSplotWidget();
-        splot_widget_->setMinimumSize(400, 300);
+        splot_widget_->setMinimumHeight(300);
+        splot_widget_->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Expanding);
         layout->addWidget(splot_widget_, 1);
 
         splot_fps_label_ = new QLabel("FPS: --");
@@ -318,9 +325,9 @@ private:
             y_data[i] = std::sin(t) + noise(rng);
         }
 
-        // Update decimated series for Splot
-        std::vector<float> x_float(num_points_);
-        std::vector<float> y_float(num_points_);
+        // Update decimated series for Splot (reuse float buffers)
+        x_float.resize(num_points_);
+        y_float.resize(num_points_);
         for (size_t i = 0; i < num_points_; ++i) {
             x_float[i] = static_cast<float>(x_data[i]);
             y_float[i] = static_cast<float>(y_data[i]);
