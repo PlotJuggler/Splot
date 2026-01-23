@@ -5,7 +5,7 @@
  * Demonstrates:
  * - Efficient append-only streaming (no FIFO rebuild)
  * - Performance metrics at different data rates
- * - DirtyRange utility for tracking modified data
+ * - On-the-fly M4 decimation via computeM4Lines()
  * - Target: 100K points/second streaming rate
  *
  * Controls:
@@ -25,8 +25,7 @@
 
 #include "splot/renderer.h"
 #include "splot/line_renderer.h"
-#include "splot/decimated_series.h"
-#include "splot/dirty_range.h"
+#include "splot/m4_decimation.h"
 #include "splot/plot_area.h"
 
 #include <cmath>
@@ -43,14 +42,14 @@ splot::Renderer renderer;
 splot::LineRenderer line_renderer;
 splot::PlotArea plot_area;
 
-// Streaming series
-splot::DecimatedSeries series;
-splot::DirtyRange dirty_range;
+// Streaming data stored as raw float arrays
+std::vector<float> x_data;
+std::vector<float> y_data;
+bool use_decimation = true;
 
 // Streaming parameters
 size_t points_per_second = 100000;  // Target: 100K pts/sec
 bool streaming = true;
-bool use_decimation = true;
 float time_cursor = 0.0F;
 
 // Performance tracking
@@ -73,12 +72,12 @@ float pixelToNdcY(float py, int height) {
 }
 
 void renderCurve(int fb_width, int fb_height) {
-  if (series.size() < 2) {
+  if (x_data.size() < 2) {
     return;
   }
 
-  float x_min = series.xMin();
-  float x_max = series.xMax();
+  float x_min = x_data.front();
+  float x_max = x_data.back();
 
   // Keep a sliding window of the last 10 seconds of data
   if (x_max - x_min > 10.0F) {
@@ -89,42 +88,70 @@ void renderCurve(int fb_width, int fb_height) {
   plot_area.setXRange(splot::RangeD(static_cast<double>(x_min), static_cast<double>(x_max)));
   plot_area.setYRange(splot::RangeD(-1.5, 1.5));
 
-  // Get vertical lines for rendering
   int plot_width = plot_area.width();
   if (plot_width <= 0) {
     return;
   }
 
-  auto lines =
-      series.getVerticalLines(static_cast<size_t>(plot_width), splot::RangeF(x_min, x_max));
-
-  if (lines.empty()) {
-    return;
-  }
-
-  // Convert to NDC and render
   splot::Color color = splot::Color::rgb8(51, 179, 255);
 
-  for (size_t i = 0; i < lines.size(); ++i) {
-    auto px = static_cast<float>(plot_area.dataToPixelX(static_cast<double>(lines[i].x)));
-    auto py_min = static_cast<float>(plot_area.dataToPixelY(static_cast<double>(lines[i].y_min)));
-    auto py_max = static_cast<float>(plot_area.dataToPixelY(static_cast<double>(lines[i].y_max)));
+  if (use_decimation) {
+    // Use M4 decimation
+    auto m4_lines =
+        splot::computeM4Lines(x_data.data(), y_data.data(), x_data.size(),
+                              static_cast<size_t>(plot_width), splot::RangeF(x_min, x_max));
 
-    // Draw vertical segment
-    line_renderer.addSegment(pixelToNdcX(px, fb_width), pixelToNdcY(py_min, fb_height),
-                             pixelToNdcX(px, fb_width), pixelToNdcY(py_max, fb_height), color,
-                             LINE_WIDTH);
+    if (!m4_lines.empty()) {
+      for (size_t i = 0; i < m4_lines.size(); ++i) {
+        const auto& line = m4_lines[i];
 
-    // Connect to next vertical line
-    if (i + 1 < lines.size()) {
-      auto next_px =
-          static_cast<float>(plot_area.dataToPixelX(static_cast<double>(lines[i + 1].x)));
-      auto next_py_max =
-          static_cast<float>(plot_area.dataToPixelY(static_cast<double>(lines[i + 1].y_max)));
-      line_renderer.addSegment(pixelToNdcX(px, fb_width), pixelToNdcY(py_max, fb_height),
-                               pixelToNdcX(next_px, fb_width), pixelToNdcY(next_py_max, fb_height),
-                               color, LINE_WIDTH);
+        // Draw vertical segment from min to max
+        auto px_first =
+            static_cast<float>(plot_area.dataToPixelX(static_cast<double>(line.x_first)));
+        auto px_last = static_cast<float>(plot_area.dataToPixelX(static_cast<double>(line.x_last)));
+        auto py_min = static_cast<float>(plot_area.dataToPixelY(static_cast<double>(line.min)));
+        auto py_max = static_cast<float>(plot_area.dataToPixelY(static_cast<double>(line.max)));
+
+        // Vertical segment (min to max)
+        float px_mid = (px_first + px_last) * 0.5F;
+        line_renderer.addSegment(pixelToNdcX(px_mid, fb_width), pixelToNdcY(py_min, fb_height),
+                                 pixelToNdcX(px_mid, fb_width), pixelToNdcY(py_max, fb_height),
+                                 color, LINE_WIDTH);
+
+        // Connect to next column using last of current -> first of next
+        if (i + 1 < m4_lines.size()) {
+          const auto& next_line = m4_lines[i + 1];
+          auto py_last = static_cast<float>(plot_area.dataToPixelY(static_cast<double>(line.last)));
+          auto next_px_first =
+              static_cast<float>(plot_area.dataToPixelX(static_cast<double>(next_line.x_first)));
+          auto next_py_first =
+              static_cast<float>(plot_area.dataToPixelY(static_cast<double>(next_line.first)));
+
+          line_renderer.addSegment(pixelToNdcX(px_last, fb_width), pixelToNdcY(py_last, fb_height),
+                                   pixelToNdcX(next_px_first, fb_width),
+                                   pixelToNdcY(next_py_first, fb_height), color, LINE_WIDTH);
+        }
+      }
+      return;
     }
+    // M4 returned empty (density too low), fall through to raw rendering
+  }
+
+  // Raw rendering: iterate data points directly
+  for (size_t i = 0; i + 1 < x_data.size(); ++i) {
+    // Skip points outside visible range
+    if (x_data[i + 1] < x_min || x_data[i] > x_max) {
+      continue;
+    }
+
+    auto px0 = static_cast<float>(plot_area.dataToPixelX(static_cast<double>(x_data[i])));
+    auto py0 = static_cast<float>(plot_area.dataToPixelY(static_cast<double>(y_data[i])));
+    auto px1 = static_cast<float>(plot_area.dataToPixelX(static_cast<double>(x_data[i + 1])));
+    auto py1 = static_cast<float>(plot_area.dataToPixelY(static_cast<double>(y_data[i + 1])));
+
+    line_renderer.addSegment(pixelToNdcX(px0, fb_width), pixelToNdcY(py0, fb_height),
+                             pixelToNdcX(px1, fb_width), pixelToNdcY(py1, fb_height), color,
+                             LINE_WIDTH);
   }
 }
 
@@ -150,13 +177,14 @@ void generateStreamingData(double dt) {
   }
 
   // Generate batch of points
-  std::vector<float> x(points_to_add);
-  std::vector<float> y(points_to_add);
-
   float time_step = 0.0001F;  // 10kHz sample rate equivalent
+  size_t old_size = x_data.size();
+  x_data.resize(old_size + points_to_add);
+  y_data.resize(old_size + points_to_add);
+
   for (size_t i = 0; i < points_to_add; ++i) {
     float t = time_cursor + static_cast<float>(i) * time_step;
-    x[i] = t;
+    x_data[old_size + i] = t;
 
     // Complex signal with multiple components
     float signal = std::sin(t * 2.0F * PI * 2.0F);       // 2 Hz fundamental
@@ -164,19 +192,10 @@ void generateStreamingData(double dt) {
     signal += 0.1F * std::sin(t * 2.0F * PI * 23.0F);    // 23 Hz component
     signal += 0.05F * std::cos(t * 2.0F * PI * 100.0F);  // 100 Hz high-freq
     signal *= (0.8F + 0.2F * std::sin(t * 0.5F));        // Amplitude modulation
-    y[i] = signal;
+    y_data[old_size + i] = signal;
   }
 
   time_cursor += static_cast<float>(points_to_add) * time_step;
-
-  // Track dirty range before appending
-  size_t old_size = series.size();
-
-  // Efficient batch append (O(k + log n) for MinMaxTree)
-  series.appendBatch(x.data(), y.data(), points_to_add);
-
-  // Mark the appended range as dirty
-  dirty_range.markDirty(old_size, points_to_add);
 
   // Track actual throughput
   points_this_second += points_to_add;
@@ -191,9 +210,6 @@ void init() {
 
   plot_area.setMargins(60, 20, 20, 40);
 
-  // Initialize series with decimation enabled
-  series.setDecimationEnabled(use_decimation);
-
   last_time = stm_now();
 
   printf("\n");
@@ -202,7 +218,7 @@ void init() {
   printf("==============================================\n");
   printf("\n");
   printf("Target streaming rate: %zuK points/second\n", points_per_second / 1000);
-  printf("Decimation: %s\n", use_decimation ? "ON (MinMaxTree)" : "OFF (raw)");
+  printf("Decimation: %s\n", use_decimation ? "ON (M4)" : "OFF (raw)");
   printf("\n");
   printf("Controls:\n");
   printf("  Up/Down   : Adjust streaming rate (+/- 50K pts/sec)\n");
@@ -253,9 +269,6 @@ void frame() {
 
   renderer.endFrame();
 
-  // Clear dirty range after rendering
-  dirty_range.clear();
-
   // Print statistics
   static int print_counter = 0;
   if (++print_counter >= 10) {  // Every 10 frames
@@ -263,13 +276,11 @@ void frame() {
 
     const char* status = streaming ? "STREAMING" : "PAUSED";
     const char* decim = use_decimation ? "ON" : "OFF";
-    size_t dirty_count = dirty_range.count();
 
     printf("\r[%s] Target: %zuK/s | Actual: %.1fK/s | Total: %.1fM pts | "
-           "FPS: %.1f (%.1fms) | Decim: %s | Dirty: %zu      ",
+           "FPS: %.1f (%.1fms) | Decim: %s      ",
            status, points_per_second / 1000, last_actual_rate / 1000.0,
-           static_cast<double>(total_points) / 1000000.0, last_fps, last_frame_time, decim,
-           dirty_count);
+           static_cast<double>(total_points) / 1000000.0, last_fps, last_frame_time, decim);
     fflush(stdout);
   }
 }
@@ -304,19 +315,18 @@ void event(const sapp_event* ev) {
         break;
       case SAPP_KEYCODE_D:
         use_decimation = !use_decimation;
-        series.setDecimationEnabled(use_decimation);
-        printf("\nDecimation: %s\n", use_decimation ? "ON" : "OFF");
+        printf("\nDecimation: %s\n", use_decimation ? "ON (M4)" : "OFF (raw)");
         break;
       case SAPP_KEYCODE_SPACE:
         streaming = !streaming;
         printf("\nStreaming: %s\n", streaming ? "ON" : "OFF");
         break;
       case SAPP_KEYCODE_R:
-        series.clear();
+        x_data.clear();
+        y_data.clear();
         time_cursor = 0.0F;
         total_points = 0;
         points_this_second = 0;
-        series.setDecimationEnabled(use_decimation);
         printf("\nSeries reset\n");
         break;
       default:

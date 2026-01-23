@@ -3,7 +3,7 @@
  * @brief High-level API for rendering data curves
  *
  * PlotCurve is the main user-facing class for displaying data series.
- * It combines data (PlotSeriesData), decimation (DecimatedSeries),
+ * It combines data (PlotSeriesData), on-the-fly M4 decimation,
  * and rendering (CurveStyle) into a simple API.
  */
 
@@ -19,7 +19,6 @@ namespace splot {
 
 // Forward declarations
 class PlotSeriesData;
-class DecimatedSeries;
 class PlotArea;
 class LineRenderer;
 class MarkerRenderer;
@@ -30,7 +29,7 @@ class MarkerRenderer;
  * PlotCurve provides a simple Qt-like API for rendering data curves.
  * It handles:
  * - Data storage (via PlotSeriesData interface)
- * - Lazy decimation (builds MinMaxTree on first render)
+ * - On-the-fly M4 decimation (computes first/min/max/last per pixel column)
  * - Style-based rendering (Lines, Dots, Steps, etc.)
  * - Visual attributes (color, width, visibility)
  *
@@ -40,7 +39,7 @@ class MarkerRenderer;
  * PlotCurve curve(std::move(data));
  * curve.setStyle(CurveStyleType::Lines);
  * curve.setColor(0.2F, 0.6F, 1.0F);
- * curve.setWidth(2.0F);
+ * curve.setLineWidth(2.0F);
  * curve.render(plotArea, lineRenderer, markerRenderer);
  * @endcode
  */
@@ -78,19 +77,12 @@ public:
   void setColor(const Color& color);
 
   /**
-   * @brief Set the curve color (RGB) - deprecated, use setColor(Color)
-   * @param r Red component (0-1)
-   * @param g Green component (0-1)
-   * @param b Blue component (0-1)
+   * @brief Set the curve color (RGB)
    */
   void setColor(float r, float g, float b);
 
   /**
-   * @brief Set the curve color (RGBA) - deprecated, use setColor(Color)
-   * @param r Red component (0-1)
-   * @param g Green component (0-1)
-   * @param b Blue component (0-1)
-   * @param a Alpha component (0-1)
+   * @brief Set the curve color (RGBA)
    */
   void setColor(float r, float g, float b, float a);
 
@@ -129,6 +121,22 @@ public:
   [[nodiscard]] bool isVisible() const;
 
   /**
+   * @brief Enable or disable M4 decimation for large datasets
+   *
+   * When enabled (default), the curve automatically applies M4 decimation
+   * if the data has more than 2x the pixel width in points. When disabled,
+   * all points are rendered at full resolution regardless of count.
+   *
+   * @param enabled True to enable decimation, false to render raw
+   */
+  void setDecimationEnabled(bool enabled);
+
+  /**
+   * @brief Check if decimation is enabled
+   */
+  [[nodiscard]] bool isDecimationEnabled() const;
+
+  /**
    * @brief Set the baseline for SticksStyle
    * @param baseline Y value for baseline (typically 0.0)
    */
@@ -143,8 +151,8 @@ public:
    * @brief Render the curve
    *
    * This is the main rendering method. It:
-   * 1. Builds decimated series lazily if needed
-   * 2. Determines whether to use decimation based on data size
+   * 1. Caches float arrays from data if needed
+   * 2. Computes M4 decimation on-the-fly if enabled and data is dense
    * 3. Delegates to the curve style for actual rendering
    *
    * @param area Coordinate transformation context
@@ -154,7 +162,7 @@ public:
   void render(const PlotArea& area, LineRenderer& line_renderer, MarkerRenderer& marker_renderer);
 
   /**
-   * @brief Mark data as changed (forces decimation rebuild)
+   * @brief Mark data as changed (forces cache rebuild)
    *
    * Call this after modifying the underlying data series.
    */

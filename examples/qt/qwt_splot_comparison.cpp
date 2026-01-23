@@ -7,7 +7,7 @@
  * - Splot (bottom) using GPU-accelerated rendering
  *
  * Controls:
- * - UP/DOWN arrows: Adjust number of points by ±100,000 (min 100,000)
+ * - UP/DOWN arrows: Adjust number of points by +/-100,000 (min 100,000)
  * - D key: Toggle decimation mode for Splot
  *
  * Build with: cmake -DSPLOT_WITH_QT=ON .. (requires Qwt installed)
@@ -16,8 +16,8 @@
 #include "splot/qsplot_widget.h"
 
 #include "splot/color.h"
-#include "splot/decimated_series.h"
 #include "splot/line_renderer.h"
+#include "splot/m4_decimation.h"
 #include "splot/marker_renderer.h"
 #include "splot/plot_area.h"
 #include "splot/plot_axis.h"
@@ -57,8 +57,8 @@ bool g_verbose = false;
 size_t g_initial_points = 100000;
 
 // Decimation mode enum
-enum class DecimationMode { TREE, ON_THE_FLY, OFF };
-DecimationMode g_decimation_mode = DecimationMode::TREE;
+enum class DecimationMode { M4, ON_THE_FLY, OFF };
+DecimationMode g_decimation_mode = DecimationMode::M4;
 
 // Primary data store (streaming push/pop)
 splot::VectorSeriesData series_data;
@@ -67,12 +67,9 @@ splot::VectorSeriesData series_data;
 std::vector<double> x_qwt;
 std::vector<double> y_qwt;
 
-// Reusable float buffers for tree-based decimation
-std::vector<float> x_float;
-std::vector<float> y_float;
-
-// Decimation support
-splot::DecimatedSeries decimated_series;
+// Reusable float buffers for M4 decimation
+std::vector<float> x_float_data;
+std::vector<float> y_float_data;
 
 // Streaming config: points pushed per frame (= x spacing * scroll speed)
 // With x_step=1/1000 and scroll=0.1, we get 100 new points/frame
@@ -137,25 +134,56 @@ void renderSplotCurveBatched(const splot::PlotSeriesData& data, const splot::Col
   }
 }
 
-void renderSplotCurveDecimated(splot::PlotArea& area, splot::LineRenderer& lines, int canvas_width,
-                               int canvas_height, const splot::Color& color, float line_width) {
+void renderSplotCurveM4(splot::PlotArea& area, splot::LineRenderer& lines, int canvas_width,
+                        int canvas_height, const splot::Color& color, float line_width) {
   int plot_width = area.width();
-  if (plot_width <= 0) {
+  if (plot_width <= 0 || x_float_data.empty()) {
     return;
   }
 
   splot::RangeF x_range(static_cast<float>(area.xScaleMap().dataMin()),
                         static_cast<float>(area.xScaleMap().dataMax()));
-  auto vertical_lines = decimated_series.getVerticalLines(static_cast<size_t>(plot_width), x_range);
+  auto m4_lines =
+      splot::computeM4Lines(x_float_data.data(), y_float_data.data(), x_float_data.size(),
+                            static_cast<size_t>(plot_width), x_range);
 
-  for (const auto& vline : vertical_lines) {
-    auto px = static_cast<float>(area.dataToPixelX(vline.x));
-    auto py_min = static_cast<float>(area.dataToPixelY(vline.y_min));
-    auto py_max = static_cast<float>(area.dataToPixelY(vline.y_max));
+  float prev_last_ndc_x = 0.0F;
+  float prev_last_ndc_y = 0.0F;
+  bool have_prev = false;
 
-    lines.addSegment(pixelToNdcX(px, canvas_width), pixelToNdcY(py_min, canvas_height),
-                     pixelToNdcX(px, canvas_width), pixelToNdcY(py_max, canvas_height), color,
-                     line_width);
+  for (const auto& line : m4_lines) {
+    auto px_first = static_cast<float>(area.dataToPixelX(static_cast<double>(line.x_first)));
+    auto py_first = static_cast<float>(area.dataToPixelY(static_cast<double>(line.first)));
+    auto py_min = static_cast<float>(area.dataToPixelY(static_cast<double>(line.min)));
+    auto py_max = static_cast<float>(area.dataToPixelY(static_cast<double>(line.max)));
+    auto py_last = static_cast<float>(area.dataToPixelY(static_cast<double>(line.last)));
+
+    float ndc_x_first = pixelToNdcX(px_first, canvas_width);
+    float ndc_first = pixelToNdcY(py_first, canvas_height);
+    float ndc_min = pixelToNdcY(py_min, canvas_height);
+    float ndc_max = pixelToNdcY(py_max, canvas_height);
+    float ndc_last = pixelToNdcY(py_last, canvas_height);
+
+    // Connect to previous column
+    if (have_prev) {
+      lines.addSegment(prev_last_ndc_x, prev_last_ndc_y, ndc_x_first, ndc_first, color, line_width);
+    }
+
+    // Within-column path: first -> min -> max -> last
+    if (ndc_first != ndc_min) {
+      lines.addSegment(ndc_x_first, ndc_first, ndc_x_first, ndc_min, color, line_width);
+    }
+    if (ndc_min != ndc_max) {
+      lines.addSegment(ndc_x_first, ndc_min, ndc_x_first, ndc_max, color, line_width);
+    }
+    if (ndc_max != ndc_last) {
+      lines.addSegment(ndc_x_first, ndc_max, ndc_x_first, ndc_last, color, line_width);
+    }
+
+    auto px_last = static_cast<float>(area.dataToPixelX(static_cast<double>(line.x_last)));
+    prev_last_ndc_x = pixelToNdcX(px_last, canvas_width);
+    prev_last_ndc_y = ndc_last;
+    have_prev = true;
   }
 }
 
@@ -242,7 +270,7 @@ void renderSplotCurveOnTheFlyM4(const splot::PlotSeriesData& data, splot::PlotAr
     float ndc_max = pixelToNdcY(static_cast<float>(area.dataToPixelY(y_max_val)), canvas_height);
     float ndc_last = pixelToNdcY(static_cast<float>(area.dataToPixelY(last)), canvas_height);
 
-    // Inter-column connection: previous last → current first
+    // Inter-column connection: previous last -> current first
     if (has_prev) {
       float ndc_prev_x =
           pixelToNdcX(static_cast<float>(area.dataToPixelX(prev_x_last)), canvas_width);
@@ -251,7 +279,7 @@ void renderSplotCurveOnTheFlyM4(const splot::PlotSeriesData& data, splot::PlotAr
       lines.addSegment(ndc_prev_x, ndc_prev_last, ndc_x_first, ndc_first, color, line_width);
     }
 
-    // Within-column path: first → min → max → last
+    // Within-column path: first -> min -> max -> last
     if (ndc_first != ndc_min) {
       lines.addSegment(ndc_x_first, ndc_first, ndc_x_first, ndc_min, color, line_width);
     }
@@ -300,9 +328,9 @@ void renderSplot(splot::PlotArea& area, splot::LineRenderer& lines, splot::TextR
   // 4. Render curve based on decimation mode
   lines.beginBatch();
   switch (g_decimation_mode) {
-    case DecimationMode::TREE:
-      renderSplotCurveDecimated(area, lines, width, height,
-                                splot::Color::rgb(LINE_R, LINE_G, LINE_B), LINE_WIDTH);
+    case DecimationMode::M4:
+      renderSplotCurveM4(area, lines, width, height, splot::Color::rgb(LINE_R, LINE_G, LINE_B),
+                         LINE_WIDTH);
       break;
     case DecimationMode::ON_THE_FLY:
       renderSplotCurveOnTheFlyM4(series_data, area, lines, width, height,
@@ -348,13 +376,13 @@ protected:
       num_points_ = std::max(size_t(100000), num_points_ - 100000);
       updatePointsLabel();
     } else if (e->key() == Qt::Key_D) {
-      // Cycle through modes: TREE → ON_THE_FLY → OFF → TREE
-      if (g_decimation_mode == DecimationMode::TREE) {
+      // Cycle through modes: M4 -> ON_THE_FLY -> OFF -> M4
+      if (g_decimation_mode == DecimationMode::M4) {
         g_decimation_mode = DecimationMode::ON_THE_FLY;
       } else if (g_decimation_mode == DecimationMode::ON_THE_FLY) {
         g_decimation_mode = DecimationMode::OFF;
       } else {
-        g_decimation_mode = DecimationMode::TREE;
+        g_decimation_mode = DecimationMode::M4;
       }
       updatePointsLabel();
     }
@@ -463,27 +491,26 @@ private:
     series_data.popFront(POINTS_PER_FRAME);
   }
 
-  void rebuildTreeIfNeeded() {
-    if (g_decimation_mode != DecimationMode::TREE) {
-      last_tree_build_ms_ = 0.0;
+  void rebuildFloatBuffers() {
+    if (g_decimation_mode != DecimationMode::M4) {
+      last_build_ms_ = 0.0;
       return;
     }
 
-    // Convert to float and rebuild tree (the expensive path)
+    // Convert to float buffers for computeM4Lines
     size_t n = series_data.size();
-    x_float.resize(n);
-    y_float.resize(n);
+    x_float_data.resize(n);
+    y_float_data.resize(n);
     for (size_t i = 0; i < n; ++i) {
       splot::Point2D pt = series_data.sample(i);
-      x_float[i] = static_cast<float>(pt.x);
-      y_float[i] = static_cast<float>(pt.y);
+      x_float_data[i] = static_cast<float>(pt.x);
+      y_float_data[i] = static_cast<float>(pt.y);
     }
 
-    auto tree_start = std::chrono::high_resolution_clock::now();
-    decimated_series.setData(x_float.data(), y_float.data(), n);
-    decimated_series.setDecimationEnabled(true);
-    auto tree_end = std::chrono::high_resolution_clock::now();
-    last_tree_build_ms_ = std::chrono::duration<double, std::milli>(tree_end - tree_start).count();
+    auto build_start = std::chrono::high_resolution_clock::now();
+    // No tree build needed - computeM4Lines works directly on float arrays
+    auto build_end = std::chrono::high_resolution_clock::now();
+    last_build_ms_ = std::chrono::duration<double, std::milli>(build_end - build_start).count();
   }
 
   void updateAxes() {
@@ -525,13 +552,13 @@ private:
       streamData();
     }
 
-    rebuildTreeIfNeeded();
+    rebuildFloatBuffers();
     updateAxes();
     copyToQwtBuffers();
 
     auto gen_end = std::chrono::high_resolution_clock::now();
     double gen_ms = std::chrono::duration<double, std::milli>(gen_end - gen_start).count();
-    double tree_ms = last_tree_build_ms_;
+    double build_ms = last_build_ms_;
 
     // Update Qwt and measure time
     auto qwt_start = std::chrono::high_resolution_clock::now();
@@ -546,7 +573,7 @@ private:
     splot_widget_->repaint();
     auto splot_end = std::chrono::high_resolution_clock::now();
     double splot_ms = std::chrono::duration<double, std::milli>(splot_end - splot_start).count();
-    updateSplotFps(splot_ms, gen_ms, tree_ms);
+    updateSplotFps(splot_ms, gen_ms, build_ms);
   }
 
   void updateQwtFps(double frame_ms) {
@@ -566,7 +593,7 @@ private:
         QString("Qwt: %1 ms/frame (%2 FPS)").arg(avg_ms, 0, 'f', 1).arg(fps, 0, 'f', 1));
   }
 
-  void updateSplotFps(double frame_ms, double gen_ms = 0.0, double tree_ms = 0.0) {
+  void updateSplotFps(double frame_ms, double gen_ms = 0.0, double build_ms = 0.0) {
     splot_frame_times_.push_back(frame_ms);
     if (splot_frame_times_.size() > 30) {
       splot_frame_times_.erase(splot_frame_times_.begin());
@@ -591,19 +618,19 @@ private:
         qwt_avg /= static_cast<double>(qwt_frame_times_.size());
       }
       std::printf(
-          "[frame] gen=%.2f ms (tree=%.2f)  qwt=%.2f ms  splot=%.2f ms (instant: %.2f ms)\n",
-          gen_ms, tree_ms, qwt_avg, avg_ms, frame_ms);
+          "[frame] gen=%.2f ms (build=%.2f)  qwt=%.2f ms  splot=%.2f ms (instant: %.2f ms)\n",
+          gen_ms, build_ms, qwt_avg, avg_ms, frame_ms);
     }
   }
 
   void updatePointsLabel() {
-    const char* mode_str = "Tree";
+    const char* mode_str = "M4";
     if (g_decimation_mode == DecimationMode::ON_THE_FLY) {
       mode_str = "OnTheFly";
     } else if (g_decimation_mode == DecimationMode::OFF) {
       mode_str = "Off";
     }
-    points_label_->setText(QString("Points: %1  |  UP/DOWN: ±100K  |  D: cycle decimation (%2)")
+    points_label_->setText(QString("Points: %1  |  UP/DOWN: +/-100K  |  D: cycle decimation (%2)")
                                .arg(num_points_)
                                .arg(mode_str));
     splot_header_->setText(QString("Splot (GPU Accelerated - %1)").arg(mode_str));
@@ -611,7 +638,7 @@ private:
 
   // Data
   size_t num_points_ = g_initial_points;
-  double last_tree_build_ms_ = 0.0;
+  double last_build_ms_ = 0.0;
   double next_x_ = 0.0;
   std::mt19937 rng_{ 42 };
   std::uniform_real_distribution<double> noise_dist_{ -0.4, 0.4 };
@@ -646,18 +673,18 @@ int main(int argc, char* argv[]) {
       ++i;  // skip value
     } else if (std::strcmp(argv[i], "--mode") == 0 && i + 1 < argc) {
       ++i;
-      if (std::strcmp(argv[i], "tree") == 0) {
-        g_decimation_mode = DecimationMode::TREE;
+      if (std::strcmp(argv[i], "m4") == 0) {
+        g_decimation_mode = DecimationMode::M4;
       } else if (std::strcmp(argv[i], "fly") == 0) {
         g_decimation_mode = DecimationMode::ON_THE_FLY;
       } else if (std::strcmp(argv[i], "off") == 0) {
         g_decimation_mode = DecimationMode::OFF;
       }
     } else if (std::strcmp(argv[i], "--help") == 0) {
-      std::printf("Usage: %s [--verbose] [--points N] [--mode tree|fly|off]\n", argv[0]);
+      std::printf("Usage: %s [--verbose] [--points N] [--mode m4|fly|off]\n", argv[0]);
       std::printf("  --verbose        Print per-frame timing to stdout\n");
       std::printf("  --points N       Initial number of points (default: 100000)\n");
-      std::printf("  --mode tree|fly|off  Decimation mode (default: tree)\n");
+      std::printf("  --mode m4|fly|off  Decimation mode (default: m4)\n");
       return 0;
     }
   }

@@ -21,7 +21,7 @@
 #include "sokol_log.h"
 
 #include "splot/color.h"
-#include "splot/decimated_series.h"
+#include "splot/m4_decimation.h"
 #include "splot/line_renderer.h"
 #include "splot/plot_area.h"
 #include "splot/plot_axis.h"
@@ -92,7 +92,8 @@ struct AppState {
   std::unique_ptr<splot::PlotAxis> bottom_axis;
 
   // Data
-  splot::DecimatedSeries series;
+  std::vector<float> x_data;
+  std::vector<float> y_data;
 
   // View state
   double y_min = 0.0;
@@ -129,8 +130,8 @@ float pixelToNdcY(float py, int height) {
 // =============================================================================
 
 void generateData() {
-  std::vector<float> x_values(kNumPoints);
-  std::vector<float> y_values(kNumPoints);
+  g_state.x_data.resize(kNumPoints);
+  g_state.y_data.resize(kNumPoints);
 
   uint32_t prng_state = kPrngSeed;
 
@@ -142,16 +143,12 @@ void generateData() {
     double y = std::sin(x * kSineFreq) * 0.95 + std::sin(x * kLowFreq + 1.1) * 0.6 +
                (rand01(prng_state) - 0.5) * kNoiseAmp;
 
-    x_values[i] = static_cast<float>(x);
-    y_values[i] = static_cast<float>(y);
+    g_state.x_data[i] = static_cast<float>(x);
+    g_state.y_data[i] = static_cast<float>(y);
 
     y_min_local = std::min(y_min_local, y);
     y_max_local = std::max(y_max_local, y);
   }
-
-  g_state.series.setData(x_values.data(), y_values.data(), kNumPoints);
-  g_state.series.setDecimationEnabled(g_state.sampling_enabled);
-  g_state.series.setM4Enabled(true);
 
   // Store y bounds with padding
   double y_padding = (y_max_local - y_min_local) * 0.1;
@@ -164,7 +161,7 @@ void generateData() {
 // =============================================================================
 
 void renderCurve() {
-  if (g_state.series.size() == 0) {
+  if (g_state.x_data.empty()) {
     return;
   }
 
@@ -177,9 +174,11 @@ void renderCurve() {
 
   size_t pixel_count = static_cast<size_t>(g_state.plot_area.width());
 
-  if (g_state.sampling_enabled && g_state.series.isM4Enabled()) {
+  if (g_state.sampling_enabled) {
     // Render using M4 lines
-    auto lines = g_state.series.getM4Lines(pixel_count, splot::RangeF(x_min, x_max));
+    auto lines =
+        splot::computeM4Lines(g_state.x_data.data(), g_state.y_data.data(), g_state.x_data.size(),
+                              pixel_count, splot::RangeF(x_min, x_max));
     g_state.last_rendered_points = lines.size() * 4;
 
     for (size_t i = 0; i < lines.size(); ++i) {
@@ -227,20 +226,24 @@ void renderCurve() {
     // Render raw data (no decimation)
     constexpr size_t kBatchSize = 140000;
 
-    size_t start_idx = g_state.series.findIndexForX(x_min);
-    size_t end_idx = g_state.series.findIndexForX(x_max);
-    if (end_idx < g_state.series.size()) {
+    size_t start_idx =
+        static_cast<size_t>(std::lower_bound(g_state.x_data.begin(), g_state.x_data.end(), x_min) -
+                            g_state.x_data.begin());
+    size_t end_idx =
+        static_cast<size_t>(std::lower_bound(g_state.x_data.begin(), g_state.x_data.end(), x_max) -
+                            g_state.x_data.begin());
+    if (end_idx < g_state.x_data.size()) {
       end_idx++;
     }
 
     g_state.last_rendered_points = (end_idx > start_idx) ? (end_idx - start_idx) : 0;
 
     size_t segments_in_batch = 0;
-    for (size_t i = start_idx; i + 1 < end_idx && i + 1 < g_state.series.size(); ++i) {
-      float x0 = g_state.series.getX(i);
-      float y0 = g_state.series.getY(i);
-      float x1 = g_state.series.getX(i + 1);
-      float y1 = g_state.series.getY(i + 1);
+    for (size_t i = start_idx; i + 1 < end_idx && i + 1 < g_state.x_data.size(); ++i) {
+      float x0 = g_state.x_data[i];
+      float y0 = g_state.y_data[i];
+      float x1 = g_state.x_data[i + 1];
+      float y1 = g_state.y_data[i + 1];
 
       auto px0 = static_cast<float>(g_state.plot_area.dataToPixelX(static_cast<double>(x0)));
       auto py0 = static_cast<float>(g_state.plot_area.dataToPixelY(static_cast<double>(y0)));
@@ -421,7 +424,6 @@ void event(const sapp_event* e) {
 
         case SAPP_KEYCODE_S:
           g_state.sampling_enabled = !g_state.sampling_enabled;
-          g_state.series.setDecimationEnabled(g_state.sampling_enabled);
           std::printf("Sampling: %s\n", g_state.sampling_enabled ? "ON" : "OFF");
           break;
 

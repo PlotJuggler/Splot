@@ -11,14 +11,15 @@
 #pragma once
 
 #include "splot/curve_attributes.h"
+#include "splot/m4_decimation.h"
 
 #include <memory>
+#include <vector>
 
 namespace splot {
 
 // Forward declarations
 class PlotSeriesData;
-class DecimatedSeries;
 class PlotArea;
 class LineRenderer;
 class MarkerRenderer;
@@ -57,13 +58,13 @@ public:
    * @brief Render the curve with this style
    *
    * @param data Raw data series
-   * @param decimated Decimated series (may be null if not built yet)
+   * @param m4_lines Pre-computed M4 decimation (null = render raw)
    * @param plot_area Coordinate transformation context
    * @param line_renderer Line renderer for segments/strips
    * @param marker_renderer Marker renderer for dots
    * @param attrs Visual attributes (color, width, etc.)
    */
-  virtual void render(const PlotSeriesData& data, const DecimatedSeries* decimated,
+  virtual void render(const PlotSeriesData& data, const std::vector<M4Line>* m4_lines,
                       const PlotArea& plot_area, LineRenderer& line_renderer,
                       MarkerRenderer& marker_renderer, const CurveAttributes& attrs) = 0;
 };

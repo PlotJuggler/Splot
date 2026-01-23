@@ -19,8 +19,8 @@
 #include "sokol_log.h"
 
 #include "splot/color.h"
-#include "splot/decimated_series.h"
 #include "splot/line_renderer.h"
+#include "splot/m4_decimation.h"
 #include "splot/plot_area.h"
 #include "splot/renderer.h"
 #include "splot/screenshot.h"
@@ -63,9 +63,11 @@ struct TestState {
   splot::Renderer renderer;
   splot::LineRenderer line_renderer;
   splot::PlotArea plot_area;
-  splot::DecimatedSeries series;
 
+  std::vector<float> x_data;
+  std::vector<float> y_data;
   bool use_decimation = false;
+
   int frame_count = 0;
   bool screenshot_taken = false;
 };
@@ -100,8 +102,8 @@ double rand01(uint32_t& state) {
 }
 
 void generateData() {
-  std::vector<float> x_values(kNumPoints);
-  std::vector<float> y_values(kNumPoints);
+  g_state.x_data.resize(kNumPoints);
+  g_state.y_data.resize(kNumPoints);
 
   uint32_t prng_state = 0x12345678;
 
@@ -111,13 +113,9 @@ void generateData() {
                                (kViewXMax - kViewXMin);
     double y = std::sin(x * kSineFreq) * 2.0 + (rand01(prng_state) - 0.5) * kNoiseAmp;
 
-    x_values[i] = static_cast<float>(x);
-    y_values[i] = static_cast<float>(y);
+    g_state.x_data[i] = static_cast<float>(x);
+    g_state.y_data[i] = static_cast<float>(y);
   }
-
-  g_state.series.setData(x_values.data(), y_values.data(), kNumPoints);
-  g_state.series.setM4Enabled(g_state.use_decimation);
-  g_state.series.setDecimationEnabled(g_state.use_decimation);
 
   std::printf("Generated %zu points in range [%.0f, %.0f] (%.2f pts/pixel)\n", kNumPoints,
               kViewXMin, kViewXMax,
@@ -129,7 +127,7 @@ void generateData() {
 // =============================================================================
 
 void renderCurve() {
-  if (g_state.series.size() == 0) {
+  if (g_state.x_data.empty()) {
     return;
   }
 
@@ -140,76 +138,76 @@ void renderCurve() {
 
   size_t rendered_count = 0;
 
-  // Try M4 decimation first if requested
-  auto m4_lines = g_state.use_decimation ?
-                      g_state.series.getM4Lines(pixel_count, splot::RangeF(x_min, x_max)) :
-                      std::vector<splot::M4Line>{};
-
-  // Use M4 if available, otherwise fall back to raw rendering
-  if (!m4_lines.empty()) {
+  if (g_state.use_decimation) {
     // M4 decimation path
-    rendered_count = m4_lines.size() * 4;
+    auto m4_lines =
+        splot::computeM4Lines(g_state.x_data.data(), g_state.y_data.data(), g_state.x_data.size(),
+                              pixel_count, splot::RangeF(x_min, x_max));
 
-    for (size_t i = 0; i < m4_lines.size(); ++i) {
-      // Use x_first for the vertical line position
-      auto px_first = static_cast<float>(
-          g_state.plot_area.dataToPixelX(static_cast<double>(m4_lines[i].x_first)));
-      auto py_first = static_cast<float>(
-          g_state.plot_area.dataToPixelY(static_cast<double>(m4_lines[i].first)));
-      auto py_min =
-          static_cast<float>(g_state.plot_area.dataToPixelY(static_cast<double>(m4_lines[i].min)));
-      auto py_max =
-          static_cast<float>(g_state.plot_area.dataToPixelY(static_cast<double>(m4_lines[i].max)));
-      auto py_last =
-          static_cast<float>(g_state.plot_area.dataToPixelY(static_cast<double>(m4_lines[i].last)));
+    if (!m4_lines.empty()) {
+      rendered_count = m4_lines.size() * 4;
 
-      float ndc_x_first = pixelToNdcX(px_first, kCanvasWidth);
-      float ndc_first = pixelToNdcY(py_first, kCanvasHeight);
-      float ndc_min = pixelToNdcY(py_min, kCanvasHeight);
-      float ndc_max = pixelToNdcY(py_max, kCanvasHeight);
-      float ndc_last = pixelToNdcY(py_last, kCanvasHeight);
+      for (size_t i = 0; i < m4_lines.size(); ++i) {
+        // Use x_first for the vertical line position
+        auto px_first = static_cast<float>(
+            g_state.plot_area.dataToPixelX(static_cast<double>(m4_lines[i].x_first)));
+        auto py_first = static_cast<float>(
+            g_state.plot_area.dataToPixelY(static_cast<double>(m4_lines[i].first)));
+        auto py_min = static_cast<float>(
+            g_state.plot_area.dataToPixelY(static_cast<double>(m4_lines[i].min)));
+        auto py_max = static_cast<float>(
+            g_state.plot_area.dataToPixelY(static_cast<double>(m4_lines[i].max)));
+        auto py_last = static_cast<float>(
+            g_state.plot_area.dataToPixelY(static_cast<double>(m4_lines[i].last)));
 
-      // M4 pattern: first -> min -> max -> last (vertical line at x_first)
-      if (ndc_first != ndc_min) {
-        g_state.line_renderer.addSegment(ndc_x_first, ndc_first, ndc_x_first, ndc_min, kLineColor,
-                                         kLineWidth);
-      }
-      if (ndc_min != ndc_max) {
-        g_state.line_renderer.addSegment(ndc_x_first, ndc_min, ndc_x_first, ndc_max, kLineColor,
-                                         kLineWidth);
-      }
-      if (ndc_max != ndc_last) {
-        g_state.line_renderer.addSegment(ndc_x_first, ndc_max, ndc_x_first, ndc_last, kLineColor,
-                                         kLineWidth);
-      }
+        float ndc_x_first = pixelToNdcX(px_first, kCanvasWidth);
+        float ndc_first = pixelToNdcY(py_first, kCanvasHeight);
+        float ndc_min = pixelToNdcY(py_min, kCanvasHeight);
+        float ndc_max = pixelToNdcY(py_max, kCanvasHeight);
+        float ndc_last = pixelToNdcY(py_last, kCanvasHeight);
 
-      // Connect to next column: use x_last from this column and x_first from next
-      if (i + 1 < m4_lines.size()) {
-        auto px_last = static_cast<float>(
-            g_state.plot_area.dataToPixelX(static_cast<double>(m4_lines[i].x_last)));
-        auto next_px_first = static_cast<float>(
-            g_state.plot_area.dataToPixelX(static_cast<double>(m4_lines[i + 1].x_first)));
-        auto next_py_first = static_cast<float>(
-            g_state.plot_area.dataToPixelY(static_cast<double>(m4_lines[i + 1].first)));
-        float ndc_x_last = pixelToNdcX(px_last, kCanvasWidth);
-        float next_ndc_x_first = pixelToNdcX(next_px_first, kCanvasWidth);
-        float next_ndc_first = pixelToNdcY(next_py_first, kCanvasHeight);
-        g_state.line_renderer.addSegment(ndc_x_last, ndc_last, next_ndc_x_first, next_ndc_first,
-                                         kLineColor, kLineWidth);
+        // M4 pattern: first -> min -> max -> last (vertical line at x_first)
+        if (ndc_first != ndc_min) {
+          g_state.line_renderer.addSegment(ndc_x_first, ndc_first, ndc_x_first, ndc_min, kLineColor,
+                                           kLineWidth);
+        }
+        if (ndc_min != ndc_max) {
+          g_state.line_renderer.addSegment(ndc_x_first, ndc_min, ndc_x_first, ndc_max, kLineColor,
+                                           kLineWidth);
+        }
+        if (ndc_max != ndc_last) {
+          g_state.line_renderer.addSegment(ndc_x_first, ndc_max, ndc_x_first, ndc_last, kLineColor,
+                                           kLineWidth);
+        }
+
+        // Connect to next column: use x_last from this column and x_first from next
+        if (i + 1 < m4_lines.size()) {
+          auto px_last = static_cast<float>(
+              g_state.plot_area.dataToPixelX(static_cast<double>(m4_lines[i].x_last)));
+          auto next_px_first = static_cast<float>(
+              g_state.plot_area.dataToPixelX(static_cast<double>(m4_lines[i + 1].x_first)));
+          auto next_py_first = static_cast<float>(
+              g_state.plot_area.dataToPixelY(static_cast<double>(m4_lines[i + 1].first)));
+          float ndc_x_last = pixelToNdcX(px_last, kCanvasWidth);
+          float next_ndc_x_first = pixelToNdcX(next_px_first, kCanvasWidth);
+          float next_ndc_first = pixelToNdcY(next_py_first, kCanvasHeight);
+          g_state.line_renderer.addSegment(ndc_x_last, ndc_last, next_ndc_x_first, next_ndc_first,
+                                           kLineColor, kLineWidth);
+        }
       }
     }
   } else {
     // Raw rendering path (reference)
     size_t start_idx = 0;
-    size_t end_idx = g_state.series.size();
+    size_t end_idx = g_state.x_data.size();
 
     rendered_count = end_idx - start_idx;
 
     for (size_t i = start_idx; i + 1 < end_idx; ++i) {
-      float x0 = g_state.series.getX(i);
-      float y0 = g_state.series.getY(i);
-      float x1 = g_state.series.getX(i + 1);
-      float y1 = g_state.series.getY(i + 1);
+      float x0 = g_state.x_data[i];
+      float y0 = g_state.y_data[i];
+      float x1 = g_state.x_data[i + 1];
+      float y1 = g_state.y_data[i + 1];
 
       auto px0 = static_cast<float>(g_state.plot_area.dataToPixelX(static_cast<double>(x0)));
       auto py0 = static_cast<float>(g_state.plot_area.dataToPixelY(static_cast<double>(y0)));
@@ -243,9 +241,9 @@ void takeScreenshot(const char* filename) {
   bool success = splot::saveScreenshot(filename, width, height);
 
   if (success) {
-    std::printf("✓ Screenshot saved successfully\n");
+    std::printf("Screenshot saved successfully\n");
   } else {
-    std::printf("✗ Failed to save screenshot\n");
+    std::printf("Failed to save screenshot\n");
   }
   std::printf("=========================\n\n");
 

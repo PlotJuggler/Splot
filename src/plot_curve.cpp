@@ -7,53 +7,51 @@
 
 #include "splot/curve_attributes.h"
 #include "splot/curve_style.h"
-#include "splot/decimated_series.h"
 #include "splot/line_renderer.h"
+#include "splot/m4_decimation.h"
 #include "splot/marker_renderer.h"
 #include "splot/plot_area.h"
 #include "splot/plot_series_data.h"
 
 #include <cassert>
+#include <vector>
 
 namespace splot {
 
 struct PlotCurve::Impl {
   std::unique_ptr<PlotSeriesData> data;
-  std::unique_ptr<DecimatedSeries> decimated;
   std::unique_ptr<CurveStyle> style;
   CurveAttributes attrs;
   CurveStyleType style_type = CurveStyleType::Lines;
-  bool decimated_dirty = true;
 
-  void ensureDecimated() {
-    if (!decimated_dirty && decimated) {
+  // Float cache for M4 computation (PlotSeriesData stores doubles in deques)
+  std::vector<float> x_cache;
+  std::vector<float> y_cache;
+  bool cache_dirty = true;
+  bool decimation_enabled = true;
+
+  void ensureCache() {
+    if (!cache_dirty) {
       return;
     }
 
-    // Build or rebuild decimated series
     const size_t count = data->size();
-    if (count == 0) {
-      decimated_dirty = false;
-      return;
-    }
+    x_cache.resize(count);
+    y_cache.resize(count);
 
-    // Copy data into arrays for DecimatedSeries
-    std::vector<float> x_vals(count);
-    std::vector<float> y_vals(count);
     for (size_t i = 0; i < count; ++i) {
       const Point2D pt = data->sample(i);
-      x_vals[i] = static_cast<float>(pt.x);
-      y_vals[i] = static_cast<float>(pt.y);
+      x_cache[i] = static_cast<float>(pt.x);
+      y_cache[i] = static_cast<float>(pt.y);
     }
 
-    decimated = std::make_unique<DecimatedSeries>(count);
-    decimated->setData(x_vals.data(), y_vals.data(), count);
-    decimated->setDecimationEnabled(true);
-    decimated_dirty = false;
+    cache_dirty = false;
   }
 
   bool shouldDecimate(const PlotArea& area) const {
-    // Use decimation if we have more than 2× the plot width in points
+    if (!decimation_enabled) {
+      return false;
+    }
     const size_t point_count = data->size();
     const size_t plot_width = static_cast<size_t>(area.width());
     return point_count > (plot_width * 2);
@@ -126,6 +124,14 @@ bool PlotCurve::isVisible() const {
   return impl_->attrs.visible;
 }
 
+void PlotCurve::setDecimationEnabled(bool enabled) {
+  impl_->decimation_enabled = enabled;
+}
+
+bool PlotCurve::isDecimationEnabled() const {
+  return impl_->decimation_enabled;
+}
+
 void PlotCurve::setBaseline(double baseline) {
   impl_->attrs.baseline = baseline;
 }
@@ -140,20 +146,29 @@ void PlotCurve::render(const PlotArea& area, LineRenderer& line_renderer,
     return;
   }
 
-  // Determine if we should use decimation
-  DecimatedSeries* decimated_ptr = nullptr;
+  const std::vector<M4Line>* m4_ptr = nullptr;
+  std::vector<M4Line> m4_lines;
+
   if (impl_->shouldDecimate(area)) {
-    impl_->ensureDecimated();
-    decimated_ptr = impl_->decimated.get();
+    impl_->ensureCache();
+
+    RangeF x_range(static_cast<float>(area.xScaleMap().dataMin()),
+                   static_cast<float>(area.xScaleMap().dataMax()));
+    const size_t pixel_count = static_cast<size_t>(area.width());
+
+    m4_lines = computeM4Lines(impl_->x_cache.data(), impl_->y_cache.data(), impl_->x_cache.size(),
+                              pixel_count, x_range);
+
+    if (!m4_lines.empty()) {
+      m4_ptr = &m4_lines;
+    }
   }
 
-  // Delegate to style
-  impl_->style->render(*impl_->data, decimated_ptr, area, line_renderer, marker_renderer,
-                       impl_->attrs);
+  impl_->style->render(*impl_->data, m4_ptr, area, line_renderer, marker_renderer, impl_->attrs);
 }
 
 void PlotCurve::invalidate() {
-  impl_->decimated_dirty = true;
+  impl_->cache_dirty = true;
 }
 
 }  // namespace splot

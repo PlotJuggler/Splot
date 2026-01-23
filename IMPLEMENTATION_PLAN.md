@@ -987,8 +987,10 @@ Research from HN thread (ChartGPU discussion, 2026-01-22) revealed:
   - Current output: 2 points (min, max) per pixel column
   - New output: 4 points (first, min, max, last) per pixel column
   - Rendering order: first → min → max → last (or first → max → min → last based on direction)
-- [ ] Add configuration option: `setM4Enabled(bool)` with default true
-- [ ] Update benchmarks to include M4 mode
+- [x] M4Tree replaced by on-the-fly linear sweep in `computeM4Lines()` (m4_decimation.h)
+  - Zero extra memory (no tree needed); O(n) scan is fast enough for real-time
+  - `setM4Enabled()` removed; M4 is always available for monotonic X data
+- [x] Update benchmarks to include M4 on-the-fly mode
 
 #### Part B: Marker Decimation for Scatter Plots
 

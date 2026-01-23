@@ -12,9 +12,7 @@
 | Component | Test File | Coverage Notes |
 |-----------|-----------|----------------|
 | ✅ color | test_color.cpp | rgb8(), fromHex(), rgba8() |
-| ✅ decimated_series | test_decimated_series.cpp | Basic functionality |
-| ✅ m4_tree | test_m4_tree.cpp | M4 algorithm |
-| ✅ minmax_tree | test_minmax_tree.cpp | Min-max decimation |
+| ✅ m4_decimation | test_m4_decimation.cpp | On-the-fly M4 decimation |
 | ✅ plot_area | test_plot_area.cpp | Coordinate transforms |
 | ✅ plot_exporter | test_plot_exporter.cpp | PNG/JPEG export |
 | ✅ plot_legend | test_plot_legend.cpp | Legend rendering |

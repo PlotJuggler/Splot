@@ -28,7 +28,7 @@
 #include "sokol_time.h"
 
 #include "splot/color.h"
-#include "splot/decimated_series.h"
+#include "splot/m4_decimation.h"
 #include "splot/line_renderer.h"
 #include "splot/plot_area.h"
 #include "splot/plot_axis.h"
@@ -99,7 +99,8 @@ struct AppState {
   splot::PlotPanner* panner = nullptr;
 
   // Data
-  splot::DecimatedSeries series;
+  std::vector<float> x_data;
+  std::vector<float> y_data;
 
   // View state
   double orig_x_min = 0.0;
@@ -132,8 +133,8 @@ AppState g_state;
 // =============================================================================
 
 void generateData() {
-  std::vector<float> x_values(kNumPoints);
-  std::vector<float> y_values(kNumPoints);
+  g_state.x_data.resize(kNumPoints);
+  g_state.y_data.resize(kNumPoints);
 
   uint32_t prng_state = kPrngSeed;
 
@@ -145,16 +146,12 @@ void generateData() {
     double y = std::sin(x * kSineFreq) * 0.95 + std::sin(x * kLowFreq + 1.1) * 0.6 +
                (rand01(prng_state) - 0.5) * kNoiseAmp;
 
-    x_values[i] = static_cast<float>(x);
-    y_values[i] = static_cast<float>(y);
+    g_state.x_data[i] = static_cast<float>(x);
+    g_state.y_data[i] = static_cast<float>(y);
 
     y_min = std::min(y_min, y);
     y_max = std::max(y_max, y);
   }
-
-  g_state.series.setData(x_values.data(), y_values.data(), kNumPoints);
-  g_state.series.setDecimationEnabled(g_state.sampling_enabled);
-  g_state.series.setM4Enabled(true);  // Use M4 for error-free rendering
 
   // Store original bounds with padding
   g_state.orig_x_min = 0.0;
@@ -181,7 +178,7 @@ float pixelToNdcY(float py, int height) {
 // =============================================================================
 
 void renderCurve() {
-  if (g_state.series.size() == 0) {
+  if (g_state.x_data.empty()) {
     return;
   }
 
@@ -195,15 +192,11 @@ void renderCurve() {
   // Calculate pixel count for decimation
   size_t pixel_count = static_cast<size_t>(g_state.plot_area.width());
 
-  // Determine if we should use decimated rendering
-  bool use_m4 = g_state.sampling_enabled && g_state.series.isM4Enabled();
-  bool use_minmax = g_state.sampling_enabled && !use_m4;
-
-  // Try M4 decimation first (if enabled)
-  if (use_m4) {
-    // Note: getM4Lines returns empty if < 2 points per pixel (avoids artifacts)
+  // Try M4 decimation (if sampling enabled)
+  if (g_state.sampling_enabled) {
     splot::RangeF x_range(x_min, x_max);
-    auto m4_lines = g_state.series.getM4Lines(pixel_count, x_range);
+    auto m4_lines = splot::computeM4Lines(g_state.x_data.data(), g_state.y_data.data(),
+                                          g_state.x_data.size(), pixel_count, x_range);
 
     if (!m4_lines.empty()) {
       // Use M4 decimated rendering
@@ -259,69 +252,31 @@ void renderCurve() {
       }
       return;  // M4 rendering done
     }
-    // M4 returned empty (too few points) - fall through to raw rendering
-  }
-
-  // Try Min-Max decimation
-  if (use_minmax) {
-    splot::RangeF x_range(x_min, x_max);
-    auto minmax_lines = g_state.series.getVerticalLines(pixel_count, x_range);
-
-    if (!minmax_lines.empty()) {
-      // Use Min-Max decimated rendering
-      g_state.last_rendered_points = minmax_lines.size() * 2;
-
-      for (size_t i = 0; i < minmax_lines.size(); ++i) {
-        auto px = static_cast<float>(
-            g_state.plot_area.dataToPixelX(static_cast<double>(minmax_lines[i].x)));
-        auto py_min = static_cast<float>(
-            g_state.plot_area.dataToPixelY(static_cast<double>(minmax_lines[i].y_min)));
-        auto py_max = static_cast<float>(
-            g_state.plot_area.dataToPixelY(static_cast<double>(minmax_lines[i].y_max)));
-
-        float ndc_x = pixelToNdcX(px, g_state.canvas_width);
-        float ndc_min = pixelToNdcY(py_min, g_state.canvas_height);
-        float ndc_max = pixelToNdcY(py_max, g_state.canvas_height);
-
-        if (ndc_min != ndc_max) {
-          g_state.line_renderer.addSegment(ndc_x, ndc_min, ndc_x, ndc_max, kLineColor, 1.0F);
-        }
-
-        // Connect to next
-        if (i + 1 < minmax_lines.size()) {
-          auto next_px = static_cast<float>(
-              g_state.plot_area.dataToPixelX(static_cast<double>(minmax_lines[i + 1].x)));
-          auto next_py_max = static_cast<float>(
-              g_state.plot_area.dataToPixelY(static_cast<double>(minmax_lines[i + 1].y_max)));
-          float next_ndc_x = pixelToNdcX(next_px, g_state.canvas_width);
-          float next_ndc_max = pixelToNdcY(next_py_max, g_state.canvas_height);
-          g_state.line_renderer.addSegment(ndc_x, ndc_max, next_ndc_x, next_ndc_max, kLineColor,
-                                           1.0F);
-        }
-      }
-      return;  // Min-Max rendering done
-    }
-    // Min-Max returned empty (too few points) - fall through to raw rendering
+    // M4 returned empty (too few points per pixel) - fall through to raw rendering
   }
 
   // Render raw data (fallback when decimation is off or not beneficial)
   // Uses batched rendering to handle large segment counts (LineRenderer limit is 150K)
   constexpr size_t kBatchSize = 140000;  // Leave headroom below LineRenderer's 150K limit
 
-  size_t start_idx = g_state.series.findIndexForX(x_min);
-  size_t end_idx = g_state.series.findIndexForX(x_max);
-  if (end_idx < g_state.series.size()) {
+  size_t start_idx =
+      static_cast<size_t>(std::lower_bound(g_state.x_data.begin(), g_state.x_data.end(), x_min) -
+                          g_state.x_data.begin());
+  size_t end_idx =
+      static_cast<size_t>(std::lower_bound(g_state.x_data.begin(), g_state.x_data.end(), x_max) -
+                          g_state.x_data.begin());
+  if (end_idx < g_state.x_data.size()) {
     end_idx++;  // Include one point past the range
   }
 
   g_state.last_rendered_points = (end_idx > start_idx) ? (end_idx - start_idx) : 0;
 
   size_t segments_in_batch = 0;
-  for (size_t i = start_idx; i + 1 < end_idx && i + 1 < g_state.series.size(); ++i) {
-    float x0 = g_state.series.getX(i);
-    float y0 = g_state.series.getY(i);
-    float x1 = g_state.series.getX(i + 1);
-    float y1 = g_state.series.getY(i + 1);
+  for (size_t i = start_idx; i + 1 < end_idx && i + 1 < g_state.x_data.size(); ++i) {
+    float x0 = g_state.x_data[i];
+    float y0 = g_state.y_data[i];
+    float x1 = g_state.x_data[i + 1];
+    float y1 = g_state.y_data[i + 1];
 
     auto px0 = static_cast<float>(g_state.plot_area.dataToPixelX(static_cast<double>(x0)));
     auto py0 = static_cast<float>(g_state.plot_area.dataToPixelY(static_cast<double>(y0)));
@@ -530,7 +485,6 @@ void event(const sapp_event* e) {
 
         case SAPP_KEYCODE_S:
           g_state.sampling_enabled = !g_state.sampling_enabled;
-          g_state.series.setDecimationEnabled(g_state.sampling_enabled);
           std::printf("Sampling: %s\n", g_state.sampling_enabled ? "ON" : "OFF");
           break;
 

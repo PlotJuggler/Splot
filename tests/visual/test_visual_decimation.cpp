@@ -3,7 +3,7 @@
  * @brief Visual regression test for decimation rendering
  *
  * Tests decimated curve rendering with:
- * - Min-Max decimation (top row)
+ * - M4 decimation (top row)
  * - M4 decimation (bottom row)
  * Both showing same large dataset at different zoom levels.
  *
@@ -44,8 +44,8 @@
 #include "sokol_log.h"
 
 #include "splot/color.h"
-#include "splot/decimated_series.h"
 #include "splot/line_renderer.h"
+#include "splot/m4_decimation.h"
 #include "splot/plot_area.h"
 #include "splot/plot_exporter.h"
 #include "splot/renderer.h"
@@ -59,7 +59,7 @@ constexpr int kGridRows = 2;
 constexpr int kMargin = 30;
 constexpr int kSubplotMargin = 40;
 
-enum class RenderMode { RAW, MIN_MAX, M4 };
+enum class RenderMode { RAW, M4 };
 
 struct TestState {
   splot::Renderer renderer;
@@ -67,7 +67,6 @@ struct TestState {
   splot::TextRenderer text_renderer;
   splot::PlotExporter exporter;
 
-  splot::DecimatedSeries series;
   std::vector<float> x_data;
   std::vector<float> y_data;
 
@@ -114,10 +113,6 @@ void generateData() {
     g_state.x_data[i] = x;
     g_state.y_data[i] = y;
   }
-
-  g_state.series.setData(g_state.x_data.data(), g_state.y_data.data(), kDataPoints);
-  g_state.series.setDecimationEnabled(true);
-  g_state.series.setM4Enabled(true);
 }
 
 void renderSubplot(int row, int col, int canvas_width, int canvas_height, float x_min, float x_max,
@@ -205,9 +200,10 @@ void renderSubplot(int row, int col, int canvas_width, int canvas_height, float 
       prev_ny = ny;
       have_prev = true;
     }
-  } else if (mode == RenderMode::M4) {
+  } else {
     // M4 rendering: first-min-max-last per pixel
-    auto m4_lines = g_state.series.getM4Lines(pixel_count, splot::RangeF(x_min, x_max));
+    auto m4_lines = splot::computeM4Lines(g_state.x_data.data(), g_state.y_data.data(), kDataPoints,
+                                          pixel_count, splot::RangeF(x_min, x_max));
 
     float prev_last_x = 0.0F;
     float prev_last_y = 0.0F;
@@ -233,22 +229,9 @@ void renderSubplot(int row, int col, int canvas_width, int canvas_height, float 
       prev_last_y = ly;
       have_prev = true;
     }
-  } else {
-    // Min-Max rendering: vertical lines
-    auto vert_lines = g_state.series.getVerticalLines(pixel_count, splot::RangeF(x_min, x_max));
-
-    for (const auto& line : vert_lines) {
-      auto [nx1, ny_min] = dataToNdc(line.x, line.y_min);
-      auto [nx2, ny_max] = dataToNdc(line.x, line.y_max);
-      (void)nx2;  // Same x for both
-
-      // Draw vertical line from min to max
-      g_state.line_renderer.addSegment(nx1, ny_min, nx1, ny_max, curve_color, 1.5F);
-    }
   }
 
-  // Add label (matches row position so reference and test have identical labels)
-  const char* label = (row == 1) ? "M4 Decimation" : "Min-Max Decimation";
+  const char* label = "M4 Decimation";
   float label_x = static_cast<float>(plot_left + plot_width / 2);
   float label_y = static_cast<float>(subplot_top + 15);
 
@@ -273,10 +256,10 @@ void renderTestPattern(int canvas_width, int canvas_height) {
   g_state.text_renderer.beginFrame(canvas_width, canvas_height);
 
   // In RAW mode (for reference generation), all subplots render the full dataset directly.
-  // In normal mode (for testing), top=MinMax, bottom=M4.
+  // In normal mode (for testing), both rows use M4 decimation.
   // NOTE: RAW mode can produce 300K+ segments total across all subplots, exceeding
   // the GPU buffer limit. The LineRenderer handles this transparently via chunked draw calls.
-  RenderMode top_mode = g_state.raw_mode ? RenderMode::RAW : RenderMode::MIN_MAX;
+  RenderMode top_mode = g_state.raw_mode ? RenderMode::RAW : RenderMode::M4;
   RenderMode bottom_mode = g_state.raw_mode ? RenderMode::RAW : RenderMode::M4;
 
   // Row 0 (top): Full range, 50% zoom, 10% zoom

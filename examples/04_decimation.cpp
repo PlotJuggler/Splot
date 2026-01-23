@@ -1,11 +1,11 @@
 /**
  * @file 04_decimation.cpp
- * @brief Min-Max decimation example - Milestone M1.4
+ * @brief M4 decimation example - on-the-fly decimation
  *
  * Demonstrates:
- * - DecimatedSeries for efficient large dataset handling
- * - Min-Max tree decimation reducing millions of points to ~1000 vertical lines
+ * - On-the-fly M4 decimation using computeM4Lines()
  * - FIFO streaming pattern (push back new, pop front old) - typical PlotJuggler usage
+ * - Zero-copy decimation: raw float arrays decimated each frame
  *
  * Controls:
  * - Up/Down: Increase/decrease window size (100K steps)
@@ -25,7 +25,7 @@
 
 #include "splot/renderer.h"
 #include "splot/line_renderer.h"
-#include "splot/decimated_series.h"
+#include "splot/m4_decimation.h"
 
 #include <cmath>
 #include <cstdio>
@@ -49,7 +49,7 @@ splot::LineRenderer line_renderer;
 struct FifoSeries {
   std::deque<float> x_data;
   std::deque<float> y_data;
-  splot::DecimatedSeries series;
+  bool decimation_enabled = true;
   size_t max_points = 100000;  // Window size
   float time_cursor = 0.0F;    // Current time for generating new points
 
@@ -61,12 +61,11 @@ struct FifoSeries {
   void clear() {
     x_data.clear();
     y_data.clear();
-    series.clear();
     time_cursor = 0.0F;
   }
 
   void setDecimationEnabled(bool enabled) {
-    series.setDecimationEnabled(enabled);
+    decimation_enabled = enabled;
   }
 
   // Append new points and trim old ones (FIFO)
@@ -79,9 +78,6 @@ struct FifoSeries {
 
     // Trim old points from front if over capacity
     trim();
-
-    // Rebuild series from deque (necessary because MinMaxTree doesn't support pop_front)
-    rebuildSeries();
   }
 
   void trim() {
@@ -89,18 +85,6 @@ struct FifoSeries {
       x_data.pop_front();
       y_data.pop_front();
     }
-  }
-
-  void rebuildSeries() {
-    if (x_data.empty()) {
-      series.clear();
-      return;
-    }
-
-    // Copy deque to contiguous vectors for setData
-    std::vector<float> x_vec(x_data.begin(), x_data.end());
-    std::vector<float> y_vec(y_data.begin(), y_data.end());
-    series.setData(x_vec.data(), y_vec.data(), x_vec.size());
   }
 
   size_t size() const {
@@ -225,33 +209,57 @@ void renderFifoSeries(const FifoSeries& fifo, int fb_width, float r, float g, fl
     return;
   }
 
-  auto lines =
-      fifo.series.getVerticalLines(static_cast<size_t>(fb_width), splot::RangeF(x_min, x_max));
+  // Copy deque data to contiguous vectors for M4 computation
+  std::vector<float> x_vec(fifo.x_data.begin(), fifo.x_data.end());
+  std::vector<float> y_vec(fifo.y_data.begin(), fifo.y_data.end());
 
-  if (lines.empty()) {
-    return;
+  size_t pixel_count = static_cast<size_t>(fb_width);
+  splot::RangeF range(x_min, x_max);
+
+  if (fifo.decimation_enabled) {
+    auto lines =
+        splot::computeM4Lines(x_vec.data(), y_vec.data(), x_vec.size(), pixel_count, range);
+
+    if (!lines.empty()) {
+      // Render M4 lines: within each column draw first->min->max->last,
+      // between columns connect last of prev to first of next
+      for (size_t i = 0; i < lines.size(); ++i) {
+        const auto& col = lines[i];
+
+        // Normalize X to screen coordinates
+        float norm_x_first = (col.x_first - x_min) / (x_max - x_min);
+        float norm_x_last = (col.x_last - x_min) / (x_max - x_min);
+        float sx_first = -0.95F + norm_x_first * 1.9F;
+        float sx_last = -0.95F + norm_x_last * 1.9F;
+
+        // Draw within-column path: first -> min -> max -> last
+        float col_pts[8] = { sx_first, col.first + y_offset, sx_first, col.min + y_offset,
+                             sx_last,  col.max + y_offset,   sx_last,  col.last + y_offset };
+        line_renderer.addLineStrip(col_pts, 4, r, g, b, 1.0F, LINE_WIDTH);
+
+        // Connect to next column: last of this -> first of next
+        if (i + 1 < lines.size()) {
+          const auto& next_col = lines[i + 1];
+          float norm_next_x = (next_col.x_first - x_min) / (x_max - x_min);
+          float sx_next = -0.95F + norm_next_x * 1.9F;
+
+          float conn[4] = { sx_last, col.last + y_offset, sx_next, next_col.first + y_offset };
+          line_renderer.addLineStrip(conn, 2, r, g, b, 1.0F, LINE_WIDTH);
+        }
+      }
+      return;
+    }
   }
 
-  // Render connected vertical lines
-  for (size_t i = 0; i < lines.size(); ++i) {
-    // Normalize X to [0, 1] for screen mapping
-    float norm_x = (lines[i].x - x_min) / (x_max - x_min);
-    float screen_x = -0.95F + norm_x * 1.9F;
-    float y_min = lines[i].y_min + y_offset;
-    float y_max = lines[i].y_max + y_offset;
+  // Fallback: render raw points as consecutive segments
+  for (size_t i = 0; i + 1 < x_vec.size(); ++i) {
+    float norm_x0 = (x_vec[i] - x_min) / (x_max - x_min);
+    float norm_x1 = (x_vec[i + 1] - x_min) / (x_max - x_min);
+    float sx0 = -0.95F + norm_x0 * 1.9F;
+    float sx1 = -0.95F + norm_x1 * 1.9F;
 
-    // Draw vertical segment
-    float pts[4] = { screen_x, y_min, screen_x, y_max };
-    line_renderer.addLineStrip(pts, 2, r, g, b, 1.0F, LINE_WIDTH);
-
-    // Connect to next vertical line
-    if (i + 1 < lines.size()) {
-      float next_norm_x = (lines[i + 1].x - x_min) / (x_max - x_min);
-      float next_x = -0.95F + next_norm_x * 1.9F;
-      float next_y_max = lines[i + 1].y_max + y_offset;
-      float conn[4] = { screen_x, y_max, next_x, next_y_max };
-      line_renderer.addLineStrip(conn, 2, r, g, b, 1.0F, LINE_WIDTH);
-    }
+    float seg[4] = { sx0, y_vec[i] + y_offset, sx1, y_vec[i + 1] + y_offset };
+    line_renderer.addLineStrip(seg, 2, r, g, b, 1.0F, LINE_WIDTH);
   }
 }
 
@@ -309,8 +317,8 @@ void init() {
   resetAllSeries();
   prefillSeries();  // Start with FIFO already full
 
-  printf("\nMin-Max Decimation Demo - FIFO Streaming (M1.4)\n");
-  printf("================================================\n");
+  printf("\nM4 Decimation Demo - FIFO Streaming\n");
+  printf("====================================\n");
   printf("4 curves with FIFO sliding window (PlotJuggler pattern):\n");
   printf("  - Green (top):    Smooth sine wave\n");
   printf("  - Yellow (upper): Very noisy signal\n");
@@ -466,7 +474,7 @@ sapp_desc sokol_main(int argc, char* argv[]) {
   desc.event_cb = event;
   desc.width = 1280;
   desc.height = 720;
-  desc.window_title = "Splot - FIFO Streaming Demo (M1.4)";
+  desc.window_title = "Splot - M4 Decimation FIFO Streaming Demo";
   desc.icon.sokol_default = true;
   desc.logger.func = slog_func;
   desc.high_dpi = true;

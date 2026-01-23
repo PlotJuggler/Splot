@@ -14,13 +14,12 @@
 #include "splot/curve_style.h"
 
 #include "splot/curve_attributes.h"
-#include "splot/decimated_series.h"
 #include "splot/line_renderer.h"
+#include "splot/m4_decimation.h"
 #include "splot/marker_renderer.h"
 #include "splot/plot_area.h"
 #include "splot/plot_series_data.h"
 
-#include <algorithm>
 #include <vector>
 
 namespace splot {
@@ -44,25 +43,25 @@ inline float pixelToNdcY(double py, int fb_height) {
 
 class LineStyle : public CurveStyle {
 public:
-  void render(const PlotSeriesData& data, const DecimatedSeries* decimated,
+  void render(const PlotSeriesData& data, const std::vector<M4Line>* m4_lines,
               const PlotArea& plot_area, LineRenderer& line_renderer,
               [[maybe_unused]] MarkerRenderer& marker_renderer,
               const CurveAttributes& attrs) override {
     const size_t count = data.size();
     if (count < 2) {
-      return;  // Need at least 2 points for a line
+      return;
     }
 
     const int fb_width = plot_area.width();
     const int fb_height = plot_area.height();
 
-    // Use decimation if available (for large datasets)
-    if (decimated != nullptr) {
-      renderDecimated(decimated, plot_area, line_renderer, attrs, fb_width, fb_height);
+    // Use M4 decimation if available
+    if (m4_lines != nullptr && !m4_lines->empty()) {
+      renderM4(*m4_lines, plot_area, line_renderer, attrs, fb_width, fb_height);
       return;
     }
 
-    // Full resolution rendering for small datasets
+    // Full resolution rendering
     std::vector<float> ndc_points(count * 2);
 
     for (size_t i = 0; i < count; ++i) {
@@ -78,102 +77,16 @@ public:
   }
 
 private:
-  void renderDecimated(const DecimatedSeries* decimated, const PlotArea& plot_area,
-                       LineRenderer& line_renderer, const CurveAttributes& attrs, int fb_width,
-                       int fb_height) {
-    // Get visible range from scale maps and pixel count from plot area
-    RangeF x_range(static_cast<float>(plot_area.xScaleMap().dataMin()),
-                   static_cast<float>(plot_area.xScaleMap().dataMax()));
-    const size_t pixel_count = static_cast<size_t>(plot_area.width());
-
-    // Try M4 rendering if enabled (better than MinMax, fewer artifacts)
-    // M4 will fall back to next method if point density is too low (< 2 pts/pixel)
-    if (decimated->isM4Enabled()) {
-      bool m4_rendered = renderM4(decimated, plot_area, line_renderer, attrs, fb_width, fb_height,
-                                  pixel_count, x_range);
-      if (m4_rendered) {
-        return;  // M4 succeeded, done
-      }
-      // M4 returned empty (point density too low), fall through to next rendering method
-    }
-
-    // Fall back to min-max rendering
-    renderMinMax(decimated, plot_area, line_renderer, attrs, fb_width, fb_height, pixel_count,
-                 x_range);
-  }
-
-  void renderMinMax(const DecimatedSeries* decimated, const PlotArea& plot_area,
-                    LineRenderer& line_renderer, const CurveAttributes& attrs, int fb_width,
-                    int fb_height, size_t pixel_count, RangeF x_range) {
-    // Get decimated vertical lines (one per pixel column)
-    std::vector<VerticalLine> lines = decimated->getVerticalLines(pixel_count, x_range);
-
-    if (lines.empty()) {
-      return;
-    }
-
-    // Min-max decimation rendering strategy:
-    // For each pixel column, draw the min-max envelope as vertical segments
-    // and connect them to show line continuity
-    //
-    // Pattern: Connect via path that goes through (x, y_min) and (x, y_max)
-    // This creates a filled envelope effect that represents all data in each pixel
-
-    for (size_t i = 0; i < lines.size(); ++i) {
-      const VerticalLine& line = lines[i];
-      const float ndc_x =
-          pixelToNdcX(plot_area.dataToPixelX(static_cast<double>(line.x)), fb_width);
-      const float ndc_y_min =
-          pixelToNdcY(plot_area.dataToPixelY(static_cast<double>(line.y_min)), fb_height);
-      const float ndc_y_max =
-          pixelToNdcY(plot_area.dataToPixelY(static_cast<double>(line.y_max)), fb_height);
-
-      // Draw vertical segment for this pixel column (min to max)
-      if (line.y_min != line.y_max) {
-        line_renderer.addSegment(ndc_x, ndc_y_min, ndc_x, ndc_y_max, attrs.r, attrs.g, attrs.b,
-                                 attrs.alpha, attrs.line_width);
-      }
-
-      // Connect to next column (using midpoints for smooth visual)
-      if (i + 1 < lines.size()) {
-        const VerticalLine& next_line = lines[i + 1];
-        const float next_ndc_x =
-            pixelToNdcX(plot_area.dataToPixelX(static_cast<double>(next_line.x)), fb_width);
-        const float next_ndc_y_min =
-            pixelToNdcY(plot_area.dataToPixelY(static_cast<double>(next_line.y_min)), fb_height);
-        const float next_ndc_y_max =
-            pixelToNdcY(plot_area.dataToPixelY(static_cast<double>(next_line.y_max)), fb_height);
-
-        // Connect max of current to max of next
-        line_renderer.addSegment(ndc_x, ndc_y_max, next_ndc_x, next_ndc_y_max, attrs.r, attrs.g,
-                                 attrs.b, attrs.alpha, attrs.line_width);
-
-        // Connect min of current to min of next
-        line_renderer.addSegment(ndc_x, ndc_y_min, next_ndc_x, next_ndc_y_min, attrs.r, attrs.g,
-                                 attrs.b, attrs.alpha, attrs.line_width);
-      }
-    }
-  }
-
-  bool renderM4(const DecimatedSeries* decimated, const PlotArea& plot_area,
+  void renderM4(const std::vector<M4Line>& lines, const PlotArea& plot_area,
                 LineRenderer& line_renderer, const CurveAttributes& attrs, int fb_width,
-                int fb_height, size_t pixel_count, RangeF x_range) {
-    // Get M4 lines (one per pixel column with first, min, max, last)
-    std::vector<M4Line> lines = decimated->getM4Lines(pixel_count, x_range);
-
-    // If M4 returns empty (point density too low), caller should fall back to raw rendering
-    if (lines.empty()) {
-      return false;
-    }
-
+                int fb_height) {
     // M4 rendering strategy:
-    // - Within each column: draw path first → min → max → last (4 values)
+    // - Within each column: draw path first -> min -> max -> last (4 values)
     // - Between columns: connect last of previous to first of current
     // This preserves temporal ordering and eliminates false pixels
 
     for (size_t i = 0; i < lines.size(); ++i) {
       const M4Line& line = lines[i];
-      // Use x_first for the vertical line position
       const float ndc_x_first =
           pixelToNdcX(plot_area.dataToPixelX(static_cast<double>(line.x_first)), fb_width);
       const float ndc_first =
@@ -185,8 +98,7 @@ private:
       const float ndc_last =
           pixelToNdcY(plot_area.dataToPixelY(static_cast<double>(line.last)), fb_height);
 
-      // Within-column path: first → min → max → last (vertical line at x_first)
-      // Only draw if values differ (avoid zero-length segments)
+      // Within-column path: first -> min -> max -> last
       if (ndc_first != ndc_min) {
         line_renderer.addSegment(ndc_x_first, ndc_first, ndc_x_first, ndc_min, attrs.r, attrs.g,
                                  attrs.b, attrs.alpha, attrs.line_width);
@@ -214,8 +126,6 @@ private:
                                  attrs.g, attrs.b, attrs.alpha, attrs.line_width);
       }
     }
-
-    return true;  // Successfully rendered with M4
   }
 };
 
@@ -225,7 +135,7 @@ private:
 
 class DotsStyle : public CurveStyle {
 public:
-  void render(const PlotSeriesData& data, [[maybe_unused]] const DecimatedSeries* decimated,
+  void render(const PlotSeriesData& data, [[maybe_unused]] const std::vector<M4Line>* m4_lines,
               const PlotArea& plot_area, [[maybe_unused]] LineRenderer& line_renderer,
               MarkerRenderer& marker_renderer, const CurveAttributes& attrs) override {
     const size_t count = data.size();
@@ -236,10 +146,6 @@ public:
     const int fb_width = plot_area.width();
     const int fb_height = plot_area.height();
 
-    // Decimate markers if we have more than the renderer can handle
-    // Use uniform sampling to show markers distributed across the entire dataset
-    // NOTE: Uniform sampling may miss outliers. Future improvement: spatial
-    // decimation (one marker per pixel cell) as planned in M5.5
     const uint32_t max_markers = MarkerRenderer::maxMarkers();
     const size_t step = (count > max_markers) ? ((count + max_markers - 1) / max_markers) : 1;
 
@@ -262,14 +168,14 @@ public:
 
 class LinesAndDotsStyle : public CurveStyle {
 public:
-  void render(const PlotSeriesData& data, const DecimatedSeries* decimated,
+  void render(const PlotSeriesData& data, const std::vector<M4Line>* m4_lines,
               const PlotArea& plot_area, LineRenderer& line_renderer,
               MarkerRenderer& marker_renderer, const CurveAttributes& attrs) override {
     // Render lines first (background)
-    line_style.render(data, decimated, plot_area, line_renderer, marker_renderer, attrs);
+    line_style.render(data, m4_lines, plot_area, line_renderer, marker_renderer, attrs);
 
     // Then render dots (foreground)
-    dots_style.render(data, decimated, plot_area, line_renderer, marker_renderer, attrs);
+    dots_style.render(data, m4_lines, plot_area, line_renderer, marker_renderer, attrs);
   }
 
 private:
@@ -279,12 +185,11 @@ private:
 
 //
 // StepsStyle - Horizontal then vertical (staircase)
-// TODO(M5.5): Add decimation support for large datasets
 //
 
 class StepsStyle : public CurveStyle {
 public:
-  void render(const PlotSeriesData& data, [[maybe_unused]] const DecimatedSeries* decimated,
+  void render(const PlotSeriesData& data, [[maybe_unused]] const std::vector<M4Line>* m4_lines,
               const PlotArea& plot_area, LineRenderer& line_renderer,
               [[maybe_unused]] MarkerRenderer& marker_renderer,
               const CurveAttributes& attrs) override {
@@ -296,7 +201,6 @@ public:
     const int fb_width = plot_area.width();
     const int fb_height = plot_area.height();
 
-    // Convert to horizontal + vertical segments
     for (size_t i = 0; i < count - 1; ++i) {
       const Point2D p0 = data.sample(i);
       const Point2D p1 = data.sample(i + 1);
@@ -319,12 +223,11 @@ public:
 
 //
 // StepsInvertedStyle - Vertical then horizontal
-// TODO(M5.5): Add decimation support for large datasets
 //
 
 class StepsInvertedStyle : public CurveStyle {
 public:
-  void render(const PlotSeriesData& data, [[maybe_unused]] const DecimatedSeries* decimated,
+  void render(const PlotSeriesData& data, [[maybe_unused]] const std::vector<M4Line>* m4_lines,
               const PlotArea& plot_area, LineRenderer& line_renderer,
               [[maybe_unused]] MarkerRenderer& marker_renderer,
               const CurveAttributes& attrs) override {
@@ -336,7 +239,6 @@ public:
     const int fb_width = plot_area.width();
     const int fb_height = plot_area.height();
 
-    // Convert to vertical + horizontal segments
     for (size_t i = 0; i < count - 1; ++i) {
       const Point2D p0 = data.sample(i);
       const Point2D p1 = data.sample(i + 1);
@@ -359,12 +261,11 @@ public:
 
 //
 // SticksStyle - Vertical lines from baseline
-// TODO(M5.5): Add decimation support for large datasets
 //
 
 class SticksStyle : public CurveStyle {
 public:
-  void render(const PlotSeriesData& data, [[maybe_unused]] const DecimatedSeries* decimated,
+  void render(const PlotSeriesData& data, [[maybe_unused]] const std::vector<M4Line>* m4_lines,
               const PlotArea& plot_area, LineRenderer& line_renderer,
               [[maybe_unused]] MarkerRenderer& marker_renderer,
               const CurveAttributes& attrs) override {

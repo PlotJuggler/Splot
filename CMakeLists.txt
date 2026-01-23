@@ -175,9 +175,7 @@ set(SPLOT_SOURCES
     src/renderer.cpp
     src/line_renderer.cpp
     src/marker_renderer.cpp
-    src/minmax_tree.cpp
-    src/m4_tree.cpp
-    src/decimated_series.cpp
+    src/m4_decimation.cpp
     src/scale_map.cpp
     src/scale_engine.cpp
     src/plot_area.cpp

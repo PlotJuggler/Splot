@@ -14,8 +14,8 @@
 
 #include "splot/qsplot_widget.h"
 #include "splot/color.h"
-#include "splot/decimated_series.h"
 #include "splot/line_renderer.h"
+#include "splot/m4_decimation.h"
 #include "splot/marker_renderer.h"
 #include "splot/plot_area.h"
 #include "splot/plot_axis.h"
@@ -51,8 +51,9 @@ namespace {
 std::vector<double> x_data;
 std::vector<double> y_data;
 
-// Splot-specific data for decimation
-splot::DecimatedSeries decimated_series;
+// Splot-specific float buffers for M4 decimation
+std::vector<float> x_float_data;
+std::vector<float> y_float_data;
 bool decimation_enabled = false;
 
 // Splot components
@@ -101,25 +102,54 @@ void renderSplotCurveRaw(const std::vector<double>& xs, const std::vector<double
 
 void renderSplotCurveDecimated(splot::PlotArea& area, splot::LineRenderer& lines, int canvas_width,
                                int canvas_height, const splot::Color& color, float line_width) {
-  // Get the plot area width in pixels
   int plot_width = area.width();
-  if (plot_width <= 0) {
+  if (plot_width <= 0 || x_float_data.empty()) {
     return;
   }
 
-  // Query decimated series for vertical lines
   splot::RangeF x_range(static_cast<float>(area.xScaleMap().dataMin()),
                         static_cast<float>(area.xScaleMap().dataMax()));
-  auto vertical_lines = decimated_series.getVerticalLines(static_cast<size_t>(plot_width), x_range);
+  auto m4_lines =
+      splot::computeM4Lines(x_float_data.data(), y_float_data.data(), x_float_data.size(),
+                            static_cast<size_t>(plot_width), x_range);
 
-  for (const auto& vline : vertical_lines) {
-    auto px = static_cast<float>(area.dataToPixelX(vline.x));
-    auto py_min = static_cast<float>(area.dataToPixelY(vline.y_min));
-    auto py_max = static_cast<float>(area.dataToPixelY(vline.y_max));
+  float prev_last_ndc_x = 0.0F;
+  float prev_last_ndc_y = 0.0F;
+  bool have_prev = false;
 
-    lines.addSegment(pixelToNdcX(px, canvas_width), pixelToNdcY(py_min, canvas_height),
-                     pixelToNdcX(px, canvas_width), pixelToNdcY(py_max, canvas_height), color,
-                     line_width);
+  for (const auto& line : m4_lines) {
+    auto px_first = static_cast<float>(area.dataToPixelX(static_cast<double>(line.x_first)));
+    auto py_first = static_cast<float>(area.dataToPixelY(static_cast<double>(line.first)));
+    auto py_min = static_cast<float>(area.dataToPixelY(static_cast<double>(line.min)));
+    auto py_max = static_cast<float>(area.dataToPixelY(static_cast<double>(line.max)));
+    auto py_last = static_cast<float>(area.dataToPixelY(static_cast<double>(line.last)));
+
+    float ndc_x_first = pixelToNdcX(px_first, canvas_width);
+    float ndc_first = pixelToNdcY(py_first, canvas_height);
+    float ndc_min = pixelToNdcY(py_min, canvas_height);
+    float ndc_max = pixelToNdcY(py_max, canvas_height);
+    float ndc_last = pixelToNdcY(py_last, canvas_height);
+
+    // Connect to previous column
+    if (have_prev) {
+      lines.addSegment(prev_last_ndc_x, prev_last_ndc_y, ndc_x_first, ndc_first, color, line_width);
+    }
+
+    // Within-column path: first -> min -> max -> last
+    if (ndc_first != ndc_min) {
+      lines.addSegment(ndc_x_first, ndc_first, ndc_x_first, ndc_min, color, line_width);
+    }
+    if (ndc_min != ndc_max) {
+      lines.addSegment(ndc_x_first, ndc_min, ndc_x_first, ndc_max, color, line_width);
+    }
+    if (ndc_max != ndc_last) {
+      lines.addSegment(ndc_x_first, ndc_max, ndc_x_first, ndc_last, color, line_width);
+    }
+
+    auto px_last = static_cast<float>(area.dataToPixelX(static_cast<double>(line.x_last)));
+    prev_last_ndc_x = pixelToNdcX(px_last, canvas_width);
+    prev_last_ndc_y = ndc_last;
+    have_prev = true;
   }
 }
 
@@ -310,15 +340,13 @@ private:
       y_data[i] = std::sin(t) + noise(rng);
     }
 
-    // Update decimated series
-    std::vector<float> x_float(num_points_);
-    std::vector<float> y_float(num_points_);
+    // Update float buffers for M4 decimation
+    x_float_data.resize(num_points_);
+    y_float_data.resize(num_points_);
     for (size_t i = 0; i < num_points_; ++i) {
-      x_float[i] = static_cast<float>(x_data[i]);
-      y_float[i] = static_cast<float>(y_data[i]);
+      x_float_data[i] = static_cast<float>(x_data[i]);
+      y_float_data[i] = static_cast<float>(y_data[i]);
     }
-    decimated_series.setData(x_float.data(), y_float.data(), num_points_);
-    decimated_series.setDecimationEnabled(true);
 
     if (!x_data.empty()) {
       qwt_plot_->setAxisScale(QwtPlot::xBottom, x_data.front(), x_data.back());
