@@ -55,6 +55,10 @@ namespace {
 bool g_verbose = false;
 size_t g_initial_points = 100000;
 
+// Decimation mode enum
+enum class DecimationMode { TREE, ON_THE_FLY, OFF };
+DecimationMode g_decimation_mode = DecimationMode::TREE;
+
 // Shared data buffer for both plots
 std::vector<double> x_data;
 std::vector<double> y_data;
@@ -65,7 +69,6 @@ std::vector<float> y_float;
 
 // Decimation support
 splot::DecimatedSeries decimated_series;
-bool decimation_enabled = true;  // Default ON for fair comparison at large point counts
 
 // Splot components
 std::unique_ptr<splot::PlotAxis> left_axis;
@@ -138,6 +141,101 @@ void renderSplotCurveDecimated(splot::PlotArea& area, splot::LineRenderer& lines
   }
 }
 
+void renderSplotCurveOnTheFlyM4(splot::PlotArea& area, splot::LineRenderer& lines, int canvas_width,
+                                int canvas_height, const splot::Color& color, float line_width) {
+  int plot_width = area.width();
+  if (plot_width <= 0 || x_float.empty()) {
+    return;
+  }
+
+  // Visible data range
+  float x_min = static_cast<float>(area.xScaleMap().dataMin());
+  float x_max = static_cast<float>(area.xScaleMap().dataMax());
+  if (x_min >= x_max) {
+    return;
+  }
+
+  size_t n = x_float.size();
+  size_t pixel_count = static_cast<size_t>(plot_width);
+  float col_width = (x_max - x_min) / static_cast<float>(pixel_count);
+
+  // Find first data point in visible range via binary search
+  auto it = std::lower_bound(x_float.begin(), x_float.end(), x_min);
+  size_t start_idx = static_cast<size_t>(it - x_float.begin());
+
+  // Single linear scan: compute M4 values per pixel column
+  // Previous column's last value for inter-column connections
+  float prev_x_last = 0.0F;
+  float prev_last = 0.0F;
+  bool has_prev = false;
+
+  size_t i = start_idx;
+  for (size_t col = 0; col < pixel_count && i < n; ++col) {
+    float col_x_min = x_min + static_cast<float>(col) * col_width;
+    float col_x_max = col_x_min + col_width;
+
+    // Skip columns with no data
+    if (i >= n || x_float[i] >= col_x_max) {
+      continue;
+    }
+
+    // First point in this column
+    float x_first = x_float[i];
+    float first = y_float[i];
+    float y_min_val = first;
+    float y_max_val = first;
+    float x_last_val = x_first;
+    float last = first;
+
+    ++i;
+
+    // Scan remaining points in this column
+    while (i < n && x_float[i] < col_x_max) {
+      float y = y_float[i];
+      if (y < y_min_val) {
+        y_min_val = y;
+      }
+      if (y > y_max_val) {
+        y_max_val = y;
+      }
+      x_last_val = x_float[i];
+      last = y;
+      ++i;
+    }
+
+    // Render M4 pattern for this column
+    float ndc_x_first = pixelToNdcX(static_cast<float>(area.dataToPixelX(x_first)), canvas_width);
+    float ndc_first = pixelToNdcY(static_cast<float>(area.dataToPixelY(first)), canvas_height);
+    float ndc_min = pixelToNdcY(static_cast<float>(area.dataToPixelY(y_min_val)), canvas_height);
+    float ndc_max = pixelToNdcY(static_cast<float>(area.dataToPixelY(y_max_val)), canvas_height);
+    float ndc_last = pixelToNdcY(static_cast<float>(area.dataToPixelY(last)), canvas_height);
+
+    // Inter-column connection: previous last → current first
+    if (has_prev) {
+      float ndc_prev_x =
+          pixelToNdcX(static_cast<float>(area.dataToPixelX(prev_x_last)), canvas_width);
+      float ndc_prev_last =
+          pixelToNdcY(static_cast<float>(area.dataToPixelY(prev_last)), canvas_height);
+      lines.addSegment(ndc_prev_x, ndc_prev_last, ndc_x_first, ndc_first, color, line_width);
+    }
+
+    // Within-column path: first → min → max → last
+    if (ndc_first != ndc_min) {
+      lines.addSegment(ndc_x_first, ndc_first, ndc_x_first, ndc_min, color, line_width);
+    }
+    if (ndc_min != ndc_max) {
+      lines.addSegment(ndc_x_first, ndc_min, ndc_x_first, ndc_max, color, line_width);
+    }
+    if (ndc_max != ndc_last) {
+      lines.addSegment(ndc_x_first, ndc_max, ndc_x_first, ndc_last, color, line_width);
+    }
+
+    prev_x_last = x_last_val;
+    prev_last = last;
+    has_prev = true;
+  }
+}
+
 void renderSplot(splot::PlotArea& area, splot::LineRenderer& lines, splot::TextRenderer& text,
                  splot::MarkerRenderer& /*markers*/, int width, int height) {
   area.setCanvasSize(width, height);
@@ -167,14 +265,21 @@ void renderSplot(splot::PlotArea& area, splot::LineRenderer& lines, splot::TextR
   grid->render(lines, area, width, height);
   lines.draw(width, height);
 
-  // 4. Render curve (decimated or raw batched)
+  // 4. Render curve based on decimation mode
   lines.beginBatch();
-  if (decimation_enabled) {
-    renderSplotCurveDecimated(area, lines, width, height, splot::Color::rgb(LINE_R, LINE_G, LINE_B),
-                              LINE_WIDTH);
-  } else {
-    renderSplotCurveBatched(x_data, y_data, splot::Color::rgb(LINE_R, LINE_G, LINE_B), LINE_WIDTH,
-                            area, lines, width, height);
+  switch (g_decimation_mode) {
+    case DecimationMode::TREE:
+      renderSplotCurveDecimated(area, lines, width, height,
+                                splot::Color::rgb(LINE_R, LINE_G, LINE_B), LINE_WIDTH);
+      break;
+    case DecimationMode::ON_THE_FLY:
+      renderSplotCurveOnTheFlyM4(area, lines, width, height,
+                                 splot::Color::rgb(LINE_R, LINE_G, LINE_B), LINE_WIDTH);
+      break;
+    case DecimationMode::OFF:
+      renderSplotCurveBatched(x_data, y_data, splot::Color::rgb(LINE_R, LINE_G, LINE_B), LINE_WIDTH,
+                              area, lines, width, height);
+      break;
   }
   lines.draw(width, height);
 
@@ -211,7 +316,14 @@ protected:
       num_points_ = std::max(size_t(100000), num_points_ - 100000);
       updatePointsLabel();
     } else if (e->key() == Qt::Key_D) {
-      decimation_enabled = !decimation_enabled;
+      // Cycle through modes: TREE → ON_THE_FLY → OFF → TREE
+      if (g_decimation_mode == DecimationMode::TREE) {
+        g_decimation_mode = DecimationMode::ON_THE_FLY;
+      } else if (g_decimation_mode == DecimationMode::ON_THE_FLY) {
+        g_decimation_mode = DecimationMode::OFF;
+      } else {
+        g_decimation_mode = DecimationMode::TREE;
+      }
       updatePointsLabel();
     }
     QMainWindow::keyPressEvent(e);
@@ -322,15 +434,25 @@ private:
       y_data[i] = std::sin(t) + noise(rng);
     }
 
-    // Update decimated series for Splot (reuse float buffers)
+    // Convert to float for Splot (reuse float buffers)
     x_float.resize(num_points_);
     y_float.resize(num_points_);
     for (size_t i = 0; i < num_points_; ++i) {
       x_float[i] = static_cast<float>(x_data[i]);
       y_float[i] = static_cast<float>(y_data[i]);
     }
-    decimated_series.setData(x_float.data(), y_float.data(), num_points_);
-    decimated_series.setDecimationEnabled(true);
+
+    // Only build the decimation tree when in TREE mode
+    if (g_decimation_mode == DecimationMode::TREE) {
+      auto tree_start = std::chrono::high_resolution_clock::now();
+      decimated_series.setData(x_float.data(), y_float.data(), num_points_);
+      decimated_series.setDecimationEnabled(true);
+      auto tree_end = std::chrono::high_resolution_clock::now();
+      last_tree_build_ms_ =
+          std::chrono::duration<double, std::milli>(tree_end - tree_start).count();
+    } else {
+      last_tree_build_ms_ = 0.0;
+    }
 
     // Update axis range based on data
     if (!x_data.empty()) {
@@ -354,6 +476,7 @@ private:
     generateData();
     auto gen_end = std::chrono::high_resolution_clock::now();
     double gen_ms = std::chrono::duration<double, std::milli>(gen_end - gen_start).count();
+    double tree_ms = last_tree_build_ms_;
 
     // Update Qwt and measure time
     auto qwt_start = std::chrono::high_resolution_clock::now();
@@ -369,7 +492,7 @@ private:
     splot_widget_->repaint();
     auto splot_end = std::chrono::high_resolution_clock::now();
     double splot_ms = std::chrono::duration<double, std::milli>(splot_end - splot_start).count();
-    updateSplotFps(splot_ms, gen_ms);
+    updateSplotFps(splot_ms, gen_ms, tree_ms);
   }
 
   void updateQwtFps(double frame_ms) {
@@ -389,7 +512,7 @@ private:
         QString("Qwt: %1 ms/frame (%2 FPS)").arg(avg_ms, 0, 'f', 1).arg(fps, 0, 'f', 1));
   }
 
-  void updateSplotFps(double frame_ms, double gen_ms = 0.0) {
+  void updateSplotFps(double frame_ms, double gen_ms = 0.0, double tree_ms = 0.0) {
     splot_frame_times_.push_back(frame_ms);
     if (splot_frame_times_.size() > 30) {
       splot_frame_times_.erase(splot_frame_times_.begin());
@@ -413,22 +536,29 @@ private:
       if (!qwt_frame_times_.empty()) {
         qwt_avg /= static_cast<double>(qwt_frame_times_.size());
       }
-      std::printf("[frame] gen=%.2f ms  qwt=%.2f ms  splot=%.2f ms (instant: %.2f ms)\n", gen_ms,
-                  qwt_avg, avg_ms, frame_ms);
+      std::printf(
+          "[frame] gen=%.2f ms (tree=%.2f)  qwt=%.2f ms  splot=%.2f ms (instant: %.2f ms)\n",
+          gen_ms, tree_ms, qwt_avg, avg_ms, frame_ms);
     }
   }
 
   void updatePointsLabel() {
-    points_label_->setText(QString("Points: %1  |  UP/DOWN: ±100K  |  D: toggle decimation (%2)")
+    const char* mode_str = "Tree";
+    if (g_decimation_mode == DecimationMode::ON_THE_FLY) {
+      mode_str = "OnTheFly";
+    } else if (g_decimation_mode == DecimationMode::OFF) {
+      mode_str = "Off";
+    }
+    points_label_->setText(QString("Points: %1  |  UP/DOWN: ±100K  |  D: cycle decimation (%2)")
                                .arg(num_points_)
-                               .arg(decimation_enabled ? "ON" : "OFF"));
-    splot_header_->setText(
-        QString("Splot (GPU Accelerated - %1)").arg(decimation_enabled ? "Decimated" : "Raw"));
+                               .arg(mode_str));
+    splot_header_->setText(QString("Splot (GPU Accelerated - %1)").arg(mode_str));
   }
 
   // Data
   size_t num_points_ = g_initial_points;
   double time_offset_ = 0.0;
+  double last_tree_build_ms_ = 0.0;
 
   // Widgets
   QwtPlot* qwt_plot_ = nullptr;
@@ -458,10 +588,20 @@ int main(int argc, char* argv[]) {
         g_initial_points = 1000;
       }
       ++i;  // skip value
+    } else if (std::strcmp(argv[i], "--mode") == 0 && i + 1 < argc) {
+      ++i;
+      if (std::strcmp(argv[i], "tree") == 0) {
+        g_decimation_mode = DecimationMode::TREE;
+      } else if (std::strcmp(argv[i], "fly") == 0) {
+        g_decimation_mode = DecimationMode::ON_THE_FLY;
+      } else if (std::strcmp(argv[i], "off") == 0) {
+        g_decimation_mode = DecimationMode::OFF;
+      }
     } else if (std::strcmp(argv[i], "--help") == 0) {
-      std::printf("Usage: %s [--verbose] [--points N]\n", argv[0]);
-      std::printf("  --verbose   Print per-frame timing to stdout\n");
-      std::printf("  --points N  Initial number of points (default: 100000)\n");
+      std::printf("Usage: %s [--verbose] [--points N] [--mode tree|fly|off]\n", argv[0]);
+      std::printf("  --verbose        Print per-frame timing to stdout\n");
+      std::printf("  --points N       Initial number of points (default: 100000)\n");
+      std::printf("  --mode tree|fly|off  Decimation mode (default: tree)\n");
       return 0;
     }
   }
