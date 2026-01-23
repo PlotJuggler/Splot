@@ -27,12 +27,12 @@
 #include <QKeyEvent>
 #include <QLabel>
 #include <QMainWindow>
+#include <QPen>
 #include <QSurfaceFormat>
 #include <QTimer>
 #include <QVBoxLayout>
 
 #include <qwt_plot.h>
-#include <qwt_plot_canvas.h>
 #include <qwt_plot_curve.h>
 #include <qwt_plot_glcanvas.h>
 

@@ -36,14 +36,14 @@ struct M4Line {
  *
  * Performs a single linear sweep over the visible portion of the data,
  * computing first/min/max/last for each pixel column. Returns empty if
- * point density is too low (< 2 points per pixel).
+ * visible points do not exceed pixel count (no decimation benefit).
  *
  * @param x Sorted X values (monotonically increasing)
  * @param y Corresponding Y values
  * @param count Number of data points
  * @param pixel_count Number of pixel columns to generate
  * @param x_range Visible X range
- * @return Vector of M4 line segments (empty if density too low)
+ * @return Vector of M4 line segments (empty if no decimation benefit)
  */
 [[nodiscard]] std::vector<M4Line> computeM4Lines(const float* x, const float* y, size_t count,
                                                  size_t pixel_count, RangeF x_range);

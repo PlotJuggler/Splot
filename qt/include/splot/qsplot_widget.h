@@ -83,6 +83,15 @@ public:
   void setTargetFps(int fps);
 
   /**
+   * @brief Force a render frame, bypassing Qt's internal paint scheduling
+   *
+   * This makes the GL context current and calls paintGL() directly,
+   * regardless of whether Qt thinks the widget needs repainting.
+   * Useful for benchmarking where every frame must be rendered.
+   */
+  void renderFrame();
+
+  /**
    * @brief Access the PlotArea for configuration
    * @return Reference to the internal PlotArea
    */

@@ -30,18 +30,19 @@
 #include <QKeyEvent>
 #include <QLabel>
 #include <QMainWindow>
+#include <QPen>
 #include <QSurfaceFormat>
 #include <QTimer>
 #include <QVBoxLayout>
 
 // Qwt includes
 #include <qwt_plot.h>
-#include <qwt_plot_canvas.h>
 #include <qwt_plot_curve.h>
 #include <qwt_plot_glcanvas.h>
 
 #include "sokol_gfx.h"
 
+#include <algorithm>
 #include <chrono>
 #include <cmath>
 #include <cstdio>
@@ -59,6 +60,9 @@ size_t g_initial_points = 100000;
 // Decimation mode enum
 enum class DecimationMode { M4, ON_THE_FLY, OFF };
 DecimationMode g_decimation_mode = DecimationMode::M4;
+
+// Render callback timing (measured inside paintGL)
+double g_last_render_ms = 0.0;
 
 // Primary data store (streaming push/pop)
 splot::VectorSeriesData series_data;
@@ -147,43 +151,56 @@ void renderSplotCurveM4(splot::PlotArea& area, splot::LineRenderer& lines, int c
       splot::computeM4Lines(x_float_data.data(), y_float_data.data(), x_float_data.size(),
                             static_cast<size_t>(plot_width), x_range);
 
-  float prev_last_ndc_x = 0.0F;
-  float prev_last_ndc_y = 0.0F;
-  bool have_prev = false;
+  if (m4_lines.empty()) {
+    return;
+  }
+
+  // Build a single continuous polyline with trend-aware point ordering
+  // (matching Qwt's FilterPointsAggressive rendering)
+  static std::vector<float> ndc_points;
+  ndc_points.clear();
+  ndc_points.reserve(m4_lines.size() * 10);
 
   for (const auto& line : m4_lines) {
-    auto px_first = static_cast<float>(area.dataToPixelX(static_cast<double>(line.x_first)));
-    auto py_first = static_cast<float>(area.dataToPixelY(static_cast<double>(line.first)));
-    auto py_min = static_cast<float>(area.dataToPixelY(static_cast<double>(line.min)));
-    auto py_max = static_cast<float>(area.dataToPixelY(static_cast<double>(line.max)));
-    auto py_last = static_cast<float>(area.dataToPixelY(static_cast<double>(line.last)));
+    float ndc_x_first = pixelToNdcX(
+        static_cast<float>(area.dataToPixelX(static_cast<double>(line.x_first))), canvas_width);
+    float ndc_x_last = pixelToNdcX(
+        static_cast<float>(area.dataToPixelX(static_cast<double>(line.x_last))), canvas_width);
+    float ndc_first = pixelToNdcY(
+        static_cast<float>(area.dataToPixelY(static_cast<double>(line.first))), canvas_height);
+    float ndc_min = pixelToNdcY(
+        static_cast<float>(area.dataToPixelY(static_cast<double>(line.min))), canvas_height);
+    float ndc_max = pixelToNdcY(
+        static_cast<float>(area.dataToPixelY(static_cast<double>(line.max))), canvas_height);
+    float ndc_last = pixelToNdcY(
+        static_cast<float>(area.dataToPixelY(static_cast<double>(line.last))), canvas_height);
 
-    float ndc_x_first = pixelToNdcX(px_first, canvas_width);
-    float ndc_first = pixelToNdcY(py_first, canvas_height);
-    float ndc_min = pixelToNdcY(py_min, canvas_height);
-    float ndc_max = pixelToNdcY(py_max, canvas_height);
-    float ndc_last = pixelToNdcY(py_last, canvas_height);
+    // Trend-aware ordering:
+    //   Ascending  (last >= first): first -> min -> max -> last
+    //   Descending (last <  first): first -> max -> min -> last
+    float ndc_second = (line.last >= line.first) ? ndc_min : ndc_max;
+    float ndc_third = (line.last >= line.first) ? ndc_max : ndc_min;
 
-    // Connect to previous column
-    if (have_prev) {
-      lines.addSegment(prev_last_ndc_x, prev_last_ndc_y, ndc_x_first, ndc_first, color, line_width);
-    }
+    ndc_points.push_back(ndc_x_first);
+    ndc_points.push_back(ndc_first);
 
-    // Within-column path: first -> min -> max -> last
-    if (ndc_first != ndc_min) {
-      lines.addSegment(ndc_x_first, ndc_first, ndc_x_first, ndc_min, color, line_width);
+    if (ndc_second != ndc_first) {
+      ndc_points.push_back(ndc_x_first);
+      ndc_points.push_back(ndc_second);
     }
-    if (ndc_min != ndc_max) {
-      lines.addSegment(ndc_x_first, ndc_min, ndc_x_first, ndc_max, color, line_width);
+    if (ndc_third != ndc_second) {
+      ndc_points.push_back(ndc_x_first);
+      ndc_points.push_back(ndc_third);
     }
-    if (ndc_max != ndc_last) {
-      lines.addSegment(ndc_x_first, ndc_max, ndc_x_first, ndc_last, color, line_width);
+    if (ndc_last != ndc_third || ndc_x_last != ndc_x_first) {
+      ndc_points.push_back(ndc_x_last);
+      ndc_points.push_back(ndc_last);
     }
+  }
 
-    auto px_last = static_cast<float>(area.dataToPixelX(static_cast<double>(line.x_last)));
-    prev_last_ndc_x = pixelToNdcX(px_last, canvas_width);
-    prev_last_ndc_y = ndc_last;
-    have_prev = true;
+  if (ndc_points.size() >= 4) {
+    lines.addLineStrip(ndc_points.data(), static_cast<uint32_t>(ndc_points.size() / 2), color,
+                       line_width);
   }
 }
 
@@ -203,11 +220,12 @@ void renderSplotCurveOnTheFlyM4(const splot::PlotSeriesData& data, splot::PlotAr
     return;
   }
 
+  double span = x_max - x_min;
   size_t pixel_count = static_cast<size_t>(plot_width);
-  double col_width = (x_max - x_min) / static_cast<double>(pixel_count);
+  double scale = static_cast<double>(pixel_count) / span;
+  int max_pixel = static_cast<int>(pixel_count) - 1;
 
   // Binary search for first data point in visible range
-  // (data is monotonic in x for streaming)
   size_t lo = 0;
   size_t hi = n;
   while (lo < hi) {
@@ -220,36 +238,44 @@ void renderSplotCurveOnTheFlyM4(const splot::PlotSeriesData& data, splot::PlotAr
   }
   size_t start_idx = lo;
 
-  // Single linear scan: compute M4 values per pixel column
-  double prev_x_last = 0.0;
-  double prev_last = 0.0;
-  bool has_prev = false;
+  // Find end of visible range
+  size_t end_idx = start_idx;
+  while (end_idx < n && data.sample(end_idx).x <= x_max) {
+    ++end_idx;
+  }
+
+  if (start_idx >= end_idx) {
+    return;
+  }
+
+  // Qwt-style: group consecutive points mapping to the same pixel x,
+  // render as a single polyline with trend-aware ordering.
+  // Use rounding (matching Qwt's qRound behavior).
+  static std::vector<float> ndc_points;
+  ndc_points.clear();
+  ndc_points.reserve(pixel_count * 10);
+
+  auto toPixel = [&](double data_x) -> int {
+    return std::clamp(static_cast<int>(std::lround((data_x - x_min) * scale)), 0, max_pixel);
+  };
 
   size_t i = start_idx;
-  for (size_t col = 0; col < pixel_count && i < n; ++col) {
-    double col_x_min = x_min + static_cast<double>(col) * col_width;
-    double col_x_max = col_x_min + col_width;
-
-    // Skip columns with no data
-    if (i >= n || data.sample(i).x >= col_x_max) {
-      continue;
-    }
-
-    // First point in this column
+  while (i < end_idx) {
     splot::Point2D pt = data.sample(i);
-    double x_first = pt.x;
+    int current_pixel = toPixel(pt.x);
+
     double first = pt.y;
     double y_min_val = first;
     double y_max_val = first;
-    double x_last_val = x_first;
     double last = first;
+    double x_first = pt.x;
 
     ++i;
 
-    // Scan remaining points in this column
-    while (i < n) {
+    // Accumulate consecutive points in same pixel
+    while (i < end_idx) {
       pt = data.sample(i);
-      if (pt.x >= col_x_max) {
+      if (toPixel(pt.x) != current_pixel) {
         break;
       }
       if (pt.y < y_min_val) {
@@ -258,46 +284,47 @@ void renderSplotCurveOnTheFlyM4(const splot::PlotSeriesData& data, splot::PlotAr
       if (pt.y > y_max_val) {
         y_max_val = pt.y;
       }
-      x_last_val = pt.x;
       last = pt.y;
       ++i;
     }
 
-    // Render M4 pattern for this column
-    float ndc_x_first = pixelToNdcX(static_cast<float>(area.dataToPixelX(x_first)), canvas_width);
+    float ndc_x = pixelToNdcX(static_cast<float>(area.dataToPixelX(x_first)), canvas_width);
     float ndc_first = pixelToNdcY(static_cast<float>(area.dataToPixelY(first)), canvas_height);
     float ndc_min = pixelToNdcY(static_cast<float>(area.dataToPixelY(y_min_val)), canvas_height);
     float ndc_max = pixelToNdcY(static_cast<float>(area.dataToPixelY(y_max_val)), canvas_height);
     float ndc_last = pixelToNdcY(static_cast<float>(area.dataToPixelY(last)), canvas_height);
 
-    // Inter-column connection: previous last -> current first
-    if (has_prev) {
-      float ndc_prev_x =
-          pixelToNdcX(static_cast<float>(area.dataToPixelX(prev_x_last)), canvas_width);
-      float ndc_prev_last =
-          pixelToNdcY(static_cast<float>(area.dataToPixelY(prev_last)), canvas_height);
-      lines.addSegment(ndc_prev_x, ndc_prev_last, ndc_x_first, ndc_first, color, line_width);
-    }
+    // Trend-aware ordering
+    float ndc_second = (last >= first) ? ndc_min : ndc_max;
+    float ndc_third = (last >= first) ? ndc_max : ndc_min;
 
-    // Within-column path: first -> min -> max -> last
-    if (ndc_first != ndc_min) {
-      lines.addSegment(ndc_x_first, ndc_first, ndc_x_first, ndc_min, color, line_width);
-    }
-    if (ndc_min != ndc_max) {
-      lines.addSegment(ndc_x_first, ndc_min, ndc_x_first, ndc_max, color, line_width);
-    }
-    if (ndc_max != ndc_last) {
-      lines.addSegment(ndc_x_first, ndc_max, ndc_x_first, ndc_last, color, line_width);
-    }
+    ndc_points.push_back(ndc_x);
+    ndc_points.push_back(ndc_first);
 
-    prev_x_last = x_last_val;
-    prev_last = last;
-    has_prev = true;
+    if (ndc_second != ndc_first) {
+      ndc_points.push_back(ndc_x);
+      ndc_points.push_back(ndc_second);
+    }
+    if (ndc_third != ndc_second) {
+      ndc_points.push_back(ndc_x);
+      ndc_points.push_back(ndc_third);
+    }
+    if (ndc_last != ndc_third) {
+      ndc_points.push_back(ndc_x);
+      ndc_points.push_back(ndc_last);
+    }
+  }
+
+  if (ndc_points.size() >= 4) {
+    lines.addLineStrip(ndc_points.data(), static_cast<uint32_t>(ndc_points.size() / 2), color,
+                       line_width);
   }
 }
 
 void renderSplot(splot::PlotArea& area, splot::LineRenderer& lines, splot::TextRenderer& text,
                  splot::MarkerRenderer& /*markers*/, int width, int height) {
+  auto render_start = std::chrono::high_resolution_clock::now();
+
   area.setCanvasSize(width, height);
 
   // Initialize axes and grid on first call
@@ -348,6 +375,9 @@ void renderSplot(splot::PlotArea& area, splot::LineRenderer& lines, splot::TextR
 
   // 6. Flush text
   text.flush(width, height);
+
+  auto render_end = std::chrono::high_resolution_clock::now();
+  g_last_render_ms = std::chrono::duration<double, std::milli>(render_end - render_start).count();
 }
 
 }  // namespace
@@ -403,10 +433,10 @@ private:
     layout->addWidget(points_label_);
 
     // Qwt section
-    auto* qwt_header = new QLabel("Qwt (OpenGL Canvas)");
-    qwt_header->setAlignment(Qt::AlignCenter);
-    qwt_header->setStyleSheet("background-color: #e0e0e0; padding: 2px;");
-    layout->addWidget(qwt_header);
+    qwt_header_ = new QLabel("Qwt");
+    qwt_header_->setAlignment(Qt::AlignCenter);
+    qwt_header_->setStyleSheet("background-color: #e0e0e0; padding: 2px;");
+    layout->addWidget(qwt_header_);
 
     qwt_plot_ = new QwtPlot();
     qwt_plot_->setMinimumHeight(300);
@@ -441,15 +471,11 @@ private:
   }
 
   void setupQwt() {
-    // Use OpenGL canvas for fair comparison
     auto* gl_canvas = new QwtPlotGLCanvas(qwt_plot_);
     gl_canvas->setFrameStyle(QFrame::NoFrame);
     qwt_plot_->setCanvas(gl_canvas);
-
-    // Set background
     qwt_plot_->setCanvasBackground(Qt::white);
 
-    // Create curve with matching style
     qwt_curve_ = new QwtPlotCurve();
     QColor line_color(static_cast<int>(LINE_R * 255), static_cast<int>(LINE_G * 255),
                       static_cast<int>(LINE_B * 255));
@@ -568,12 +594,11 @@ private:
     double qwt_ms = std::chrono::duration<double, std::milli>(qwt_end - qwt_start).count();
     updateQwtFps(qwt_ms);
 
-    // Update Splot and measure time
-    auto splot_start = std::chrono::high_resolution_clock::now();
-    splot_widget_->repaint();
-    auto splot_end = std::chrono::high_resolution_clock::now();
-    double splot_ms = std::chrono::duration<double, std::milli>(splot_end - splot_start).count();
-    updateSplotFps(splot_ms, gen_ms, build_ms);
+    // Update Splot - timing is measured inside the render callback
+    // renderFrame() bypasses Qt's internal paint scheduling
+    g_last_render_ms = 0.0;
+    splot_widget_->renderFrame();
+    updateSplotFps(g_last_render_ms, gen_ms, build_ms);
   }
 
   void updateQwtFps(double frame_ms) {
@@ -630,9 +655,11 @@ private:
     } else if (g_decimation_mode == DecimationMode::OFF) {
       mode_str = "Off";
     }
+
     points_label_->setText(QString("Points: %1  |  UP/DOWN: +/-100K  |  D: cycle decimation (%2)")
                                .arg(num_points_)
                                .arg(mode_str));
+    qwt_header_->setText("Qwt (OpenGL Canvas)");
     splot_header_->setText(QString("Splot (GPU Accelerated - %1)").arg(mode_str));
   }
 
@@ -650,6 +677,7 @@ private:
   QLabel* qwt_fps_label_ = nullptr;
   QLabel* splot_fps_label_ = nullptr;
   QLabel* points_label_ = nullptr;
+  QLabel* qwt_header_ = nullptr;
   QLabel* splot_header_ = nullptr;
 
   // Animation

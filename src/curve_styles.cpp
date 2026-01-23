@@ -42,6 +42,8 @@ inline float pixelToNdcY(double py, int fb_height) {
 //
 
 class LineStyle : public CurveStyle {
+  std::vector<float> m4_ndc_points_;  // Reused across frames to avoid per-frame allocation
+
 public:
   void render(const PlotSeriesData& data, const std::vector<M4Line>* m4_lines,
               const PlotArea& plot_area, LineRenderer& line_renderer,
@@ -80,15 +82,22 @@ private:
   void renderM4(const std::vector<M4Line>& lines, const PlotArea& plot_area,
                 LineRenderer& line_renderer, const CurveAttributes& attrs, int fb_width,
                 int fb_height) {
-    // M4 rendering strategy:
-    // - Within each column: draw path first -> min -> max -> last (4 values)
-    // - Between columns: connect last of previous to first of current
-    // This preserves temporal ordering and eliminates false pixels
+    // Render M4 as a single continuous polyline with trend-aware point ordering.
+    // Within each column, the order of min/max is chosen based on data direction
+    // (matching Qwt's FilterPointsAggressive behavior):
+    //   Ascending  (last >= first): first → min → max → last
+    //   Descending (last <  first): first → max → min → last
+    // Redundant points (same NDC position) are skipped to avoid zero-length segments.
+
+    m4_ndc_points_.clear();
 
     for (size_t i = 0; i < lines.size(); ++i) {
       const M4Line& line = lines[i];
+
       const float ndc_x_first =
           pixelToNdcX(plot_area.dataToPixelX(static_cast<double>(line.x_first)), fb_width);
+      const float ndc_x_last =
+          pixelToNdcX(plot_area.dataToPixelX(static_cast<double>(line.x_last)), fb_width);
       const float ndc_first =
           pixelToNdcY(plot_area.dataToPixelY(static_cast<double>(line.first)), fb_height);
       const float ndc_min =
@@ -98,33 +107,43 @@ private:
       const float ndc_last =
           pixelToNdcY(plot_area.dataToPixelY(static_cast<double>(line.last)), fb_height);
 
-      // Within-column path: first -> min -> max -> last
-      if (ndc_first != ndc_min) {
-        line_renderer.addSegment(ndc_x_first, ndc_first, ndc_x_first, ndc_min, attrs.r, attrs.g,
-                                 attrs.b, attrs.alpha, attrs.line_width);
-      }
-      if (ndc_min != ndc_max) {
-        line_renderer.addSegment(ndc_x_first, ndc_min, ndc_x_first, ndc_max, attrs.r, attrs.g,
-                                 attrs.b, attrs.alpha, attrs.line_width);
-      }
-      if (ndc_max != ndc_last) {
-        line_renderer.addSegment(ndc_x_first, ndc_max, ndc_x_first, ndc_last, attrs.r, attrs.g,
-                                 attrs.b, attrs.alpha, attrs.line_width);
+      // Trend-aware ordering
+      float ndc_second, ndc_third;
+      if (line.last >= line.first) {
+        ndc_second = ndc_min;
+        ndc_third = ndc_max;
+      } else {
+        ndc_second = ndc_max;
+        ndc_third = ndc_min;
       }
 
-      // Connect to next column: use x_last from this column and x_first from next
-      if (i + 1 < lines.size()) {
-        const M4Line& next_line = lines[i + 1];
-        const float ndc_x_last =
-            pixelToNdcX(plot_area.dataToPixelX(static_cast<double>(line.x_last)), fb_width);
-        const float next_ndc_x_first =
-            pixelToNdcX(plot_area.dataToPixelX(static_cast<double>(next_line.x_first)), fb_width);
-        const float next_ndc_first =
-            pixelToNdcY(plot_area.dataToPixelY(static_cast<double>(next_line.first)), fb_height);
+      // First point
+      m4_ndc_points_.push_back(ndc_x_first);
+      m4_ndc_points_.push_back(ndc_first);
 
-        line_renderer.addSegment(ndc_x_last, ndc_last, next_ndc_x_first, next_ndc_first, attrs.r,
-                                 attrs.g, attrs.b, attrs.alpha, attrs.line_width);
+      // Second (min or max) if different from first
+      if (ndc_second != ndc_first) {
+        m4_ndc_points_.push_back(ndc_x_first);
+        m4_ndc_points_.push_back(ndc_second);
       }
+
+      // Third (max or min) if different from second
+      if (ndc_third != ndc_second) {
+        m4_ndc_points_.push_back(ndc_x_first);
+        m4_ndc_points_.push_back(ndc_third);
+      }
+
+      // Last point at x_last position (handles inter-column connection naturally)
+      if (ndc_last != ndc_third || ndc_x_last != ndc_x_first) {
+        m4_ndc_points_.push_back(ndc_x_last);
+        m4_ndc_points_.push_back(ndc_last);
+      }
+    }
+
+    if (m4_ndc_points_.size() >= 4) {
+      line_renderer.addLineStrip(m4_ndc_points_.data(),
+                                 static_cast<uint32_t>(m4_ndc_points_.size() / 2), attrs.r, attrs.g,
+                                 attrs.b, attrs.alpha, attrs.line_width);
     }
   }
 };

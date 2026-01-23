@@ -174,6 +174,15 @@ void QSplotWidget::resetView() {
   update();
 }
 
+void QSplotWidget::renderFrame() {
+  if (!impl_->sokolInitialized) {
+    return;
+  }
+  makeCurrent();
+  paintGL();
+  doneCurrent();
+}
+
 void QSplotWidget::setBackgroundColor(float r, float g, float b, float a) {
   impl_->bgR = r;
   impl_->bgG = g;

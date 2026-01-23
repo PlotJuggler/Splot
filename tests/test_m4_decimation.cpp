@@ -23,25 +23,28 @@ TEST(M4Decimation, BasicCorrectness) {
 
   auto lines = computeM4Lines(x.data(), y.data(), x.size(), 2, RangeF(0.0F, 9.0F));
 
-  // With 2 pixel columns over range [0,9], pixel_width = 4.5
-  // Column 0: x in [0, 4.5] -> indices 0-4, values y={1,5,3,7,2}
-  //   first=1, min=1, max=7, last=2
-  // Column 1: x in [4.5, 9] -> indices 5-9, values y={8,4,6,0,9}
-  //   first=8, min=0, max=9, last=9
+  // With 2 pixel columns over range [0,9], scale = 2/9 ≈ 0.222
+  // Using rounding (Qwt-style):
+  //   x=0,1,2 -> pixel 0 (lround < 0.5)
+  //   x=3..9  -> pixel 1 (lround >= 0.5, clamped to max_pixel=1)
+  // Column 0: indices 0-2, y={1,5,3}
+  //   first=1, min=1, max=5, last=3
+  // Column 1: indices 3-9, y={7,2,8,4,6,0,9}
+  //   first=7, min=0, max=9, last=9
   ASSERT_EQ(lines.size(), 2U);
 
   EXPECT_FLOAT_EQ(lines[0].first, 1.0F);
   EXPECT_FLOAT_EQ(lines[0].min, 1.0F);
-  EXPECT_FLOAT_EQ(lines[0].max, 7.0F);
-  EXPECT_FLOAT_EQ(lines[0].last, 2.0F);
+  EXPECT_FLOAT_EQ(lines[0].max, 5.0F);
+  EXPECT_FLOAT_EQ(lines[0].last, 3.0F);
   EXPECT_FLOAT_EQ(lines[0].x_first, 0.0F);
-  EXPECT_FLOAT_EQ(lines[0].x_last, 4.0F);
+  EXPECT_FLOAT_EQ(lines[0].x_last, 2.0F);
 
-  EXPECT_FLOAT_EQ(lines[1].first, 8.0F);
+  EXPECT_FLOAT_EQ(lines[1].first, 7.0F);
   EXPECT_FLOAT_EQ(lines[1].min, 0.0F);
   EXPECT_FLOAT_EQ(lines[1].max, 9.0F);
   EXPECT_FLOAT_EQ(lines[1].last, 9.0F);
-  EXPECT_FLOAT_EQ(lines[1].x_first, 5.0F);
+  EXPECT_FLOAT_EQ(lines[1].x_first, 3.0F);
   EXPECT_FLOAT_EQ(lines[1].x_last, 9.0F);
 }
 
