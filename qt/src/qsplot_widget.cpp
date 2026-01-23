@@ -181,6 +181,7 @@ void QSplotWidget::renderFrame() {
   makeCurrent();
   paintGL();
   doneCurrent();
+  update();  // Schedule compositor to present the FBO on screen
 }
 
 void QSplotWidget::setBackgroundColor(float r, float g, float b, float a) {
