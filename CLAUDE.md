@@ -273,6 +273,20 @@ Use subagents to preserve main context:
 
 If a component doesn't work correctly, fix the component - don't hack the test to make it pass.
 
+### Bug Fix Workflow
+
+When a bug is detected, **always reproduce it with a failing test BEFORE fixing it**:
+
+1. **Write a test that exposes the bug** . Does it FAIL? Is the test meaningful?
+2. **Verify the test fails** - Run it and confirm it reproduces the issue
+3. **Fix the bug** - Modify the library code
+4. **Verify the test passes** - The same test must now PASS
+
+This ensures:
+- The bug is objectively demonstrated (not just assumed)
+- The fix actually addresses the root cause
+- The bug can never silently regress in the future
+
 ### Test-Driven Development
 
 For this project, TDD is especially valuable:
