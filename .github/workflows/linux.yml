@@ -21,9 +21,12 @@ jobs:
             build-essential \
             cmake \
             libgl1-mesa-dev \
+            libgl1-mesa-dri \
             libx11-dev \
             libxi-dev \
             libxcursor-dev \
+            xvfb \
+            mesa-utils \
             qtbase5-dev
 
       - name: Configure CMake
@@ -33,4 +36,4 @@ jobs:
         run: cmake --build build -j$(nproc)
 
       - name: Run tests
-        run: ctest --test-dir build --output-on-failure
+        run: xvfb-run -a ctest --test-dir build --output-on-failure
