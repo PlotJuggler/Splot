@@ -122,9 +122,10 @@ void renderSplotCurveBatched(const splot::PlotSeriesData& data, const splot::Col
     auto px1 = static_cast<float>(area.dataToPixelX(cur.x));
     auto py1 = static_cast<float>(area.dataToPixelY(cur.y));
 
-    lines.addSegment(pixelToNdcX(px0, canvas_width), pixelToNdcY(py0, canvas_height),
-                     pixelToNdcX(px1, canvas_width), pixelToNdcY(py1, canvas_height), color,
-                     line_width);
+    lines.addSegment(
+        splot::Point2F(pixelToNdcX(px0, canvas_width), pixelToNdcY(py0, canvas_height)),
+        splot::Point2F(pixelToNdcX(px1, canvas_width), pixelToNdcY(py1, canvas_height)), color,
+        line_width);
 
     prev = cur;
     ++segments_in_batch;
@@ -145,8 +146,8 @@ void renderSplotCurveM4(splot::PlotArea& area, splot::LineRenderer& lines, int c
     return;
   }
 
-  splot::RangeF x_range(static_cast<float>(area.xScaleMap().dataMin()),
-                        static_cast<float>(area.xScaleMap().dataMax()));
+  splot::RangeF x_range(static_cast<float>(area.xScaleMap().dataRange().min),
+                        static_cast<float>(area.xScaleMap().dataRange().max));
   auto m4_lines =
       splot::computeM4Lines(x_float_data.data(), y_float_data.data(), x_float_data.size(),
                             static_cast<size_t>(plot_width), x_range);
@@ -214,8 +215,8 @@ void renderSplotCurveOnTheFlyM4(const splot::PlotSeriesData& data, splot::PlotAr
   }
 
   // Visible data range
-  double x_min = area.xScaleMap().dataMin();
-  double x_max = area.xScaleMap().dataMax();
+  double x_min = area.xScaleMap().dataRange().min;
+  double x_max = area.xScaleMap().dataRange().max;
   if (x_min >= x_max) {
     return;
   }
@@ -486,7 +487,7 @@ private:
 
   void setupSplot() {
     splot_widget_->plotArea().setYRange(splot::RangeD(-2.0, 2.0));
-    splot_widget_->plotArea().setMargins(60, 20, 20, 40);
+    splot_widget_->plotArea().setMargins(splot::Margins{ 60, 20, 20, 40 });
     splot_widget_->setRenderCallback(renderSplot);
     splot_widget_->setBackgroundColor(1.0F, 1.0F, 1.0F);
     splot_widget_->setZoomEnabled(false);

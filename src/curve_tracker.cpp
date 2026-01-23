@@ -5,6 +5,7 @@
 
 #include "splot/curve_tracker.h"
 
+#include "splot/color.h"
 #include "splot/line_renderer.h"
 #include "splot/marker_renderer.h"
 #include "splot/plot_area.h"
@@ -29,7 +30,7 @@ struct CurveTracker::Impl {
 
   // Configuration
   TrackerMode mode = TrackerMode::VALUE;
-  uint32_t line_color = 0x808080FF;  // Gray
+  Color line_color = Color::gray();
   float line_width = 1.0F;
   float marker_size = 8.0F;
 
@@ -37,14 +38,6 @@ struct CurveTracker::Impl {
   std::vector<TrackedCurve> curves;
 
   explicit Impl(PlotArea& a) : area(a) {
-  }
-
-  void extractColor(uint32_t color, float& r, float& g, float& b, float& a) const {
-    constexpr float SCALE = 1.0F / 255.0F;
-    r = static_cast<float>((color >> 24U) & 0xFFU) * SCALE;
-    g = static_cast<float>((color >> 16U) & 0xFFU) * SCALE;
-    b = static_cast<float>((color >> 8U) & 0xFFU) * SCALE;
-    a = static_cast<float>(color & 0xFFU) * SCALE;
   }
 
   std::string formatValue(double value) const {
@@ -110,17 +103,14 @@ void CurveTracker::render(LineRenderer& line_renderer, TextRenderer* text_render
   cursor_px = std::min(cursor_px, static_cast<float>(impl_->area.right()));
 
   // Draw vertical crosshair line
-  float r = 0.0F;
-  float g = 0.0F;
-  float b = 0.0F;
-  float a = 0.0F;
-  impl_->extractColor(impl_->line_color, r, g, b, a);
+  const Color& line_color = impl_->line_color;
 
   float ndc_x = px_to_ndc_x(cursor_px);
   float ndc_top = px_to_ndc_y(top);
   float ndc_bottom = px_to_ndc_y(bottom);
 
-  line_renderer.addSegment(ndc_x, ndc_top, ndc_x, ndc_bottom, r, g, b, a, impl_->line_width);
+  line_renderer.addSegment(Point2F(ndc_x, ndc_top), Point2F(ndc_x, ndc_bottom), line_color,
+                           impl_->line_width);
 
   // Process each tracked curve
   if (impl_->mode == TrackerMode::LINE_ONLY) {
@@ -143,17 +133,11 @@ void CurveTracker::render(LineRenderer& line_renderer, TextRenderer* text_render
 
     // Draw marker at curve intersection
     if (marker_renderer != nullptr) {
-      float mr = 0.0F;
-      float mg = 0.0F;
-      float mb = 0.0F;
-      float ma = 0.0F;
-      impl_->extractColor(curve.color, mr, mg, mb, ma);
-
       float marker_ndc_x = px_to_ndc_x(cursor_px);
       float marker_ndc_y = px_to_ndc_y(value_py);
 
-      marker_renderer->addMarker(marker_ndc_x, marker_ndc_y, impl_->marker_size, mr, mg, mb, ma,
-                                 MarkerShape::Circle);
+      marker_renderer->addMarker(Point2F(marker_ndc_x, marker_ndc_y), impl_->marker_size,
+                                 curve.color, MarkerShape::Circle);
     }
 
     // Draw value label
@@ -174,20 +158,7 @@ void CurveTracker::render(LineRenderer& line_renderer, TextRenderer* text_render
         label_x = cursor_px - 80.0F;  // Move to left of cursor
       }
 
-      float tr = 0.0F;
-      float tg = 0.0F;
-      float tb = 0.0F;
-      float ta = 0.0F;
-      impl_->extractColor(curve.color, tr, tg, tb, ta);
-
-      // Convert color components to RGBA uint32
-      auto rb = static_cast<uint32_t>(tr * 255.0F) & 0xFFU;
-      auto gb = static_cast<uint32_t>(tg * 255.0F) & 0xFFU;
-      auto bb = static_cast<uint32_t>(tb * 255.0F) & 0xFFU;
-      auto ab = static_cast<uint32_t>(ta * 255.0F) & 0xFFU;
-      uint32_t text_color = (rb << 24U) | (gb << 16U) | (bb << 8U) | ab;
-
-      text_renderer->drawText(label.c_str(), label_x, label_y, 14.0F, text_color);
+      text_renderer->drawText(label.c_str(), label_x, label_y, 14.0F, curve.color);
 
       label_y_offset += LABEL_SPACING;
     }
@@ -229,7 +200,7 @@ double CurveTracker::trackerX() const {
   return impl_->data_x;
 }
 
-void CurveTracker::setLineColor(uint32_t color) {
+void CurveTracker::setLineColor(const Color& color) {
   impl_->line_color = color;
 }
 

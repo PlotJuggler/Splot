@@ -58,7 +58,7 @@ void recordResult(const char* name, double latency_us, double target_us) {
 void benchZoomLatency(size_t iterations) {
   splot::PlotArea area;
   area.setCanvasSize(1920, 1080);
-  area.setMargins(60, 40, 40, 60);
+  area.setMargins(splot::Margins{ 60, 40, 40, 60 });
   area.setXRange(splot::RangeD(0.0, 10.0));
   area.setYRange(splot::RangeD(0.0, 10.0));
 
@@ -87,7 +87,7 @@ void benchZoomLatency(size_t iterations) {
   for (size_t i = 0; i < iterations; ++i) {
     evt.dy = (i % 2 == 0) ? 1.0 : -1.0;  // Alternate zoom in/out
     magnifier.onScroll(evt);
-    doNotOptimize(area.xScaleMap().dataMin());  // Prevent optimization
+    doNotOptimize(area.xScaleMap().dataRange().min);  // Prevent optimization
   }
   auto end = Clock::now();
 
@@ -100,7 +100,7 @@ void benchZoomLatency(size_t iterations) {
 void benchZoomAtDifferentPositions(size_t iterations) {
   splot::PlotArea area;
   area.setCanvasSize(1920, 1080);
-  area.setMargins(60, 40, 40, 60);
+  area.setMargins(splot::Margins{ 60, 40, 40, 60 });
   area.setXRange(splot::RangeD(0.0, 10.0));
   area.setYRange(splot::RangeD(0.0, 10.0));
 
@@ -133,7 +133,7 @@ void benchZoomAtDifferentPositions(size_t iterations) {
   auto start = Clock::now();
   for (size_t i = 0; i < iterations; ++i) {
     magnifier.onScroll(events[i]);
-    doNotOptimize(area.xScaleMap().dataMin());
+    doNotOptimize(area.xScaleMap().dataRange().min);
   }
   auto end = Clock::now();
 
@@ -146,7 +146,7 @@ void benchZoomAtDifferentPositions(size_t iterations) {
 void benchZoomXAxisOnly(size_t iterations) {
   splot::PlotArea area;
   area.setCanvasSize(1920, 1080);
-  area.setMargins(60, 40, 40, 60);
+  area.setMargins(splot::Margins{ 60, 40, 40, 60 });
   area.setXRange(splot::RangeD(0.0, 10.0));
   area.setYRange(splot::RangeD(0.0, 10.0));
 
@@ -175,7 +175,7 @@ void benchZoomXAxisOnly(size_t iterations) {
   for (size_t i = 0; i < iterations; ++i) {
     evt.dy = (i % 2 == 0) ? 1.0 : -1.0;
     magnifier.onScroll(evt);
-    doNotOptimize(area.xScaleMap().dataMin());
+    doNotOptimize(area.xScaleMap().dataRange().min);
   }
   auto end = Clock::now();
 
@@ -188,7 +188,7 @@ void benchZoomXAxisOnly(size_t iterations) {
 void benchZoomYAxisOnly(size_t iterations) {
   splot::PlotArea area;
   area.setCanvasSize(1920, 1080);
-  area.setMargins(60, 40, 40, 60);
+  area.setMargins(splot::Margins{ 60, 40, 40, 60 });
   area.setXRange(splot::RangeD(0.0, 10.0));
   area.setYRange(splot::RangeD(0.0, 10.0));
 
@@ -217,7 +217,7 @@ void benchZoomYAxisOnly(size_t iterations) {
   for (size_t i = 0; i < iterations; ++i) {
     evt.dy = (i % 2 == 0) ? 1.0 : -1.0;
     magnifier.onScroll(evt);
-    doNotOptimize(area.yScaleMap().dataMin());
+    doNotOptimize(area.yScaleMap().dataRange().min);
   }
   auto end = Clock::now();
 
@@ -230,7 +230,7 @@ void benchZoomYAxisOnly(size_t iterations) {
 void benchZoomWithLimits(size_t iterations) {
   splot::PlotArea area;
   area.setCanvasSize(1920, 1080);
-  area.setMargins(60, 40, 40, 60);
+  area.setMargins(splot::Margins{ 60, 40, 40, 60 });
   area.setXRange(splot::RangeD(0.0, 10.0));
   area.setYRange(splot::RangeD(0.0, 10.0));
 
@@ -260,7 +260,7 @@ void benchZoomWithLimits(size_t iterations) {
   for (size_t i = 0; i < iterations; ++i) {
     evt.dy = (i % 2 == 0) ? 1.0 : -1.0;
     magnifier.onScroll(evt);
-    doNotOptimize(area.xScaleMap().dataMin());
+    doNotOptimize(area.xScaleMap().dataRange().min);
   }
   auto end = Clock::now();
 

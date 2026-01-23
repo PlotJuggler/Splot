@@ -11,6 +11,7 @@
 
 #include "splot/color.h"
 #include "splot/curve_attributes.h"
+#include "splot/point.h"
 
 #include <cstdint>
 #include <memory>
@@ -21,9 +22,9 @@ namespace splot {
  * @brief A single marker with position, size, color, and shape
  */
 struct Marker {
-  float x, y;         ///< Center position (NDC: -1 to 1)
+  Point2F position;   ///< Center position (NDC: -1 to 1)
   float size;         ///< Marker size in pixels
-  float r, g, b, a;   ///< Color components (0 to 1)
+  Color color;        ///< Marker color
   MarkerShape shape;  ///< Shape type
 };
 
@@ -96,25 +97,14 @@ public:
   void addMarker(const Marker& marker);
 
   /**
-   * @brief Add a marker with individual parameters
+   * @brief Add a marker with position, size, color, and shape
    *
-   * @param x, y Center position in NDC (-1 to 1)
-   * @param size Marker size in pixels
-   * @param r, g, b, a Color components (0 to 1)
-   * @param shape Marker shape
-   */
-  void addMarker(float x, float y, float size, float r, float g, float b, float a,
-                 MarkerShape shape);
-
-  /**
-   * @brief Add a marker with Color
-   *
-   * @param x, y Center position in NDC (-1 to 1)
+   * @param position Center position in NDC (-1 to 1)
    * @param size Marker size in pixels
    * @param color Marker color
    * @param shape Marker shape
    */
-  void addMarker(float x, float y, float size, const Color& color, MarkerShape shape);
+  void addMarker(Point2F position, float size, const Color& color, MarkerShape shape);
 
   /**
    * @brief Draw all batched markers

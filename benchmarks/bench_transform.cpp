@@ -62,8 +62,8 @@ void recordResult(const char* name, double throughput, double target) {
 
 void benchScaleMapTransform(size_t count) {
   splot::ScaleMap map;
-  map.setDataRange(0.0, 1000.0);
-  map.setPixelRange(0.0, 1920.0);
+  map.setDataRange(splot::RangeD{ 0.0, 1000.0 });
+  map.setPixelRange(splot::RangeD{ 0.0, 1920.0 });
 
   // Generate test data
   std::vector<double> inputs(count);
@@ -92,8 +92,8 @@ void benchScaleMapTransform(size_t count) {
 
 void benchScaleMapInvTransform(size_t count) {
   splot::ScaleMap map;
-  map.setDataRange(0.0, 1000.0);
-  map.setPixelRange(0.0, 1920.0);
+  map.setDataRange(splot::RangeD{ 0.0, 1000.0 });
+  map.setPixelRange(splot::RangeD{ 0.0, 1920.0 });
 
   std::vector<double> inputs(count);
   std::mt19937 rng(42);
@@ -120,8 +120,8 @@ void benchScaleMapInvTransform(size_t count) {
 
 void benchScaleMapInverted(size_t count) {
   splot::ScaleMap map;
-  map.setDataRange(0.0, 1000.0);
-  map.setPixelRange(0.0, 1920.0);
+  map.setDataRange(splot::RangeD{ 0.0, 1000.0 });
+  map.setPixelRange(splot::RangeD{ 0.0, 1920.0 });
   map.setInverted(true);
 
   std::vector<double> inputs(count);
@@ -154,7 +154,7 @@ void benchScaleMapInverted(size_t count) {
 void benchPlotAreaTransform(size_t count) {
   splot::PlotArea area;
   area.setCanvasSize(1920, 1080);
-  area.setMargins(60, 20, 20, 40);
+  area.setMargins(splot::Margins{ 60, 20, 20, 40 });
   area.setXRange(splot::RangeD(0.0, 1000.0));
   area.setYRange(splot::RangeD(-100.0, 100.0));
 
@@ -189,7 +189,7 @@ void benchPlotAreaTransform(size_t count) {
 void benchPlotAreaInvTransform(size_t count) {
   splot::PlotArea area;
   area.setCanvasSize(1920, 1080);
-  area.setMargins(60, 20, 20, 40);
+  area.setMargins(splot::Margins{ 60, 20, 20, 40 });
   area.setXRange(splot::RangeD(0.0, 1000.0));
   area.setYRange(splot::RangeD(-100.0, 100.0));
 
@@ -227,7 +227,7 @@ void benchPlotAreaInvTransform(size_t count) {
 void benchStreamingTransform() {
   splot::PlotArea area;
   area.setCanvasSize(1920, 1080);
-  area.setMargins(60, 20, 20, 40);
+  area.setMargins(splot::Margins{ 60, 20, 20, 40 });
 
   // Simulate 1 second of 50Hz rendering with 1000 points per frame
   const size_t pointsPerFrame = 1000;

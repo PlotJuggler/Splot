@@ -140,9 +140,10 @@ void renderCurve(const std::vector<double>& xs, const std::vector<double>& ys,
     auto px1 = static_cast<float>(state.plot_area.dataToPixelX(xs[i + 1]));
     auto py1 = static_cast<float>(state.plot_area.dataToPixelY(ys[i + 1]));
 
-    state.line_renderer.addSegment(pixelToNdcX(px0, canvas_width), pixelToNdcY(py0, canvas_height),
-                                   pixelToNdcX(px1, canvas_width), pixelToNdcY(py1, canvas_height),
-                                   color, line_width);
+    state.line_renderer.addSegment(
+        splot::Point2F(pixelToNdcX(px0, canvas_width), pixelToNdcY(py0, canvas_height)),
+        splot::Point2F(pixelToNdcX(px1, canvas_width), pixelToNdcY(py1, canvas_height)), color,
+        line_width);
   }
 }
 
@@ -269,7 +270,7 @@ static void init() {
   generateData();
 
   state.plot_area.setCanvasSize(800, 600);
-  state.plot_area.setMargins(60, 20, 20, 40);
+  state.plot_area.setMargins(splot::Margins{ 60, 20, 20, 40 });
   state.plot_area.setXRange(splot::RangeD(state.orig_x_min, state.orig_x_max));
   state.plot_area.setYRange(splot::RangeD(state.orig_y_min, state.orig_y_max));
 

@@ -9,6 +9,7 @@
 #pragma once
 
 #include "input_handler.h"
+#include "splot/color.h"
 
 #include <cstdint>
 #include <functional>
@@ -38,7 +39,7 @@ enum class TrackerMode {
  */
 struct TrackedCurve {
   std::string name;                                    ///< Curve name for display
-  uint32_t color = 0xFF0000FF;                         ///< Curve color (RGBA)
+  Color color = Color::red();                          ///< Curve color
   std::function<double(double)> value_at;              ///< Function to get Y value at X
   std::function<bool(double, double&)> nearest_point;  ///< Get nearest point (for markers)
 };
@@ -57,7 +58,7 @@ struct TrackedCurve {
  * // Register curves to track
  * tracker.addCurve({
  *   .name = "Temperature",
- *   .color = 0xFF0000FF,
+ *   .color = Color::red(),
  *   .value_at = [&](double x) { return data.interpolate(x); }
  * });
  *
@@ -126,8 +127,8 @@ public:
   /// Get current tracker X position in data coordinates
   [[nodiscard]] double trackerX() const;
 
-  /// Set crosshair line color (RGBA)
-  void setLineColor(uint32_t color);
+  /// Set crosshair line color
+  void setLineColor(const Color& color);
 
   /// Set crosshair line width
   void setLineWidth(float width);

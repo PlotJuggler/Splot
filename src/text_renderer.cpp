@@ -140,7 +140,7 @@ void TextRenderer::beginFrame(int canvas_width, int canvas_height) {
             1.0F);
 }
 
-void TextRenderer::drawText(const char* text, float x, float y, float font_size, uint32_t color,
+void TextRenderer::drawText(const char* text, float x, float y, float font_size, const Color& color,
                             TextAlign align, TextBaseline baseline) {
   if (!impl_->initialized || text == nullptr || text[0] == '\0') {
     return;
@@ -150,11 +150,12 @@ void TextRenderer::drawText(const char* text, float x, float y, float font_size,
   fonsSetFont(impl_->fons_context, impl_->font_normal);
   fonsSetSize(impl_->fons_context, font_size);
 
-  // Convert RGBA to fontstash color (ABGR)
-  auto r = static_cast<unsigned char>((color >> 24U) & 0xFFU);
-  auto g = static_cast<unsigned char>((color >> 16U) & 0xFFU);
-  auto b = static_cast<unsigned char>((color >> 8U) & 0xFFU);
-  auto a = static_cast<unsigned char>(color & 0xFFU);
+  // Convert Color to fontstash color (ABGR)
+  uint32_t rgba = color.toUint32();
+  auto r = static_cast<unsigned char>((rgba >> 24U) & 0xFFU);
+  auto g = static_cast<unsigned char>((rgba >> 16U) & 0xFFU);
+  auto b = static_cast<unsigned char>((rgba >> 8U) & 0xFFU);
+  auto a = static_cast<unsigned char>(rgba & 0xFFU);
   fonsSetColor(impl_->fons_context, sfons_rgba(r, g, b, a));
 
   // Set alignment

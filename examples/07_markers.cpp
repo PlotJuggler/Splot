@@ -24,7 +24,9 @@
 #include "sokol_glue.h"
 #include "sokol_log.h"
 
+#include "splot/color.h"
 #include "splot/marker_renderer.h"
+#include "splot/point.h"
 #include "splot/screenshot.h"
 
 struct AppState {
@@ -96,7 +98,8 @@ static void frame() {
       float g = 0.5f + 0.5f * std::cos((hue + 0.33f) * 6.28f);
       float b = 0.5f + 0.5f * std::cos((hue + 0.66f) * 6.28f);
 
-      state.marker_renderer.addMarker(x_ndc, y_ndc, sizes[col], r, g, b, 1.0f, shapes[row]);
+      state.marker_renderer.addMarker(splot::Point2F(x_ndc, y_ndc), sizes[col],
+                                      splot::Color::rgb(r, g, b), shapes[row]);
     }
   }
 

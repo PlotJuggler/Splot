@@ -27,9 +27,11 @@
 #include "sokol_glue.h"
 #include "sokol_log.h"
 
+#include "splot/color.h"
 #include "splot/plot_axis.h"
 #include "splot/curve_tracker.h"
 #include "splot/line_renderer.h"
+#include "splot/point.h"
 #include "splot/marker_renderer.h"
 #include "splot/plot_area.h"
 #include "splot/plot_grid.h"
@@ -175,7 +177,7 @@ static void init() {
 
   // Setup plot area
   plot_area.setCanvasSize(800, 600);
-  plot_area.setMargins(60, 20, 20, 40);
+  plot_area.setMargins(splot::Margins{ 60, 20, 20, 40 });
   plot_area.setXRange(splot::RangeD(orig_x_min, orig_x_max));
   plot_area.setYRange(splot::RangeD(orig_y_min, orig_y_max));
 
@@ -198,13 +200,13 @@ static void init() {
 
   splot::TrackedCurve sin_curve;
   sin_curve.name = "sin(x)";
-  sin_curve.color = 0xFF8000FF;  // Orange
+  sin_curve.color = splot::Color::fromUint32(0xFF8000FF);  // Orange
   sin_curve.value_at = [](double x) { return interpolateValue(x_data, y_sin, x); };
   tracker->addCurve(sin_curve);
 
   splot::TrackedCurve cos_curve;
   cos_curve.name = "cos(x)";
-  cos_curve.color = 0x4080FFFF;  // Blue
+  cos_curve.color = splot::Color::fromUint32(0x4080FFFF);  // Blue
   cos_curve.value_at = [](double x) { return interpolateValue(x_data, y_cos, x); };
   tracker->addCurve(cos_curve);
 
@@ -249,8 +251,9 @@ static void frame() {
     auto px1 = static_cast<float>(plot_area.dataToPixelX(x_data[i + 1]));
     auto py1 = static_cast<float>(plot_area.dataToPixelY(y_sin[i + 1]));
 
-    line_renderer.addSegment(pixelToNdcX(px0), pixelToNdcY(py0), pixelToNdcX(px1), pixelToNdcY(py1),
-                             1.0F, 0.5F, 0.0F, 1.0F, 2.0F);
+    line_renderer.addSegment(splot::Point2F(pixelToNdcX(px0), pixelToNdcY(py0)),
+                             splot::Point2F(pixelToNdcX(px1), pixelToNdcY(py1)),
+                             splot::Color::rgb(1.0F, 0.5F, 0.0F), 2.0F);
   }
 
   // Cosine curve (blue)
@@ -260,8 +263,9 @@ static void frame() {
     auto px1 = static_cast<float>(plot_area.dataToPixelX(x_data[i + 1]));
     auto py1 = static_cast<float>(plot_area.dataToPixelY(y_cos[i + 1]));
 
-    line_renderer.addSegment(pixelToNdcX(px0), pixelToNdcY(py0), pixelToNdcX(px1), pixelToNdcY(py1),
-                             0.25F, 0.5F, 1.0F, 1.0F, 2.0F);
+    line_renderer.addSegment(splot::Point2F(pixelToNdcX(px0), pixelToNdcY(py0)),
+                             splot::Point2F(pixelToNdcX(px1), pixelToNdcY(py1)),
+                             splot::Color::rgb(0.25F, 0.5F, 1.0F), 2.0F);
   }
 
   // 5. Render tracker (crosshair and values - clipped)

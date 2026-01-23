@@ -8,6 +8,8 @@
 #include <cstdint>
 #include <memory>
 
+#include "splot/color.h"
+
 namespace splot {
 
 /**
@@ -72,12 +74,13 @@ public:
    * @param x X position in pixels
    * @param y Y position in pixels
    * @param font_size Font size in pixels
-   * @param color RGBA color (0xRRGGBBAA)
+   * @param color Text color
    * @param align Horizontal alignment
    * @param baseline Vertical alignment
    */
-  void drawText(const char* text, float x, float y, float font_size, uint32_t color = 0x000000FF,
-                TextAlign align = TextAlign::LEFT, TextBaseline baseline = TextBaseline::TOP);
+  void drawText(const char* text, float x, float y, float font_size,
+                const Color& color = Color::black(), TextAlign align = TextAlign::LEFT,
+                TextBaseline baseline = TextBaseline::TOP);
 
   /**
    * @brief Measure text width

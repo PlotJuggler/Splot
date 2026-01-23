@@ -163,8 +163,9 @@ void frame() {
   float offset = animate ? std::sin(animTime) * 0.01f : 0.0f;
 
   for (const auto& ld : lineData) {
-    lineRenderer.addSegment(ld.x0 + offset, ld.y0, ld.x1 + offset, ld.y1, ld.r, ld.g, ld.b, 1.0f,
-                            ld.width);
+    lineRenderer.addSegment(splot::Point2F(ld.x0 + offset, ld.y0),
+                            splot::Point2F(ld.x1 + offset, ld.y1),
+                            splot::Color::rgb(ld.r, ld.g, ld.b), ld.width);
   }
 
   lineRenderer.draw(fbWidth, fbHeight);

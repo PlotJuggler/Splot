@@ -13,6 +13,7 @@
 #include <memory>
 
 #include "splot/color.h"
+#include "splot/point.h"
 
 namespace splot {
 
@@ -30,10 +31,10 @@ enum class LineCap {
  * @brief A line segment with position, color, and width
  */
 struct LineSegment {
-  float x0, y0;      ///< Start point (NDC: -1 to 1)
-  float x1, y1;      ///< End point (NDC: -1 to 1)
-  float r, g, b, a;  ///< Color components (0 to 1)
-  float width;       ///< Width in pixels
+  Point2F start;  ///< Start point (NDC: -1 to 1)
+  Point2F end;    ///< End point (NDC: -1 to 1)
+  Color color;    ///< Line color
+  float width;    ///< Width in pixels
 };
 
 /**
@@ -117,50 +118,26 @@ public:
   void addSegment(const LineSegment& segment);
 
   /**
-   * @brief Add a line segment with individual parameters
+   * @brief Add a line segment from points, color, and width
    *
-   * @param x0, y0 Start point in NDC (-1 to 1)
-   * @param x1, y1 End point in NDC (-1 to 1)
-   * @param r, g, b, a Color components (0 to 1)
-   * @param width Line width in pixels
-   */
-  void addSegment(float x0, float y0, float x1, float y1, float r, float g, float b, float a,
-                  float width);
-
-  /**
-   * @brief Add a line segment with Color
-   *
-   * @param x0, y0 Start point in NDC (-1 to 1)
-   * @param x1, y1 End point in NDC (-1 to 1)
+   * @param start Start point in NDC (-1 to 1)
+   * @param end End point in NDC (-1 to 1)
    * @param color Line color
    * @param width Line width in pixels
    */
-  void addSegment(float x0, float y0, float x1, float y1, const Color& color, float width);
+  void addSegment(Point2F start, Point2F end, const Color& color, float width);
 
   /**
    * @brief Add a connected line strip
    *
    * Creates N-1 line segments from N points.
    *
-   * @param points Array of (x, y) pairs in NDC, size = pointCount * 2
-   * @param pointCount Number of points (minimum 2)
-   * @param r, g, b, a Color components (0 to 1)
-   * @param width Line width in pixels
-   */
-  void addLineStrip(const float* points, uint32_t pointCount, float r, float g, float b, float a,
-                    float width);
-
-  /**
-   * @brief Add a connected line strip with Color
-   *
-   * Creates N-1 line segments from N points.
-   *
-   * @param points Array of (x, y) pairs in NDC, size = pointCount * 2
-   * @param pointCount Number of points (minimum 2)
+   * @param points Array of (x, y) pairs in NDC, size = point_count * 2
+   * @param point_count Number of points (minimum 2)
    * @param color Line color
    * @param width Line width in pixels
    */
-  void addLineStrip(const float* points, uint32_t pointCount, const Color& color, float width);
+  void addLineStrip(const float* points, uint32_t point_count, const Color& color, float width);
 
   /**
    * @brief Draw all batched segments

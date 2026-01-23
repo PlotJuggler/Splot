@@ -196,7 +196,7 @@ void init() {
 
   // Set up plot area
   state.plotArea.setCanvasSize(1280, 720);
-  state.plotArea.setMargins(60, 40, 40, 60);
+  state.plotArea.setMargins(splot::Margins{ 60, 40, 40, 60 });
 
   // Parse style from CLI arg
   state.currentStyle = parseStyle(state.styleArg);

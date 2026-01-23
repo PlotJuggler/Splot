@@ -75,7 +75,7 @@ void renderSubplot(int idx, int canvas_width, int canvas_height, splot::GridLine
   // Create a local PlotArea for this subplot
   splot::PlotArea area;
   area.setCanvasSize(subplot_width, subplot_height);
-  area.setMargins(kSubplotMargin, kSubplotMargin, kSubplotMargin, kSubplotMargin);
+  area.setMargins(splot::Margins{ kSubplotMargin, kSubplotMargin, kSubplotMargin, kSubplotMargin });
   area.setXRange(splot::RangeD(0.0, 10.0));
   area.setYRange(splot::RangeD(0.0, 10.0));
 
@@ -86,7 +86,7 @@ void renderSubplot(int idx, int canvas_width, int canvas_height, splot::GridLine
   major_config.enabled = true;
   major_config.style = style;
   major_config.line_width = 1.0F;
-  major_config.color = 0x666666FF;
+  major_config.color = splot::Color::fromUint32(0x666666FF);
   major_config.alpha = 1.0F;
   grid.setMajorGridConfig(major_config);
 
@@ -94,7 +94,7 @@ void renderSubplot(int idx, int canvas_width, int canvas_height, splot::GridLine
   minor_config.enabled = true;
   minor_config.style = style;
   minor_config.line_width = 0.5F;
-  minor_config.color = 0xCCCCCCFF;
+  minor_config.color = splot::Color::fromUint32(0xCCCCCCFF);
   minor_config.alpha = 0.5F;
   grid.setMinorGridConfig(minor_config);
 
@@ -109,13 +109,17 @@ void renderSubplot(int idx, int canvas_width, int canvas_height, splot::GridLine
   float ndc_bottom = toNdcY(static_cast<float>(plot_bottom), canvas_height);
 
   // Draw border
-  g_state.line_renderer.addSegment(ndc_left, ndc_top, ndc_right, ndc_top,
+  g_state.line_renderer.addSegment(splot::Point2F(ndc_left, ndc_top),
+                                   splot::Point2F(ndc_right, ndc_top),
                                    splot::Color::rgb(gray, gray, gray), 1.0F);
-  g_state.line_renderer.addSegment(ndc_right, ndc_top, ndc_right, ndc_bottom,
+  g_state.line_renderer.addSegment(splot::Point2F(ndc_right, ndc_top),
+                                   splot::Point2F(ndc_right, ndc_bottom),
                                    splot::Color::rgb(gray, gray, gray), 1.0F);
-  g_state.line_renderer.addSegment(ndc_right, ndc_bottom, ndc_left, ndc_bottom,
+  g_state.line_renderer.addSegment(splot::Point2F(ndc_right, ndc_bottom),
+                                   splot::Point2F(ndc_left, ndc_bottom),
                                    splot::Color::rgb(gray, gray, gray), 1.0F);
-  g_state.line_renderer.addSegment(ndc_left, ndc_bottom, ndc_left, ndc_top,
+  g_state.line_renderer.addSegment(splot::Point2F(ndc_left, ndc_bottom),
+                                   splot::Point2F(ndc_left, ndc_top),
                                    splot::Color::rgb(gray, gray, gray), 1.0F);
 
   // Draw grid lines manually for the subplot
@@ -132,7 +136,8 @@ void renderSubplot(int idx, int canvas_width, int canvas_height, splot::GridLine
     float nx = toNdcX(x, canvas_width);
 
     if (style == splot::GridLineStyle::SOLID) {
-      g_state.line_renderer.addSegment(nx, ndc_top, nx, ndc_bottom, major_color, 1.0F);
+      g_state.line_renderer.addSegment(splot::Point2F(nx, ndc_top), splot::Point2F(nx, ndc_bottom),
+                                       major_color, 1.0F);
     } else if (style == splot::GridLineStyle::DASHED) {
       // Draw dashed line
       float dash_len = 10.0F / static_cast<float>(canvas_height) * 2.0F;
@@ -142,14 +147,16 @@ void renderSubplot(int idx, int canvas_width, int canvas_height, splot::GridLine
         if (y_end < ndc_bottom) {
           y_end = ndc_bottom;
         }
-        g_state.line_renderer.addSegment(nx, y, nx, y_end, major_color, 1.0F);
+        g_state.line_renderer.addSegment(splot::Point2F(nx, y), splot::Point2F(nx, y_end),
+                                         major_color, 1.0F);
         y -= dash_len * 2.0F;
       }
     } else {  // DOTTED
       float dot_spacing = 6.0F / static_cast<float>(canvas_height) * 2.0F;
       float y = ndc_top;
       while (y > ndc_bottom) {
-        g_state.line_renderer.addSegment(nx, y, nx, y - 0.002F, major_color, 2.0F);
+        g_state.line_renderer.addSegment(splot::Point2F(nx, y), splot::Point2F(nx, y - 0.002F),
+                                         major_color, 2.0F);
         y -= dot_spacing;
       }
     }
@@ -159,7 +166,8 @@ void renderSubplot(int idx, int canvas_width, int canvas_height, splot::GridLine
     float ny = toNdcY(y_px, canvas_height);
 
     if (style == splot::GridLineStyle::SOLID) {
-      g_state.line_renderer.addSegment(ndc_left, ny, ndc_right, ny, major_color, 1.0F);
+      g_state.line_renderer.addSegment(splot::Point2F(ndc_left, ny), splot::Point2F(ndc_right, ny),
+                                       major_color, 1.0F);
     } else if (style == splot::GridLineStyle::DASHED) {
       float dash_len = 10.0F / static_cast<float>(canvas_width) * 2.0F;
       float lx = ndc_left;
@@ -168,14 +176,16 @@ void renderSubplot(int idx, int canvas_width, int canvas_height, splot::GridLine
         if (x_end > ndc_right) {
           x_end = ndc_right;
         }
-        g_state.line_renderer.addSegment(lx, ny, x_end, ny, major_color, 1.0F);
+        g_state.line_renderer.addSegment(splot::Point2F(lx, ny), splot::Point2F(x_end, ny),
+                                         major_color, 1.0F);
         lx += dash_len * 2.0F;
       }
     } else {  // DOTTED
       float dot_spacing = 6.0F / static_cast<float>(canvas_width) * 2.0F;
       float lx = ndc_left;
       while (lx < ndc_right) {
-        g_state.line_renderer.addSegment(lx, ny, lx + 0.002F, ny, major_color, 2.0F);
+        g_state.line_renderer.addSegment(splot::Point2F(lx, ny), splot::Point2F(lx + 0.002F, ny),
+                                         major_color, 2.0F);
         lx += dot_spacing;
       }
     }

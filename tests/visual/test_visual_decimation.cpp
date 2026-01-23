@@ -139,26 +139,30 @@ void renderSubplot(int row, int col, int canvas_width, int canvas_height, float 
 
   // Draw border
   splot::Color border_color = splot::Color::rgb(0.5F, 0.5F, 0.5F);
-  g_state.line_renderer.addSegment(toNdcX(static_cast<float>(plot_left), canvas_width),
-                                   toNdcY(static_cast<float>(plot_top), canvas_height),
-                                   toNdcX(static_cast<float>(plot_right), canvas_width),
-                                   toNdcY(static_cast<float>(plot_top), canvas_height),
-                                   border_color, 1.0F);
-  g_state.line_renderer.addSegment(toNdcX(static_cast<float>(plot_right), canvas_width),
-                                   toNdcY(static_cast<float>(plot_top), canvas_height),
-                                   toNdcX(static_cast<float>(plot_right), canvas_width),
-                                   toNdcY(static_cast<float>(plot_bottom), canvas_height),
-                                   border_color, 1.0F);
-  g_state.line_renderer.addSegment(toNdcX(static_cast<float>(plot_right), canvas_width),
-                                   toNdcY(static_cast<float>(plot_bottom), canvas_height),
-                                   toNdcX(static_cast<float>(plot_left), canvas_width),
-                                   toNdcY(static_cast<float>(plot_bottom), canvas_height),
-                                   border_color, 1.0F);
-  g_state.line_renderer.addSegment(toNdcX(static_cast<float>(plot_left), canvas_width),
-                                   toNdcY(static_cast<float>(plot_bottom), canvas_height),
-                                   toNdcX(static_cast<float>(plot_left), canvas_width),
-                                   toNdcY(static_cast<float>(plot_top), canvas_height),
-                                   border_color, 1.0F);
+  g_state.line_renderer.addSegment(
+      splot::Point2F(toNdcX(static_cast<float>(plot_left), canvas_width),
+                     toNdcY(static_cast<float>(plot_top), canvas_height)),
+      splot::Point2F(toNdcX(static_cast<float>(plot_right), canvas_width),
+                     toNdcY(static_cast<float>(plot_top), canvas_height)),
+      border_color, 1.0F);
+  g_state.line_renderer.addSegment(
+      splot::Point2F(toNdcX(static_cast<float>(plot_right), canvas_width),
+                     toNdcY(static_cast<float>(plot_top), canvas_height)),
+      splot::Point2F(toNdcX(static_cast<float>(plot_right), canvas_width),
+                     toNdcY(static_cast<float>(plot_bottom), canvas_height)),
+      border_color, 1.0F);
+  g_state.line_renderer.addSegment(
+      splot::Point2F(toNdcX(static_cast<float>(plot_right), canvas_width),
+                     toNdcY(static_cast<float>(plot_bottom), canvas_height)),
+      splot::Point2F(toNdcX(static_cast<float>(plot_left), canvas_width),
+                     toNdcY(static_cast<float>(plot_bottom), canvas_height)),
+      border_color, 1.0F);
+  g_state.line_renderer.addSegment(
+      splot::Point2F(toNdcX(static_cast<float>(plot_left), canvas_width),
+                     toNdcY(static_cast<float>(plot_bottom), canvas_height)),
+      splot::Point2F(toNdcX(static_cast<float>(plot_left), canvas_width),
+                     toNdcY(static_cast<float>(plot_top), canvas_height)),
+      border_color, 1.0F);
 
   // Y range for plotting
   float y_min = -1.2F;
@@ -194,7 +198,8 @@ void renderSubplot(int row, int col, int canvas_width, int canvas_height, float 
       }
       auto [nx, ny] = dataToNdc(dx, g_state.y_data[i]);
       if (have_prev) {
-        g_state.line_renderer.addSegment(prev_nx, prev_ny, nx, ny, curve_color, 1.5F);
+        g_state.line_renderer.addSegment(splot::Point2F(prev_nx, prev_ny), splot::Point2F(nx, ny),
+                                         curve_color, 1.5F);
       }
       prev_nx = nx;
       prev_ny = ny;
@@ -217,13 +222,17 @@ void renderSubplot(int row, int col, int canvas_width, int canvas_height, float 
 
       // Connect to previous segment
       if (have_prev) {
-        g_state.line_renderer.addSegment(prev_last_x, prev_last_y, fx, fy, curve_color, 1.5F);
+        g_state.line_renderer.addSegment(splot::Point2F(prev_last_x, prev_last_y),
+                                         splot::Point2F(fx, fy), curve_color, 1.5F);
       }
 
       // Draw first -> min -> max -> last within this column
-      g_state.line_renderer.addSegment(fx, fy, minx, miny, curve_color, 1.5F);
-      g_state.line_renderer.addSegment(minx, miny, maxx, maxy, curve_color, 1.5F);
-      g_state.line_renderer.addSegment(maxx, maxy, lx, ly, curve_color, 1.5F);
+      g_state.line_renderer.addSegment(splot::Point2F(fx, fy), splot::Point2F(minx, miny),
+                                       curve_color, 1.5F);
+      g_state.line_renderer.addSegment(splot::Point2F(minx, miny), splot::Point2F(maxx, maxy),
+                                       curve_color, 1.5F);
+      g_state.line_renderer.addSegment(splot::Point2F(maxx, maxy), splot::Point2F(lx, ly),
+                                       curve_color, 1.5F);
 
       prev_last_x = lx;
       prev_last_y = ly;
@@ -235,7 +244,7 @@ void renderSubplot(int row, int col, int canvas_width, int canvas_height, float 
   float label_x = static_cast<float>(plot_left + plot_width / 2);
   float label_y = static_cast<float>(subplot_top + 15);
 
-  g_state.text_renderer.drawText(label, label_x, label_y, 14.0F, 0x000000FF,
+  g_state.text_renderer.drawText(label, label_x, label_y, 14.0F, splot::Color::black(),
                                  splot::TextAlign::CENTER, splot::TextBaseline::TOP);
 
   // Add zoom label
@@ -245,8 +254,9 @@ void renderSubplot(int row, int col, int canvas_width, int canvas_height, float 
   float zoom_x = static_cast<float>(plot_left + plot_width / 2);
   float zoom_y = static_cast<float>(plot_bottom + 10);
 
-  g_state.text_renderer.drawText(zoom_label, zoom_x, zoom_y, 12.0F, 0x666666FF,
-                                 splot::TextAlign::CENTER, splot::TextBaseline::TOP);
+  g_state.text_renderer.drawText(zoom_label, zoom_x, zoom_y, 12.0F,
+                                 splot::Color::fromUint32(0x666666FF), splot::TextAlign::CENTER,
+                                 splot::TextBaseline::TOP);
 }
 
 void renderTestPattern(int canvas_width, int canvas_height) {

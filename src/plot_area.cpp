@@ -19,28 +19,25 @@ void PlotArea::setCanvasSize(int width, int height) {
   updateScaleMapRanges();
 }
 
-void PlotArea::setMargins(int left, int right, int top, int bottom) {
-  margin_left_ = left;
-  margin_right_ = right;
-  margin_top_ = top;
-  margin_bottom_ = bottom;
+void PlotArea::setMargins(const Margins& margins) {
+  margins_ = margins;
   updateScaleMapRanges();
 }
 
 int PlotArea::width() const {
-  return canvas_width_ - margin_left_ - margin_right_;
+  return canvas_width_ - margins_.left - margins_.right;
 }
 
 int PlotArea::height() const {
-  return canvas_height_ - margin_top_ - margin_bottom_;
+  return canvas_height_ - margins_.top - margins_.bottom;
 }
 
 void PlotArea::setXRange(RangeD x_range) {
-  x_scale_.setDataRange(x_range.min, x_range.max);
+  x_scale_.setDataRange(x_range);
 }
 
 void PlotArea::setYRange(RangeD y_range) {
-  y_scale_.setDataRange(y_range.min, y_range.max);
+  y_scale_.setDataRange(y_range);
 }
 
 void PlotArea::autoScale(const RectF& data_bounds, double padding) {
@@ -48,8 +45,8 @@ void PlotArea::autoScale(const RectF& data_bounds, double padding) {
   double x_padding = data_bounds.width() * padding;
   double y_padding = data_bounds.height() * padding;
 
-  x_scale_.setDataRange(data_bounds.xMin() - x_padding, data_bounds.xMax() + x_padding);
-  y_scale_.setDataRange(data_bounds.yMin() - y_padding, data_bounds.yMax() + y_padding);
+  x_scale_.setDataRange(RangeD{ data_bounds.xMin() - x_padding, data_bounds.xMax() + x_padding });
+  y_scale_.setDataRange(RangeD{ data_bounds.yMin() - y_padding, data_bounds.yMax() + y_padding });
 }
 
 void PlotArea::setYAxisInverted(bool inverted) {
@@ -78,10 +75,10 @@ bool PlotArea::contains(int x, int y) const {
 
 void PlotArea::updateScaleMapRanges() {
   // X: left edge to right edge
-  x_scale_.setPixelRange(static_cast<double>(left()), static_cast<double>(right()));
+  x_scale_.setPixelRange(RangeD{ static_cast<double>(left()), static_cast<double>(right()) });
 
   // Y: top edge to bottom edge
-  y_scale_.setPixelRange(static_cast<double>(top()), static_cast<double>(bottom()));
+  y_scale_.setPixelRange(RangeD{ static_cast<double>(top()), static_cast<double>(bottom()) });
 }
 
 // =============================================================================

@@ -108,7 +108,8 @@ void createAnnotations() {
   // --- Point Markers ---
 
   // Mark the anomaly spike
-  auto anomaly = std::make_unique<splot::PlotMarker>(splot::MarkerType::POINT, 5.0, 2.5);
+  auto anomaly =
+      std::make_unique<splot::PlotMarker>(splot::MarkerType::POINT, splot::Point2D(5.0, 2.5));
   anomaly->setShape(splot::MarkerShape::Diamond);
   anomaly->setColor(splot::Color::red());
   anomaly->setSize(14.0F);
@@ -118,8 +119,8 @@ void createAnnotations() {
   // Mark zero crossings
   const double pi = 3.14159265359;
   for (int i = 1; i <= 4; ++i) {
-    auto crossing = std::make_unique<splot::PlotMarker>(splot::MarkerType::POINT,
-                                                        static_cast<double>(i) * pi, 0.0);
+    auto crossing = std::make_unique<splot::PlotMarker>(
+        splot::MarkerType::POINT, splot::Point2D(static_cast<double>(i) * pi, 0.0));
     crossing->setShape(splot::MarkerShape::Circle);
     crossing->setColor(splot::Color::rgb8(51, 153, 255));
     crossing->setSize(8.0F);
@@ -129,7 +130,8 @@ void createAnnotations() {
   // --- Horizontal Reference Lines ---
 
   // Upper threshold line
-  auto upper_thresh = std::make_unique<splot::PlotMarker>(splot::MarkerType::HLINE, 0.0, 2.0);
+  auto upper_thresh =
+      std::make_unique<splot::PlotMarker>(splot::MarkerType::HLINE, splot::Point2D(0.0, 2.0));
   upper_thresh->setLineStyle(splot::LineStyle::DASHED);
   upper_thresh->setColor(splot::Color::rgba8(255, 0, 0, 153));
   upper_thresh->setLineWidth(1.5F);
@@ -137,7 +139,8 @@ void createAnnotations() {
   markers.push_back(std::move(upper_thresh));
 
   // Zero baseline
-  auto baseline = std::make_unique<splot::PlotMarker>(splot::MarkerType::HLINE, 0.0, 0.0);
+  auto baseline =
+      std::make_unique<splot::PlotMarker>(splot::MarkerType::HLINE, splot::Point2D(0.0, 0.0));
   baseline->setLineStyle(splot::LineStyle::SOLID);
   baseline->setColor(splot::Color::rgba8(77, 77, 77, 102));
   baseline->setLineWidth(1.0F);
@@ -146,7 +149,8 @@ void createAnnotations() {
   // --- Vertical Reference Lines ---
 
   // Event marker at t = 5 (anomaly location)
-  auto event_line = std::make_unique<splot::PlotMarker>(splot::MarkerType::VLINE, 5.0, 0.0);
+  auto event_line =
+      std::make_unique<splot::PlotMarker>(splot::MarkerType::VLINE, splot::Point2D(5.0, 0.0));
   event_line->setLineStyle(splot::LineStyle::DOTTED);
   event_line->setColor(splot::Color::rgba8(255, 128, 0, 179));
   event_line->setLineWidth(1.5F);
@@ -154,8 +158,8 @@ void createAnnotations() {
 
   // Period markers at pi intervals
   for (int i = 1; i <= 4; ++i) {
-    auto period = std::make_unique<splot::PlotMarker>(splot::MarkerType::VLINE,
-                                                      static_cast<double>(i) * pi, 0.0);
+    auto period = std::make_unique<splot::PlotMarker>(
+        splot::MarkerType::VLINE, splot::Point2D(static_cast<double>(i) * pi, 0.0));
     period->setLineStyle(splot::LineStyle::DOTTED);
     period->setColor(splot::Color::rgba8(77, 77, 204, 153));  // Blue, more visible
     period->setLineWidth(1.5F);
@@ -165,7 +169,7 @@ void createAnnotations() {
   // --- Text Annotations ---
 
   // Label for the anomaly
-  auto anomaly_label = std::make_unique<splot::PlotText>(5.0, 2.7, "Anomaly!");
+  auto anomaly_label = std::make_unique<splot::PlotText>(splot::Point2D(5.0, 2.7), "Anomaly!");
   anomaly_label->setColor(splot::Color::red());
   anomaly_label->setFontSize(32.0F);
   anomaly_label->setAlign(splot::TextAlign::CENTER);
@@ -176,7 +180,7 @@ void createAnnotations() {
   texts.push_back(std::move(anomaly_label));
 
   // Label for the threshold
-  auto thresh_label = std::make_unique<splot::PlotText>(0.3, 2.1, "Threshold");
+  auto thresh_label = std::make_unique<splot::PlotText>(splot::Point2D(0.3, 2.1), "Threshold");
   thresh_label->setColor(splot::Color::rgb8(204, 0, 0));
   thresh_label->setFontSize(24.0F);
   thresh_label->setAlign(splot::TextAlign::LEFT);
@@ -184,13 +188,13 @@ void createAnnotations() {
   texts.push_back(std::move(thresh_label));
 
   // Period labels
-  auto pi_label = std::make_unique<splot::PlotText>(pi, -1.3, "π");
+  auto pi_label = std::make_unique<splot::PlotText>(splot::Point2D(pi, -1.3), "π");
   pi_label->setColor(splot::Color::gray());
   pi_label->setFontSize(28.0F);
   pi_label->setAlign(splot::TextAlign::CENTER);
   texts.push_back(std::move(pi_label));
 
-  auto two_pi_label = std::make_unique<splot::PlotText>(2.0 * pi, -1.3, "2π");
+  auto two_pi_label = std::make_unique<splot::PlotText>(splot::Point2D(2.0 * pi, -1.3), "2π");
   two_pi_label->setColor(splot::Color::gray());
   two_pi_label->setFontSize(28.0F);
   two_pi_label->setAlign(splot::TextAlign::CENTER);
@@ -237,7 +241,7 @@ static void init() {
 
   // Setup plot area
   plot_area.setCanvasSize(800, 600);
-  plot_area.setMargins(60, 20, 20, 40);
+  plot_area.setMargins(splot::Margins{ 60, 20, 20, 40 });
   plot_area.setXRange(splot::RangeD(orig_x_min, orig_x_max));
   plot_area.setYRange(splot::RangeD(orig_y_min, orig_y_max));
 
@@ -292,8 +296,8 @@ static void frame() {
     auto px1 = static_cast<float>(plot_area.dataToPixelX(curve_x[i + 1]));
     auto py1 = static_cast<float>(plot_area.dataToPixelY(curve_y[i + 1]));
 
-    line_renderer.addSegment(pixelToNdcX(px0), pixelToNdcY(py0), pixelToNdcX(px1), pixelToNdcY(py1),
-                             curve_color, 2.0F);
+    line_renderer.addSegment(splot::Point2F(pixelToNdcX(px0), pixelToNdcY(py0)),
+                             splot::Point2F(pixelToNdcX(px1), pixelToNdcY(py1)), curve_color, 2.0F);
   }
   line_renderer.draw(g_fb_width, g_fb_height);
 

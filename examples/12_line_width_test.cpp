@@ -11,7 +11,9 @@
 #include "sokol_glue.h"
 #include "sokol_log.h"
 
+#include "splot/color.h"
 #include "splot/line_renderer.h"
+#include "splot/point.h"
 #include "splot/renderer.h"
 
 #include <cstdio>
@@ -69,20 +71,20 @@ static void frame() {
     float width = widths[i];
 
     // Horizontal line from x=50 to x=400
-    line_renderer.addSegment(pxToNdcX(50.0F), pxToNdcY(y), pxToNdcX(400.0F), pxToNdcY(y), 0.0F,
-                             0.0F, 0.0F, 1.0F,  // black
+    line_renderer.addSegment(splot::Point2F(pxToNdcX(50.0F), pxToNdcY(y)),
+                             splot::Point2F(pxToNdcX(400.0F), pxToNdcY(y)), splot::Color::black(),
                              width);
   }
 
   // Also draw a vertical line at width 1.0 for comparison
-  line_renderer.addSegment(pxToNdcX(450.0F), pxToNdcY(50.0F), pxToNdcX(450.0F), pxToNdcY(450.0F),
-                           0.0F, 0.0F, 0.0F, 1.0F,  // black
-                           1.0F);
+  line_renderer.addSegment(splot::Point2F(pxToNdcX(450.0F), pxToNdcY(50.0F)),
+                           splot::Point2F(pxToNdcX(450.0F), pxToNdcY(450.0F)),
+                           splot::Color::black(), 1.0F);
 
   // Draw a diagonal line at width 1.0
-  line_renderer.addSegment(pxToNdcX(500.0F), pxToNdcY(50.0F), pxToNdcX(700.0F), pxToNdcY(250.0F),
-                           0.0F, 0.0F, 0.0F, 1.0F,  // black
-                           1.0F);
+  line_renderer.addSegment(splot::Point2F(pxToNdcX(500.0F), pxToNdcY(50.0F)),
+                           splot::Point2F(pxToNdcX(700.0F), pxToNdcY(250.0F)),
+                           splot::Color::black(), 1.0F);
 
   line_renderer.draw(g_width, g_height);
 

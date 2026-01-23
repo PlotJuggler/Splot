@@ -9,21 +9,21 @@ namespace splot {
 
 ScaleMap::ScaleMap() = default;
 
-void ScaleMap::setDataRange(double min, double max) {
-  data_min_ = min;
-  data_max_ = max;
+void ScaleMap::setDataRange(RangeD range) {
+  data_min_ = range.min;
+  data_max_ = range.max;
 }
 
-void ScaleMap::setPixelRange(double min, double max) {
-  pixel_min_ = min;
-  pixel_max_ = max;
+void ScaleMap::setPixelRange(RangeD range) {
+  pixel_min_ = range.min;
+  pixel_max_ = range.max;
 }
 
-void ScaleMap::setRanges(double data_min, double data_max, double pixel_min, double pixel_max) {
-  data_min_ = data_min;
-  data_max_ = data_max;
-  pixel_min_ = pixel_min;
-  pixel_max_ = pixel_max;
+void ScaleMap::setRanges(RangeD data_range, RangeD pixel_range) {
+  data_min_ = data_range.min;
+  data_max_ = data_range.max;
+  pixel_min_ = pixel_range.min;
+  pixel_max_ = pixel_range.max;
 }
 
 void ScaleMap::setInverted(bool inverted) {

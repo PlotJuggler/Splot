@@ -22,6 +22,8 @@
 #include "sokol_glue.h"
 #include "sokol_log.h"
 
+#include "splot/color.h"
+#include "splot/point.h"
 #include "splot/renderer.h"
 #include "splot/line_renderer.h"
 #include "splot/plot_area.h"
@@ -118,19 +120,19 @@ void drawAxes() {
   float ndc_bottom = pixelToNdcY(static_cast<float>(bottom));
 
   // Draw axis frame
-  float gray = 0.5F;
+  splot::Color gray = splot::Color::rgb(0.5F, 0.5F, 0.5F);
   // Bottom axis
-  line_renderer.addSegment(ndc_left, ndc_bottom, ndc_right, ndc_bottom, gray, gray, gray, 1.0F,
-                           AXIS_WIDTH);
+  line_renderer.addSegment(splot::Point2F(ndc_left, ndc_bottom),
+                           splot::Point2F(ndc_right, ndc_bottom), gray, AXIS_WIDTH);
   // Left axis
-  line_renderer.addSegment(ndc_left, ndc_top, ndc_left, ndc_bottom, gray, gray, gray, 1.0F,
-                           AXIS_WIDTH);
+  line_renderer.addSegment(splot::Point2F(ndc_left, ndc_top), splot::Point2F(ndc_left, ndc_bottom),
+                           gray, AXIS_WIDTH);
   // Right axis
-  line_renderer.addSegment(ndc_right, ndc_top, ndc_right, ndc_bottom, gray, gray, gray, 1.0F,
-                           AXIS_WIDTH);
+  line_renderer.addSegment(splot::Point2F(ndc_right, ndc_top),
+                           splot::Point2F(ndc_right, ndc_bottom), gray, AXIS_WIDTH);
   // Top axis
-  line_renderer.addSegment(ndc_left, ndc_top, ndc_right, ndc_top, gray, gray, gray, 1.0F,
-                           AXIS_WIDTH);
+  line_renderer.addSegment(splot::Point2F(ndc_left, ndc_top), splot::Point2F(ndc_right, ndc_top),
+                           gray, AXIS_WIDTH);
 }
 
 void drawData() {
@@ -149,8 +151,8 @@ void drawData() {
   }
 
   // Blue curve
-  line_renderer.addLineStrip(ndc_points.data(), static_cast<uint32_t>(x_data.size()), 0.2F, 0.6F,
-                             1.0F, 1.0F, LINE_WIDTH);
+  line_renderer.addLineStrip(ndc_points.data(), static_cast<uint32_t>(x_data.size()),
+                             splot::Color::rgb(0.2F, 0.6F, 1.0F), LINE_WIDTH);
 }
 
 void drawCrosshair(float mouse_x, float mouse_y) {
@@ -172,10 +174,13 @@ void drawCrosshair(float mouse_x, float mouse_y) {
   float ndc_bottom = pixelToNdcY(static_cast<float>(bottom));
 
   // Draw crosshair at mouse position (yellow, semi-transparent)
+  splot::Color yellow_semi = splot::Color::rgba(1.0F, 1.0F, 0.0F, 0.5F);
   // Vertical line
-  line_renderer.addSegment(ndc_mx, ndc_top, ndc_mx, ndc_bottom, 1.0F, 1.0F, 0.0F, 0.5F, 1.0F);
+  line_renderer.addSegment(splot::Point2F(ndc_mx, ndc_top), splot::Point2F(ndc_mx, ndc_bottom),
+                           yellow_semi, 1.0F);
   // Horizontal line
-  line_renderer.addSegment(ndc_left, ndc_my, ndc_right, ndc_my, 1.0F, 1.0F, 0.0F, 0.5F, 1.0F);
+  line_renderer.addSegment(splot::Point2F(ndc_left, ndc_my), splot::Point2F(ndc_right, ndc_my),
+                           yellow_semi, 1.0F);
 }
 
 void printCoordinateInfo(float mouse_x, float mouse_y) {
@@ -211,7 +216,7 @@ static void init() {
 
   // Set up plot area
   plot_area.setCanvasSize(sapp_width(), sapp_height());
-  plot_area.setMargins(60, 40, 40, 60);  // left, right, top, bottom
+  plot_area.setMargins(splot::Margins{ 60, 40, 40, 60 });  // left, right, top, bottom
   autoScale();
 
   printf("\n=== Coordinate System Demo (M2.1) ===\n");
@@ -284,8 +289,8 @@ static void event(const sapp_event* e) {
         splot::ScaleMap& x_map = plot_area.xScaleMap();
         splot::ScaleMap& y_map = plot_area.yScaleMap();
 
-        x_map.setDataRange(drag_start_data_x_min - dx, drag_start_data_x_max - dx);
-        y_map.setDataRange(drag_start_data_y_min - dy, drag_start_data_y_max - dy);
+        x_map.setDataRange(splot::RangeD{ drag_start_data_x_min - dx, drag_start_data_x_max - dx });
+        y_map.setDataRange(splot::RangeD{ drag_start_data_y_min - dy, drag_start_data_y_max - dy });
       }
       break;
 
@@ -298,10 +303,10 @@ static void event(const sapp_event* e) {
         // Store initial data ranges
         splot::ScaleMap& x_map = plot_area.xScaleMap();
         splot::ScaleMap& y_map = plot_area.yScaleMap();
-        drag_start_data_x_min = x_map.dataMin();
-        drag_start_data_x_max = x_map.dataMax();
-        drag_start_data_y_min = y_map.dataMin();
-        drag_start_data_y_max = y_map.dataMax();
+        drag_start_data_x_min = x_map.dataRange().min;
+        drag_start_data_x_max = x_map.dataRange().max;
+        drag_start_data_y_min = y_map.dataRange().min;
+        drag_start_data_y_max = y_map.dataRange().max;
       }
       break;
 
@@ -323,24 +328,24 @@ static void event(const sapp_event* e) {
       splot::ScaleMap& x_map = plot_area.xScaleMap();
       splot::ScaleMap& y_map = plot_area.yScaleMap();
 
-      double x_range = x_map.dataMax() - x_map.dataMin();
-      double y_range = y_map.dataMax() - y_map.dataMin();
+      double x_range = x_map.dataRange().span();
+      double y_range = y_map.dataRange().span();
 
       // Calculate new ranges (zoom toward mouse position)
       double new_x_range = x_range * static_cast<double>(zoom_factor);
       double new_y_range = y_range * static_cast<double>(zoom_factor);
 
       // Keep mouse position fixed (proportional distance from edges)
-      double x_ratio = (center_x - x_map.dataMin()) / x_range;
-      double y_ratio = (center_y - y_map.dataMin()) / y_range;
+      double x_ratio = (center_x - x_map.dataRange().min) / x_range;
+      double y_ratio = (center_y - y_map.dataRange().min) / y_range;
 
       double new_x_min = center_x - x_ratio * new_x_range;
       double new_x_max = new_x_min + new_x_range;
       double new_y_min = center_y - y_ratio * new_y_range;
       double new_y_max = new_y_min + new_y_range;
 
-      x_map.setDataRange(new_x_min, new_x_max);
-      y_map.setDataRange(new_y_min, new_y_max);
+      x_map.setDataRange(splot::RangeD{ new_x_min, new_x_max });
+      y_map.setDataRange(splot::RangeD{ new_y_min, new_y_max });
       break;
     }
 

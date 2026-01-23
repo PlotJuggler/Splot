@@ -5,6 +5,8 @@
 
 #pragma once
 
+#include "splot/color.h"
+
 namespace splot {
 
 /**
@@ -19,11 +21,8 @@ enum class MarkerShape { Circle = 0, Square = 1, Diamond = 2, Triangle = 3, Cros
  * how a curve is rendered (color, width, style, etc.).
  */
 struct CurveAttributes {
-  // Color (RGB, each component in [0, 1])
-  float r = 1.0F;
-  float g = 1.0F;
-  float b = 1.0F;
-  float alpha = 1.0F;
+  // Color
+  Color color = Color::white();
 
   // Line properties
   float line_width = 1.5F;

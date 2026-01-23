@@ -9,6 +9,7 @@
 
 #pragma once
 
+#include <splot/margins.h>
 #include <splot/range.h>
 #include <splot/rect.h>
 #include <splot/scale_map.h>
@@ -31,8 +32,8 @@ public:
   /// Set the total canvas size in pixels
   void setCanvasSize(int width, int height);
 
-  /// Set margins (left, right, top, bottom)
-  void setMargins(int left, int right, int top, int bottom);
+  /// Set margins around the plot area
+  void setMargins(const Margins& margins);
 
   /// Get canvas dimensions
   [[nodiscard]] int canvasWidth() const {
@@ -43,17 +44,8 @@ public:
   }
 
   /// Get margins
-  [[nodiscard]] int marginLeft() const {
-    return margin_left_;
-  }
-  [[nodiscard]] int marginRight() const {
-    return margin_right_;
-  }
-  [[nodiscard]] int marginTop() const {
-    return margin_top_;
-  }
-  [[nodiscard]] int marginBottom() const {
-    return margin_bottom_;
+  [[nodiscard]] const Margins& margins() const {
+    return margins_;
   }
 
   /// Get plot area dimensions (canvas minus margins)
@@ -62,16 +54,16 @@ public:
 
   /// Get plot area bounds
   [[nodiscard]] int left() const {
-    return margin_left_;
+    return margins_.left;
   }
   [[nodiscard]] int right() const {
-    return canvas_width_ - margin_right_;
+    return canvas_width_ - margins_.right;
   }
   [[nodiscard]] int top() const {
-    return margin_top_;
+    return margins_.top;
   }
   [[nodiscard]] int bottom() const {
-    return canvas_height_ - margin_bottom_;
+    return canvas_height_ - margins_.bottom;
   }
 
   /// Access scale maps (mutable for direct manipulation)
@@ -146,10 +138,7 @@ private:
 
   int canvas_width_ = 800;
   int canvas_height_ = 600;
-  int margin_left_ = 60;
-  int margin_right_ = 20;
-  int margin_top_ = 20;
-  int margin_bottom_ = 40;
+  Margins margins_;
 
   ScaleMap x_scale_;
   ScaleMap y_scale_;

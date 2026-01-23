@@ -25,28 +25,28 @@ using namespace splot;
 TEST(ScaleMap, DefaultConstruction) {
   ScaleMap map;
   // Default should have some reasonable range
-  EXPECT_NE(map.dataMin(), map.dataMax());
-  EXPECT_NE(map.pixelMin(), map.pixelMax());
+  EXPECT_NE(map.dataRange().min, map.dataRange().max);
+  EXPECT_NE(map.pixelRange().min, map.pixelRange().max);
 }
 
 TEST(ScaleMap, SetDataRange) {
   ScaleMap map;
-  map.setDataRange(0.0, 100.0);
-  EXPECT_DOUBLE_EQ(map.dataMin(), 0.0);
-  EXPECT_DOUBLE_EQ(map.dataMax(), 100.0);
+  map.setDataRange(RangeD{ 0.0, 100.0 });
+  EXPECT_DOUBLE_EQ(map.dataRange().min, 0.0);
+  EXPECT_DOUBLE_EQ(map.dataRange().max, 100.0);
 }
 
 TEST(ScaleMap, SetPixelRange) {
   ScaleMap map;
-  map.setPixelRange(0.0, 800.0);
-  EXPECT_DOUBLE_EQ(map.pixelMin(), 0.0);
-  EXPECT_DOUBLE_EQ(map.pixelMax(), 800.0);
+  map.setPixelRange(RangeD{ 0.0, 800.0 });
+  EXPECT_DOUBLE_EQ(map.pixelRange().min, 0.0);
+  EXPECT_DOUBLE_EQ(map.pixelRange().max, 800.0);
 }
 
 TEST(ScaleMap, TransformDataToPixel) {
   ScaleMap map;
-  map.setDataRange(0.0, 100.0);
-  map.setPixelRange(0.0, 1000.0);
+  map.setDataRange(RangeD{ 0.0, 100.0 });
+  map.setPixelRange(RangeD{ 0.0, 1000.0 });
 
   // 0 data -> 0 pixel
   EXPECT_DOUBLE_EQ(map.transform(0.0), 0.0);
@@ -60,8 +60,8 @@ TEST(ScaleMap, TransformDataToPixel) {
 
 TEST(ScaleMap, InvTransformPixelToData) {
   ScaleMap map;
-  map.setDataRange(0.0, 100.0);
-  map.setPixelRange(0.0, 1000.0);
+  map.setDataRange(RangeD{ 0.0, 100.0 });
+  map.setPixelRange(RangeD{ 0.0, 1000.0 });
 
   // 0 pixel -> 0 data
   EXPECT_DOUBLE_EQ(map.invTransform(0.0), 0.0);
@@ -77,8 +77,8 @@ TEST(ScaleMap, InvTransformPixelToData) {
 
 TEST(ScaleMap, RoundTripDataToPixelToData) {
   ScaleMap map;
-  map.setDataRange(-50.0, 150.0);
-  map.setPixelRange(100.0, 900.0);
+  map.setDataRange(RangeD{ -50.0, 150.0 });
+  map.setPixelRange(RangeD{ 100.0, 900.0 });
 
   // Test multiple values
   std::vector<double> test_values = { -50.0, 0.0, 50.0, 100.0, 150.0, 75.5, -25.3 };
@@ -91,8 +91,8 @@ TEST(ScaleMap, RoundTripDataToPixelToData) {
 
 TEST(ScaleMap, RoundTripPixelToDataToPixel) {
   ScaleMap map;
-  map.setDataRange(-50.0, 150.0);
-  map.setPixelRange(100.0, 900.0);
+  map.setDataRange(RangeD{ -50.0, 150.0 });
+  map.setPixelRange(RangeD{ 100.0, 900.0 });
 
   std::vector<double> test_values = { 100.0, 500.0, 900.0, 300.0, 750.5 };
   for (double pixel : test_values) {
@@ -108,8 +108,8 @@ TEST(ScaleMap, RoundTripPixelToDataToPixel) {
 
 TEST(ScaleMap, InvertedAxis) {
   ScaleMap map;
-  map.setDataRange(0.0, 100.0);
-  map.setPixelRange(0.0, 1000.0);
+  map.setDataRange(RangeD{ 0.0, 100.0 });
+  map.setPixelRange(RangeD{ 0.0, 1000.0 });
   map.setInverted(true);
 
   EXPECT_TRUE(map.isInverted());
@@ -122,8 +122,8 @@ TEST(ScaleMap, InvertedAxis) {
 
 TEST(ScaleMap, InvertedAxisInvTransform) {
   ScaleMap map;
-  map.setDataRange(0.0, 100.0);
-  map.setPixelRange(0.0, 1000.0);
+  map.setDataRange(RangeD{ 0.0, 100.0 });
+  map.setPixelRange(RangeD{ 0.0, 1000.0 });
   map.setInverted(true);
 
   EXPECT_DOUBLE_EQ(map.invTransform(0.0), 100.0);
@@ -133,8 +133,8 @@ TEST(ScaleMap, InvertedAxisInvTransform) {
 
 TEST(ScaleMap, InvertedRoundTrip) {
   ScaleMap map;
-  map.setDataRange(-100.0, 100.0);
-  map.setPixelRange(0.0, 800.0);
+  map.setDataRange(RangeD{ -100.0, 100.0 });
+  map.setPixelRange(RangeD{ 0.0, 800.0 });
   map.setInverted(true);
 
   std::vector<double> test_values = { -100.0, -50.0, 0.0, 50.0, 100.0, 33.33 };
@@ -151,8 +151,8 @@ TEST(ScaleMap, InvertedRoundTrip) {
 
 TEST(ScaleMap, VerySmallRange) {
   ScaleMap map;
-  map.setDataRange(1e-15, 2e-15);
-  map.setPixelRange(0.0, 1000.0);
+  map.setDataRange(RangeD{ 1e-15, 2e-15 });
+  map.setPixelRange(RangeD{ 0.0, 1000.0 });
 
   double mid = 1.5e-15;
   EXPECT_DOUBLE_EQ(map.transform(mid), 500.0);
@@ -161,8 +161,8 @@ TEST(ScaleMap, VerySmallRange) {
 
 TEST(ScaleMap, VeryLargeRange) {
   ScaleMap map;
-  map.setDataRange(0.0, 1e15);
-  map.setPixelRange(0.0, 1000.0);
+  map.setDataRange(RangeD{ 0.0, 1e15 });
+  map.setPixelRange(RangeD{ 0.0, 1000.0 });
 
   EXPECT_DOUBLE_EQ(map.transform(5e14), 500.0);
   EXPECT_DOUBLE_EQ(map.invTransform(500.0), 5e14);
@@ -170,8 +170,8 @@ TEST(ScaleMap, VeryLargeRange) {
 
 TEST(ScaleMap, NegativeToPositiveRange) {
   ScaleMap map;
-  map.setDataRange(-1e10, 1e10);
-  map.setPixelRange(0.0, 1000.0);
+  map.setDataRange(RangeD{ -1e10, 1e10 });
+  map.setPixelRange(RangeD{ 0.0, 1000.0 });
 
   EXPECT_DOUBLE_EQ(map.transform(0.0), 500.0);
   EXPECT_DOUBLE_EQ(map.transform(-1e10), 0.0);
@@ -180,8 +180,8 @@ TEST(ScaleMap, NegativeToPositiveRange) {
 
 TEST(ScaleMap, ExtremeRangeRoundTrip) {
   ScaleMap map;
-  map.setDataRange(1e-15, 1e15);
-  map.setPixelRange(0.0, 1000.0);
+  map.setDataRange(RangeD{ 1e-15, 1e15 });
+  map.setPixelRange(RangeD{ 0.0, 1000.0 });
 
   // Test with log-distributed values
   std::vector<double> test_values = { 1e-15, 1e-10, 1e-5, 1.0, 1e5, 1e10, 1e15 };
@@ -200,8 +200,8 @@ TEST(ScaleMap, ExtremeRangeRoundTrip) {
 
 TEST(ScaleMap, ZeroDataRange) {
   ScaleMap map;
-  map.setDataRange(50.0, 50.0);  // Zero range
-  map.setPixelRange(0.0, 1000.0);
+  map.setDataRange(RangeD{ 50.0, 50.0 });  // Zero range
+  map.setPixelRange(RangeD{ 0.0, 1000.0 });
 
   // Should handle gracefully - either clamp, return midpoint, or NaN
   double result = map.transform(50.0);
@@ -211,8 +211,8 @@ TEST(ScaleMap, ZeroDataRange) {
 
 TEST(ScaleMap, NegativePixelRange) {
   ScaleMap map;
-  map.setDataRange(0.0, 100.0);
-  map.setPixelRange(1000.0, 0.0);  // Reversed pixel range (like OpenGL Y)
+  map.setDataRange(RangeD{ 0.0, 100.0 });
+  map.setPixelRange(RangeD{ 1000.0, 0.0 });  // Reversed pixel range (like OpenGL Y)
 
   EXPECT_DOUBLE_EQ(map.transform(0.0), 1000.0);
   EXPECT_DOUBLE_EQ(map.transform(100.0), 0.0);
@@ -221,8 +221,8 @@ TEST(ScaleMap, NegativePixelRange) {
 
 TEST(ScaleMap, TransformOutsideRange) {
   ScaleMap map;
-  map.setDataRange(0.0, 100.0);
-  map.setPixelRange(0.0, 1000.0);
+  map.setDataRange(RangeD{ 0.0, 100.0 });
+  map.setPixelRange(RangeD{ 0.0, 1000.0 });
 
   // Values outside the data range should extrapolate
   EXPECT_DOUBLE_EQ(map.transform(-50.0), -500.0);
@@ -231,8 +231,8 @@ TEST(ScaleMap, TransformOutsideRange) {
 
 TEST(ScaleMap, InvTransformOutsideRange) {
   ScaleMap map;
-  map.setDataRange(0.0, 100.0);
-  map.setPixelRange(0.0, 1000.0);
+  map.setDataRange(RangeD{ 0.0, 100.0 });
+  map.setPixelRange(RangeD{ 0.0, 1000.0 });
 
   // Values outside the pixel range should extrapolate
   EXPECT_DOUBLE_EQ(map.invTransform(-500.0), -50.0);
@@ -245,8 +245,8 @@ TEST(ScaleMap, InvTransformOutsideRange) {
 
 TEST(ScaleMap, NonZeroPixelOffset) {
   ScaleMap map;
-  map.setDataRange(0.0, 100.0);
-  map.setPixelRange(100.0, 900.0);  // 800 pixel range starting at 100
+  map.setDataRange(RangeD{ 0.0, 100.0 });
+  map.setPixelRange(RangeD{ 100.0, 900.0 });  // 800 pixel range starting at 100
 
   EXPECT_DOUBLE_EQ(map.transform(0.0), 100.0);
   EXPECT_DOUBLE_EQ(map.transform(100.0), 900.0);
@@ -255,8 +255,8 @@ TEST(ScaleMap, NonZeroPixelOffset) {
 
 TEST(ScaleMap, NonZeroDataOffset) {
   ScaleMap map;
-  map.setDataRange(200.0, 400.0);  // Offset data range
-  map.setPixelRange(0.0, 1000.0);
+  map.setDataRange(RangeD{ 200.0, 400.0 });  // Offset data range
+  map.setPixelRange(RangeD{ 0.0, 1000.0 });
 
   EXPECT_DOUBLE_EQ(map.transform(200.0), 0.0);
   EXPECT_DOUBLE_EQ(map.transform(400.0), 1000.0);
@@ -269,20 +269,20 @@ TEST(ScaleMap, NonZeroDataOffset) {
 
 TEST(ScaleMap, DataRangeSize) {
   ScaleMap map;
-  map.setDataRange(-50.0, 150.0);
-  EXPECT_DOUBLE_EQ(map.dataRange(), 200.0);
+  map.setDataRange(RangeD{ -50.0, 150.0 });
+  EXPECT_DOUBLE_EQ(map.dataRange().span(), 200.0);
 }
 
 TEST(ScaleMap, PixelRangeSize) {
   ScaleMap map;
-  map.setPixelRange(100.0, 900.0);
-  EXPECT_DOUBLE_EQ(map.pixelRange(), 800.0);
+  map.setPixelRange(RangeD{ 100.0, 900.0 });
+  EXPECT_DOUBLE_EQ(map.pixelRange().span(), 800.0);
 }
 
 TEST(ScaleMap, Scale) {
   ScaleMap map;
-  map.setDataRange(0.0, 100.0);
-  map.setPixelRange(0.0, 1000.0);
+  map.setDataRange(RangeD{ 0.0, 100.0 });
+  map.setPixelRange(RangeD{ 0.0, 1000.0 });
   // Scale = pixel_range / data_range = 10
   EXPECT_DOUBLE_EQ(map.scale(), 10.0);
 }
@@ -293,10 +293,10 @@ TEST(ScaleMap, Scale) {
 
 TEST(ScaleMap, SetBoundsSimultaneously) {
   ScaleMap map;
-  map.setRanges(0.0, 100.0, 0.0, 800.0);
+  map.setRanges(RangeD{ 0.0, 100.0 }, RangeD{ 0.0, 800.0 });
 
-  EXPECT_DOUBLE_EQ(map.dataMin(), 0.0);
-  EXPECT_DOUBLE_EQ(map.dataMax(), 100.0);
-  EXPECT_DOUBLE_EQ(map.pixelMin(), 0.0);
-  EXPECT_DOUBLE_EQ(map.pixelMax(), 800.0);
+  EXPECT_DOUBLE_EQ(map.dataRange().min, 0.0);
+  EXPECT_DOUBLE_EQ(map.dataRange().max, 100.0);
+  EXPECT_DOUBLE_EQ(map.pixelRange().min, 0.0);
+  EXPECT_DOUBLE_EQ(map.pixelRange().max, 800.0);
 }

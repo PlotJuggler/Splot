@@ -20,6 +20,8 @@
 #include "sokol_log.h"
 #include "sokol_time.h"
 
+#include "splot/color.h"
+#include "splot/point.h"
 #include "splot/renderer.h"
 #include "splot/line_renderer.h"
 
@@ -110,7 +112,8 @@ void frame() {
       points[i * 2 + 1] = y;
     }
 
-    lineRenderer.addLineStrip(points, POINTS_PER_CURVE, style.r, style.g, style.b, 1.0f, lineWidth);
+    lineRenderer.addLineStrip(points, POINTS_PER_CURVE,
+                              splot::Color::rgb(style.r, style.g, style.b), lineWidth);
   }
 
   lineRenderer.draw(fbWidth, fbHeight);

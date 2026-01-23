@@ -25,7 +25,7 @@ using namespace splot;
 TEST(PlotPanner, PanRightMovesViewLeft) {
   PlotArea area;
   area.setCanvasSize(800, 600);
-  area.setMargins(0, 0, 0, 0);
+  area.setMargins(Margins{ 0, 0, 0, 0 });
   area.setXRange(splot::RangeD(0.0, 10.0));
   area.setYRange(splot::RangeD(0.0, 10.0));
 
@@ -57,18 +57,18 @@ TEST(PlotPanner, PanRightMovesViewLeft) {
   // 100 pixels = 10.0 data range / 800 pixels * 100 = 1.25 data units
   double expected_shift = -1.25;
 
-  EXPECT_NEAR(area.xScaleMap().dataMin(), 0.0 + expected_shift, 0.01);
-  EXPECT_NEAR(area.xScaleMap().dataMax(), 10.0 + expected_shift, 0.01);
+  EXPECT_NEAR(area.xScaleMap().dataRange().min, 0.0 + expected_shift, 0.01);
+  EXPECT_NEAR(area.xScaleMap().dataRange().max, 10.0 + expected_shift, 0.01);
 
   // Y axis should be unchanged (only moved horizontally)
-  EXPECT_NEAR(area.yScaleMap().dataMin(), 0.0, 0.001);
-  EXPECT_NEAR(area.yScaleMap().dataMax(), 10.0, 0.001);
+  EXPECT_NEAR(area.yScaleMap().dataRange().min, 0.0, 0.001);
+  EXPECT_NEAR(area.yScaleMap().dataRange().max, 10.0, 0.001);
 }
 
 TEST(PlotPanner, PanDownMovesView) {
   PlotArea area;
   area.setCanvasSize(800, 600);
-  area.setMargins(0, 0, 0, 0);
+  area.setMargins(Margins{ 0, 0, 0, 0 });
   area.setXRange(splot::RangeD(0.0, 10.0));
   area.setYRange(splot::RangeD(0.0, 10.0));
   area.setYAxisInverted(true);  // Default: pixel 0 at top, data 0 at bottom
@@ -76,7 +76,7 @@ TEST(PlotPanner, PanDownMovesView) {
   PlotPanner panner(area);
   panner.setPanButton(PanButton::LEFT);
 
-  double y_min_before = area.yScaleMap().dataMin();
+  double y_min_before = area.yScaleMap().dataRange().min;
 
   // Start pan
   MouseButtonEvent press{};
@@ -99,18 +99,18 @@ TEST(PlotPanner, PanDownMovesView) {
   panner.onMouseMove(move);
 
   // Y axis should have changed (direction depends on implementation)
-  double y_min_after = area.yScaleMap().dataMin();
+  double y_min_after = area.yScaleMap().dataRange().min;
   EXPECT_NE(y_min_after, y_min_before);
 
   // X axis should be unchanged
-  EXPECT_NEAR(area.xScaleMap().dataMin(), 0.0, 0.001);
-  EXPECT_NEAR(area.xScaleMap().dataMax(), 10.0, 0.001);
+  EXPECT_NEAR(area.xScaleMap().dataRange().min, 0.0, 0.001);
+  EXPECT_NEAR(area.xScaleMap().dataRange().max, 10.0, 0.001);
 }
 
 TEST(PlotPanner, ReleaseStopsPan) {
   PlotArea area;
   area.setCanvasSize(800, 600);
-  area.setMargins(0, 0, 0, 0);
+  area.setMargins(Margins{ 0, 0, 0, 0 });
   area.setXRange(splot::RangeD(0.0, 10.0));
   area.setYRange(splot::RangeD(0.0, 10.0));
 
@@ -140,7 +140,7 @@ TEST(PlotPanner, ReleaseStopsPan) {
   EXPECT_FALSE(panner.isPanning());
 
   // Move after release should not pan
-  double x_min_before = area.xScaleMap().dataMin();
+  double x_min_before = area.xScaleMap().dataRange().min;
 
   MouseMoveEvent move{};
   move.x = 500.0;
@@ -152,7 +152,7 @@ TEST(PlotPanner, ReleaseStopsPan) {
   panner.onMouseMove(move);
 
   // Should not have changed
-  EXPECT_NEAR(area.xScaleMap().dataMin(), x_min_before, 0.001);
+  EXPECT_NEAR(area.xScaleMap().dataRange().min, x_min_before, 0.001);
 }
 
 // =============================================================================
@@ -162,7 +162,7 @@ TEST(PlotPanner, ReleaseStopsPan) {
 TEST(PlotPanner, MiddleButtonDefault) {
   PlotArea area;
   area.setCanvasSize(800, 600);
-  area.setMargins(0, 0, 0, 0);
+  area.setMargins(Margins{ 0, 0, 0, 0 });
   area.setXRange(splot::RangeD(0.0, 10.0));
   area.setYRange(splot::RangeD(0.0, 10.0));
 
@@ -195,7 +195,7 @@ TEST(PlotPanner, MiddleButtonDefault) {
 TEST(PlotPanner, RightButtonConfig) {
   PlotArea area;
   area.setCanvasSize(800, 600);
-  area.setMargins(0, 0, 0, 0);
+  area.setMargins(Margins{ 0, 0, 0, 0 });
   area.setXRange(splot::RangeD(0.0, 10.0));
   area.setYRange(splot::RangeD(0.0, 10.0));
 
@@ -221,7 +221,7 @@ TEST(PlotPanner, RightButtonConfig) {
 TEST(PlotPanner, PanXAxisOnly) {
   PlotArea area;
   area.setCanvasSize(800, 600);
-  area.setMargins(0, 0, 0, 0);
+  area.setMargins(Margins{ 0, 0, 0, 0 });
   area.setXRange(splot::RangeD(0.0, 10.0));
   area.setYRange(splot::RangeD(0.0, 10.0));
 
@@ -250,15 +250,15 @@ TEST(PlotPanner, PanXAxisOnly) {
   panner.onMouseMove(move);
 
   // Only X should change
-  EXPECT_NE(area.xScaleMap().dataMin(), 0.0);           // Changed
-  EXPECT_NEAR(area.yScaleMap().dataMin(), 0.0, 0.001);  // Unchanged
-  EXPECT_NEAR(area.yScaleMap().dataMax(), 10.0, 0.001);
+  EXPECT_NE(area.xScaleMap().dataRange().min, 0.0);           // Changed
+  EXPECT_NEAR(area.yScaleMap().dataRange().min, 0.0, 0.001);  // Unchanged
+  EXPECT_NEAR(area.yScaleMap().dataRange().max, 10.0, 0.001);
 }
 
 TEST(PlotPanner, PanYAxisOnly) {
   PlotArea area;
   area.setCanvasSize(800, 600);
-  area.setMargins(0, 0, 0, 0);
+  area.setMargins(Margins{ 0, 0, 0, 0 });
   area.setXRange(splot::RangeD(0.0, 10.0));
   area.setYRange(splot::RangeD(0.0, 10.0));
 
@@ -287,9 +287,9 @@ TEST(PlotPanner, PanYAxisOnly) {
   panner.onMouseMove(move);
 
   // Only Y should change
-  EXPECT_NEAR(area.xScaleMap().dataMin(), 0.0, 0.001);  // Unchanged
-  EXPECT_NEAR(area.xScaleMap().dataMax(), 10.0, 0.001);
-  EXPECT_NE(area.yScaleMap().dataMin(), 0.0);  // Changed
+  EXPECT_NEAR(area.xScaleMap().dataRange().min, 0.0, 0.001);  // Unchanged
+  EXPECT_NEAR(area.xScaleMap().dataRange().max, 10.0, 0.001);
+  EXPECT_NE(area.yScaleMap().dataRange().min, 0.0);  // Changed
 }
 
 // =============================================================================
@@ -299,7 +299,7 @@ TEST(PlotPanner, PanYAxisOnly) {
 TEST(PlotPanner, PanLimitsPreventOverPan) {
   PlotArea area;
   area.setCanvasSize(800, 600);
-  area.setMargins(0, 0, 0, 0);
+  area.setMargins(Margins{ 0, 0, 0, 0 });
   area.setXRange(splot::RangeD(0.0, 10.0));
   area.setYRange(splot::RangeD(0.0, 10.0));
 
@@ -329,14 +329,14 @@ TEST(PlotPanner, PanLimitsPreventOverPan) {
   panner.onMouseMove(move);
 
   // Should be clamped to limits
-  EXPECT_GE(area.xScaleMap().dataMin(), 0.0);
-  EXPECT_LE(area.xScaleMap().dataMax(), 10.0);
+  EXPECT_GE(area.xScaleMap().dataRange().min, 0.0);
+  EXPECT_LE(area.xScaleMap().dataRange().max, 10.0);
 }
 
 TEST(PlotPanner, LimitsDisabledByDefault) {
   PlotArea area;
   area.setCanvasSize(800, 600);
-  area.setMargins(0, 0, 0, 0);
+  area.setMargins(Margins{ 0, 0, 0, 0 });
   area.setXRange(splot::RangeD(0.0, 10.0));
   area.setYRange(splot::RangeD(0.0, 10.0));
 
@@ -364,7 +364,7 @@ TEST(PlotPanner, EnableDisableLimits) {
 TEST(PlotPanner, ButtonPressConsumedWhenMatches) {
   PlotArea area;
   area.setCanvasSize(800, 600);
-  area.setMargins(0, 0, 0, 0);
+  area.setMargins(Margins{ 0, 0, 0, 0 });
 
   PlotPanner panner(area);
   panner.setPanButton(PanButton::MIDDLE);
@@ -384,7 +384,7 @@ TEST(PlotPanner, ButtonPressConsumedWhenMatches) {
 TEST(PlotPanner, ButtonPressNotConsumedWhenNoMatch) {
   PlotArea area;
   area.setCanvasSize(800, 600);
-  area.setMargins(0, 0, 0, 0);
+  area.setMargins(Margins{ 0, 0, 0, 0 });
 
   PlotPanner panner(area);
   panner.setPanButton(PanButton::MIDDLE);
@@ -404,7 +404,7 @@ TEST(PlotPanner, ButtonPressNotConsumedWhenNoMatch) {
 TEST(PlotPanner, MoveConsumedDuringPan) {
   PlotArea area;
   area.setCanvasSize(800, 600);
-  area.setMargins(0, 0, 0, 0);
+  area.setMargins(Margins{ 0, 0, 0, 0 });
 
   PlotPanner panner(area);
   panner.setPanButton(PanButton::LEFT);
@@ -434,7 +434,7 @@ TEST(PlotPanner, MoveConsumedDuringPan) {
 TEST(PlotPanner, MoveNotConsumedWhenNotPanning) {
   PlotArea area;
   area.setCanvasSize(800, 600);
-  area.setMargins(0, 0, 0, 0);
+  area.setMargins(Margins{ 0, 0, 0, 0 });
 
   PlotPanner panner(area);
 
@@ -457,7 +457,7 @@ TEST(PlotPanner, MoveNotConsumedWhenNotPanning) {
 TEST(PlotPanner, PanNotStartedOutsidePlotArea) {
   PlotArea area;
   area.setCanvasSize(800, 600);
-  area.setMargins(60, 40, 40, 60);  // With margins
+  area.setMargins(Margins{ 60, 40, 40, 60 });  // With margins
   area.setXRange(splot::RangeD(0.0, 10.0));
   area.setYRange(splot::RangeD(0.0, 10.0));
 

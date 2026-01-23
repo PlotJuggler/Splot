@@ -5,6 +5,7 @@
 
 #include "splot/plot_grid.h"
 
+#include "splot/color.h"
 #include "splot/line_renderer.h"
 #include "splot/plot_area.h"
 #include "splot/scale_engine.h"
@@ -38,28 +39,23 @@ struct PlotGrid::Impl {
     major_config.enabled = true;
     major_config.style = GridLineStyle::SOLID;
     major_config.line_width = 1.0F;
-    major_config.color = 0xCCCCCCFF;
+    major_config.color = Color::fromUint32(0xCCCCCCFF);
     major_config.alpha = 0.5F;
 
     // Default minor grid: disabled
     minor_config.enabled = false;
     minor_config.style = GridLineStyle::DOTTED;
     minor_config.line_width = 1.0F;
-    minor_config.color = 0xDDDDDDFF;
+    minor_config.color = Color::fromUint32(0xDDDDDDFF);
     minor_config.alpha = 0.3F;
   }
 
-  void extractColor(uint32_t color, float alpha_mult, float& r, float& g, float& b,
-                    float& a) const {
-    constexpr float SCALE = 1.0F / 255.0F;
-    r = static_cast<float>((color >> 24U) & 0xFFU) * SCALE;
-    g = static_cast<float>((color >> 16U) & 0xFFU) * SCALE;
-    b = static_cast<float>((color >> 8U) & 0xFFU) * SCALE;
-    a = static_cast<float>(color & 0xFFU) * SCALE * alpha_mult;
+  static Color applyAlpha(const Color& color, float alpha_mult) {
+    return Color::rgba(color.r, color.g, color.b, color.a * alpha_mult);
   }
 
-  void addDashedLine(LineRenderer& lr, float x0, float y0, float x1, float y1, float r, float g,
-                     float b, float a, float width, float dash_len, float gap_len) const {
+  void addDashedLine(LineRenderer& lr, float x0, float y0, float x1, float y1, const Color& color,
+                     float width, float dash_len, float gap_len) const {
     // Calculate line direction and length
     float dx = x1 - x0;
     float dy = y1 - y0;
@@ -85,30 +81,24 @@ struct PlotGrid::Impl {
       float ex = x0 + nx * dash_end;
       float ey = y0 + ny * dash_end;
 
-      lr.addSegment(sx, sy, ex, ey, r, g, b, a, width);
+      lr.addSegment(Point2F(sx, sy), Point2F(ex, ey), color, width);
       pos += pattern_len;
     }
   }
 
   void addGridLine(LineRenderer& lr, float x0, float y0, float x1, float y1,
                    const GridConfig& config) const {
-    float r_color = 0.0F;
-    float g_color = 0.0F;
-    float b_color = 0.0F;
-    float a_color = 0.0F;
-    extractColor(config.color, config.alpha, r_color, g_color, b_color, a_color);
+    Color color = applyAlpha(config.color, config.alpha);
 
     switch (config.style) {
       case GridLineStyle::SOLID:
-        lr.addSegment(x0, y0, x1, y1, r_color, g_color, b_color, a_color, config.line_width);
+        lr.addSegment(Point2F(x0, y0), Point2F(x1, y1), color, config.line_width);
         break;
       case GridLineStyle::DASHED:
-        addDashedLine(lr, x0, y0, x1, y1, r_color, g_color, b_color, a_color, config.line_width,
-                      DASH_LENGTH, DASH_GAP);
+        addDashedLine(lr, x0, y0, x1, y1, color, config.line_width, DASH_LENGTH, DASH_GAP);
         break;
       case GridLineStyle::DOTTED:
-        addDashedLine(lr, x0, y0, x1, y1, r_color, g_color, b_color, a_color, config.line_width,
-                      DOT_LENGTH, DOT_GAP);
+        addDashedLine(lr, x0, y0, x1, y1, color, config.line_width, DOT_LENGTH, DOT_GAP);
         break;
     }
   }
@@ -159,8 +149,8 @@ void PlotGrid::render(LineRenderer& line_renderer, const PlotArea& area, int can
 
   // Calculate X (vertical) grid lines
   if (impl_->x_grid_enabled) {
-    TickResult x_ticks = impl_->engine.calculate(impl_->x_scale_map->dataMin(),
-                                                 impl_->x_scale_map->dataMax(), x_tick_count);
+    TickResult x_ticks = impl_->engine.calculate(impl_->x_scale_map->dataRange().min,
+                                                 impl_->x_scale_map->dataRange().max, x_tick_count);
 
     // Minor grid lines first (behind major)
     if (impl_->minor_config.enabled) {
@@ -191,8 +181,8 @@ void PlotGrid::render(LineRenderer& line_renderer, const PlotArea& area, int can
 
   // Calculate Y (horizontal) grid lines
   if (impl_->y_grid_enabled) {
-    TickResult y_ticks = impl_->engine.calculate(impl_->y_scale_map->dataMin(),
-                                                 impl_->y_scale_map->dataMax(), y_tick_count);
+    TickResult y_ticks = impl_->engine.calculate(impl_->y_scale_map->dataRange().min,
+                                                 impl_->y_scale_map->dataRange().max, y_tick_count);
 
     // Minor grid lines first
     if (impl_->minor_config.enabled) {

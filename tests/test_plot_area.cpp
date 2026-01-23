@@ -37,19 +37,19 @@ TEST(PlotArea, SetCanvasSize) {
 TEST(PlotArea, DefaultMargins) {
   PlotArea area;
   // Should have some default margins
-  EXPECT_GE(area.marginLeft(), 0);
-  EXPECT_GE(area.marginRight(), 0);
-  EXPECT_GE(area.marginTop(), 0);
-  EXPECT_GE(area.marginBottom(), 0);
+  EXPECT_GE(area.margins().left, 0);
+  EXPECT_GE(area.margins().right, 0);
+  EXPECT_GE(area.margins().top, 0);
+  EXPECT_GE(area.margins().bottom, 0);
 }
 
 TEST(PlotArea, SetMargins) {
   PlotArea area;
-  area.setMargins(50, 20, 30, 60);  // left, right, top, bottom
-  EXPECT_EQ(area.marginLeft(), 50);
-  EXPECT_EQ(area.marginRight(), 20);
-  EXPECT_EQ(area.marginTop(), 30);
-  EXPECT_EQ(area.marginBottom(), 60);
+  area.setMargins(Margins{ 50, 20, 30, 60 });  // left, right, top, bottom
+  EXPECT_EQ(area.margins().left, 50);
+  EXPECT_EQ(area.margins().right, 20);
+  EXPECT_EQ(area.margins().top, 30);
+  EXPECT_EQ(area.margins().bottom, 60);
 }
 
 // =============================================================================
@@ -59,7 +59,7 @@ TEST(PlotArea, SetMargins) {
 TEST(PlotArea, PlotAreaAfterMargins) {
   PlotArea area;
   area.setCanvasSize(800, 600);
-  area.setMargins(50, 30, 20, 40);  // left, right, top, bottom
+  area.setMargins(Margins{ 50, 30, 20, 40 });  // left, right, top, bottom
 
   // Plot area should be canvas minus margins
   // Width: 800 - 50 - 30 = 720
@@ -81,24 +81,24 @@ TEST(PlotArea, PlotAreaAfterMargins) {
 TEST(PlotArea, XScaleMapAccess) {
   PlotArea area;
   area.setCanvasSize(800, 600);
-  area.setMargins(50, 30, 20, 40);
+  area.setMargins(Margins{ 50, 30, 20, 40 });
 
   ScaleMap& xMap = area.xScaleMap();
   // Pixel range should match plot area width
-  EXPECT_DOUBLE_EQ(xMap.pixelMin(), 50.0);
-  EXPECT_DOUBLE_EQ(xMap.pixelMax(), 770.0);
+  EXPECT_DOUBLE_EQ(xMap.pixelRange().min, 50.0);
+  EXPECT_DOUBLE_EQ(xMap.pixelRange().max, 770.0);
 }
 
 TEST(PlotArea, YScaleMapAccess) {
   PlotArea area;
   area.setCanvasSize(800, 600);
-  area.setMargins(50, 30, 20, 40);
+  area.setMargins(Margins{ 50, 30, 20, 40 });
 
   ScaleMap& yMap = area.yScaleMap();
   // Pixel range should match plot area height
   // Y typically inverted: top pixel is min, bottom pixel is max
-  EXPECT_DOUBLE_EQ(yMap.pixelMin(), 20.0);
-  EXPECT_DOUBLE_EQ(yMap.pixelMax(), 560.0);
+  EXPECT_DOUBLE_EQ(yMap.pixelRange().min, 20.0);
+  EXPECT_DOUBLE_EQ(yMap.pixelRange().max, 560.0);
 }
 
 // =============================================================================
@@ -110,8 +110,8 @@ TEST(PlotArea, SetXRange) {
   area.setXRange(splot::RangeD(0.0, 100.0));
 
   ScaleMap& xMap = area.xScaleMap();
-  EXPECT_DOUBLE_EQ(xMap.dataMin(), 0.0);
-  EXPECT_DOUBLE_EQ(xMap.dataMax(), 100.0);
+  EXPECT_DOUBLE_EQ(xMap.dataRange().min, 0.0);
+  EXPECT_DOUBLE_EQ(xMap.dataRange().max, 100.0);
 }
 
 TEST(PlotArea, SetYRange) {
@@ -119,8 +119,8 @@ TEST(PlotArea, SetYRange) {
   area.setYRange(splot::RangeD(-50.0, 150.0));
 
   ScaleMap& yMap = area.yScaleMap();
-  EXPECT_DOUBLE_EQ(yMap.dataMin(), -50.0);
-  EXPECT_DOUBLE_EQ(yMap.dataMax(), 150.0);
+  EXPECT_DOUBLE_EQ(yMap.dataRange().min, -50.0);
+  EXPECT_DOUBLE_EQ(yMap.dataRange().max, 150.0);
 }
 
 // =============================================================================
@@ -130,7 +130,7 @@ TEST(PlotArea, SetYRange) {
 TEST(PlotArea, DataToPixel) {
   PlotArea area;
   area.setCanvasSize(800, 600);
-  area.setMargins(0, 0, 0, 0);  // No margins for simple math
+  area.setMargins(Margins{ 0, 0, 0, 0 });  // No margins for simple math
   area.setXRange(splot::RangeD(0.0, 100.0));
   area.setYRange(splot::RangeD(0.0, 100.0));
 
@@ -147,7 +147,7 @@ TEST(PlotArea, DataToPixel) {
 TEST(PlotArea, PixelToData) {
   PlotArea area;
   area.setCanvasSize(800, 600);
-  area.setMargins(0, 0, 0, 0);
+  area.setMargins(Margins{ 0, 0, 0, 0 });
   area.setXRange(splot::RangeD(0.0, 100.0));
   area.setYRange(splot::RangeD(0.0, 100.0));
 
@@ -163,7 +163,7 @@ TEST(PlotArea, PixelToData) {
 TEST(PlotArea, DataToPixelWithMargins) {
   PlotArea area;
   area.setCanvasSize(800, 600);
-  area.setMargins(100, 100, 50, 50);  // Plot area: 600 x 500
+  area.setMargins(Margins{ 100, 100, 50, 50 });  // Plot area: 600 x 500
   area.setXRange(splot::RangeD(0.0, 100.0));
   area.setYRange(splot::RangeD(0.0, 100.0));
 
@@ -182,7 +182,7 @@ TEST(PlotArea, DataToPixelWithMargins) {
 TEST(PlotArea, AutoScaleFromDataBounds) {
   PlotArea area;
   area.setCanvasSize(800, 600);
-  area.setMargins(0, 0, 0, 0);
+  area.setMargins(Margins{ 0, 0, 0, 0 });
 
   // Provide data bounds: fromCoords(x1, y1, x2, y2)
   area.autoScale(splot::RectF::fromCoords(-10.0, -5.0, 110.0, 55.0));
@@ -190,16 +190,16 @@ TEST(PlotArea, AutoScaleFromDataBounds) {
   ScaleMap& xMap = area.xScaleMap();
   ScaleMap& yMap = area.yScaleMap();
 
-  EXPECT_DOUBLE_EQ(xMap.dataMin(), -10.0);
-  EXPECT_DOUBLE_EQ(xMap.dataMax(), 110.0);
-  EXPECT_DOUBLE_EQ(yMap.dataMin(), -5.0);
-  EXPECT_DOUBLE_EQ(yMap.dataMax(), 55.0);
+  EXPECT_DOUBLE_EQ(xMap.dataRange().min, -10.0);
+  EXPECT_DOUBLE_EQ(xMap.dataRange().max, 110.0);
+  EXPECT_DOUBLE_EQ(yMap.dataRange().min, -5.0);
+  EXPECT_DOUBLE_EQ(yMap.dataRange().max, 55.0);
 }
 
 TEST(PlotArea, AutoScaleWithPadding) {
   PlotArea area;
   area.setCanvasSize(800, 600);
-  area.setMargins(0, 0, 0, 0);
+  area.setMargins(Margins{ 0, 0, 0, 0 });
 
   // Auto-scale with 10% padding
   area.autoScale(splot::RectF::fromCoords(0.0, 0.0, 100.0, 100.0), 0.1);
@@ -208,10 +208,10 @@ TEST(PlotArea, AutoScaleWithPadding) {
   ScaleMap& yMap = area.yScaleMap();
 
   // With 10% padding on each side: range = 100, padding = 10 each side
-  EXPECT_DOUBLE_EQ(xMap.dataMin(), -10.0);
-  EXPECT_DOUBLE_EQ(xMap.dataMax(), 110.0);
-  EXPECT_DOUBLE_EQ(yMap.dataMin(), -10.0);
-  EXPECT_DOUBLE_EQ(yMap.dataMax(), 110.0);
+  EXPECT_DOUBLE_EQ(xMap.dataRange().min, -10.0);
+  EXPECT_DOUBLE_EQ(xMap.dataRange().max, 110.0);
+  EXPECT_DOUBLE_EQ(yMap.dataRange().min, -10.0);
+  EXPECT_DOUBLE_EQ(yMap.dataRange().max, 110.0);
 }
 
 // =============================================================================
@@ -221,7 +221,7 @@ TEST(PlotArea, AutoScaleWithPadding) {
 TEST(PlotArea, YAxisInvertedByDefault) {
   PlotArea area;
   area.setCanvasSize(800, 600);
-  area.setMargins(0, 0, 0, 0);
+  area.setMargins(Margins{ 0, 0, 0, 0 });
   area.setYRange(splot::RangeD(0.0, 100.0));
 
   // Screen coordinates: Y=0 at top
@@ -238,7 +238,7 @@ TEST(PlotArea, YAxisInvertedByDefault) {
 TEST(PlotArea, SetYAxisNotInverted) {
   PlotArea area;
   area.setCanvasSize(800, 600);
-  area.setMargins(0, 0, 0, 0);
+  area.setMargins(Margins{ 0, 0, 0, 0 });
   area.setYRange(splot::RangeD(0.0, 100.0));
   area.setYAxisInverted(false);
 
@@ -257,7 +257,7 @@ TEST(PlotArea, SetYAxisNotInverted) {
 TEST(PlotArea, PixelInsidePlotArea) {
   PlotArea area;
   area.setCanvasSize(800, 600);
-  area.setMargins(50, 50, 50, 50);  // Plot area: 100-750 x 50-550
+  area.setMargins(Margins{ 50, 50, 50, 50 });  // Plot area: 100-750 x 50-550
 
   EXPECT_TRUE(area.contains(400, 300));   // Center
   EXPECT_TRUE(area.contains(100, 100));   // Near top-left of plot area
@@ -274,7 +274,7 @@ TEST(PlotArea, PixelInsidePlotArea) {
 TEST(PlotArea, ResizeUpdatesScaleMaps) {
   PlotArea area;
   area.setCanvasSize(800, 600);
-  area.setMargins(50, 50, 50, 50);
+  area.setMargins(Margins{ 50, 50, 50, 50 });
   area.setXRange(splot::RangeD(0.0, 100.0));
   area.setYRange(splot::RangeD(0.0, 100.0));
 
@@ -287,10 +287,10 @@ TEST(PlotArea, ResizeUpdatesScaleMaps) {
   // Pixel ranges should update (margins stay same, plot area grows)
   // New plot width: 1600 - 100 = 1500
   // New plot height: 1200 - 100 = 1100
-  EXPECT_DOUBLE_EQ(xMap.pixelMin(), 50.0);
-  EXPECT_DOUBLE_EQ(xMap.pixelMax(), 1550.0);
+  EXPECT_DOUBLE_EQ(xMap.pixelRange().min, 50.0);
+  EXPECT_DOUBLE_EQ(xMap.pixelRange().max, 1550.0);
 
   // Data ranges should stay the same
-  EXPECT_DOUBLE_EQ(xMap.dataMin(), 0.0);
-  EXPECT_DOUBLE_EQ(xMap.dataMax(), 100.0);
+  EXPECT_DOUBLE_EQ(xMap.dataRange().min, 0.0);
+  EXPECT_DOUBLE_EQ(xMap.dataRange().max, 100.0);
 }

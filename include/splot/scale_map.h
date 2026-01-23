@@ -8,6 +8,8 @@
 
 #pragma once
 
+#include "splot/range.h"
+
 namespace splot {
 
 /**
@@ -24,13 +26,13 @@ public:
   ScaleMap();
 
   /// Set the data coordinate range
-  void setDataRange(double min, double max);
+  void setDataRange(RangeD range);
 
   /// Set the pixel coordinate range
-  void setPixelRange(double min, double max);
+  void setPixelRange(RangeD range);
 
   /// Set both ranges at once
-  void setRanges(double data_min, double data_max, double pixel_min, double pixel_max);
+  void setRanges(RangeD data_range, RangeD pixel_range);
 
   /// Enable/disable axis inversion
   void setInverted(bool inverted);
@@ -41,28 +43,14 @@ public:
   /// Transform pixel coordinate to data coordinate
   [[nodiscard]] double invTransform(double pixel) const;
 
-  /// Get data range bounds
-  [[nodiscard]] double dataMin() const {
-    return data_min_;
-  }
-  [[nodiscard]] double dataMax() const {
-    return data_max_;
+  /// Get the data coordinate range
+  [[nodiscard]] RangeD dataRange() const {
+    return { data_min_, data_max_ };
   }
 
-  /// Get pixel range bounds
-  [[nodiscard]] double pixelMin() const {
-    return pixel_min_;
-  }
-  [[nodiscard]] double pixelMax() const {
-    return pixel_max_;
-  }
-
-  /// Get range sizes
-  [[nodiscard]] double dataRange() const {
-    return data_max_ - data_min_;
-  }
-  [[nodiscard]] double pixelRange() const {
-    return pixel_max_ - pixel_min_;
+  /// Get the pixel coordinate range
+  [[nodiscard]] RangeD pixelRange() const {
+    return { pixel_min_, pixel_max_ };
   }
 
   /// Get the scale factor (pixels per data unit)

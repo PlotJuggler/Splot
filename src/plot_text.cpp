@@ -11,8 +11,7 @@
 namespace splot {
 
 struct PlotText::Impl {
-  double data_x = 0.0;
-  double data_y = 0.0;
+  Point2D position;
   std::string text_content;
 
   // Text appearance
@@ -30,9 +29,8 @@ struct PlotText::Impl {
   bool visible = true;
 };
 
-PlotText::PlotText(double x, double y, const std::string& text) : impl_(std::make_unique<Impl>()) {
-  impl_->data_x = x;
-  impl_->data_y = y;
+PlotText::PlotText(Point2D position, const std::string& text) : impl_(std::make_unique<Impl>()) {
+  impl_->position = position;
   impl_->text_content = text;
 }
 
@@ -41,17 +39,12 @@ PlotText::~PlotText() = default;
 PlotText::PlotText(PlotText&&) noexcept = default;
 PlotText& PlotText::operator=(PlotText&&) noexcept = default;
 
-void PlotText::setPosition(double x, double y) {
-  impl_->data_x = x;
-  impl_->data_y = y;
+void PlotText::setPosition(Point2D position) {
+  impl_->position = position;
 }
 
-double PlotText::x() const {
-  return impl_->data_x;
-}
-
-double PlotText::y() const {
-  return impl_->data_y;
+Point2D PlotText::position() const {
+  return impl_->position;
 }
 
 void PlotText::setText(const std::string& text) {
@@ -133,8 +126,8 @@ void PlotText::render(LineRenderer& lines, TextRenderer& text, const PlotArea& a
   }
 
   // Convert data to pixel coordinates
-  auto px = static_cast<float>(area.dataToPixelX(impl_->data_x));
-  auto py = static_cast<float>(area.dataToPixelY(impl_->data_y));
+  auto px = static_cast<float>(area.dataToPixelX(impl_->position.x));
+  auto py = static_cast<float>(area.dataToPixelY(impl_->position.y));
 
   // Get plot area bounds
   auto left = static_cast<float>(area.left());
@@ -205,13 +198,13 @@ void PlotText::render(LineRenderer& lines, TextRenderer& text, const PlotArea& a
     float height = by1 - by0;
 
     lines.beginBatch();
-    lines.addSegment(px_to_ndc_x(bx0), px_to_ndc_y(center_y), px_to_ndc_x(bx1),
-                     px_to_ndc_y(center_y), bg.r, bg.g, bg.b, bg.a, height);
+    lines.addSegment(Point2F(px_to_ndc_x(bx0), px_to_ndc_y(center_y)),
+                     Point2F(px_to_ndc_x(bx1), px_to_ndc_y(center_y)), bg, height);
     lines.draw(canvas_width, canvas_height);
   }
 
   // Draw text
-  text.drawText(impl_->text_content.c_str(), px, py, impl_->font_size, impl_->text_color.toUint32(),
+  text.drawText(impl_->text_content.c_str(), px, py, impl_->font_size, impl_->text_color,
                 impl_->align, impl_->baseline);
 }
 

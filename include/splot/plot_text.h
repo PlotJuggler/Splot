@@ -10,6 +10,7 @@
 #define SPLOT_PLOT_TEXT_H
 
 #include "splot/color.h"
+#include "splot/point.h"
 #include "splot/text_renderer.h"
 
 #include <memory>
@@ -48,11 +49,10 @@ class PlotText {
 public:
   /**
    * @brief Construct a text annotation
-   * @param x X data coordinate (anchor position)
-   * @param y Y data coordinate (anchor position)
+   * @param position Data coordinate anchor position
    * @param text Text content to display
    */
-  PlotText(double x, double y, const std::string& text);
+  PlotText(Point2D position, const std::string& text);
   ~PlotText();
 
   // Non-copyable, movable
@@ -68,17 +68,12 @@ public:
   /**
    * @brief Set data position
    */
-  void setPosition(double x, double y);
+  void setPosition(Point2D position);
 
   /**
-   * @brief Get X data coordinate
+   * @brief Get data position
    */
-  [[nodiscard]] double x() const;
-
-  /**
-   * @brief Get Y data coordinate
-   */
-  [[nodiscard]] double y() const;
+  [[nodiscard]] Point2D position() const;
 
   // -------------------------------------------------------------------------
   // Text content

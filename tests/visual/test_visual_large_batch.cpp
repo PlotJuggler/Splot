@@ -85,8 +85,9 @@ void renderTestPattern(int canvas_width, int canvas_height) {
     splot::Color color = splot::Color::rgb(t, 0.2F, 1.0F - t);
 
     g_state.line_renderer.addSegment(
-        toNdcX(x_start + x_offset, canvas_width), toNdcY(y, canvas_height),
-        toNdcX(x_end + x_offset, canvas_width), toNdcY(y, canvas_height), color, 1.0F);
+        splot::Point2F(toNdcX(x_start + x_offset, canvas_width), toNdcY(y, canvas_height)),
+        splot::Point2F(toNdcX(x_end + x_offset, canvas_width), toNdcY(y, canvas_height)), color,
+        1.0F);
   }
 
   g_state.line_renderer.draw(canvas_width, canvas_height);

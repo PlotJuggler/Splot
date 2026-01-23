@@ -168,15 +168,18 @@ void renderCurve() {
 
         // M4 pattern: first -> min -> max -> last (vertical line at x_first)
         if (ndc_first != ndc_min) {
-          g_state.line_renderer.addSegment(ndc_x_first, ndc_first, ndc_x_first, ndc_min, kLineColor,
+          g_state.line_renderer.addSegment(splot::Point2F(ndc_x_first, ndc_first),
+                                           splot::Point2F(ndc_x_first, ndc_min), kLineColor,
                                            kLineWidth);
         }
         if (ndc_min != ndc_max) {
-          g_state.line_renderer.addSegment(ndc_x_first, ndc_min, ndc_x_first, ndc_max, kLineColor,
+          g_state.line_renderer.addSegment(splot::Point2F(ndc_x_first, ndc_min),
+                                           splot::Point2F(ndc_x_first, ndc_max), kLineColor,
                                            kLineWidth);
         }
         if (ndc_max != ndc_last) {
-          g_state.line_renderer.addSegment(ndc_x_first, ndc_max, ndc_x_first, ndc_last, kLineColor,
+          g_state.line_renderer.addSegment(splot::Point2F(ndc_x_first, ndc_max),
+                                           splot::Point2F(ndc_x_first, ndc_last), kLineColor,
                                            kLineWidth);
         }
 
@@ -191,7 +194,8 @@ void renderCurve() {
           float ndc_x_last = pixelToNdcX(px_last, kCanvasWidth);
           float next_ndc_x_first = pixelToNdcX(next_px_first, kCanvasWidth);
           float next_ndc_first = pixelToNdcY(next_py_first, kCanvasHeight);
-          g_state.line_renderer.addSegment(ndc_x_last, ndc_last, next_ndc_x_first, next_ndc_first,
+          g_state.line_renderer.addSegment(splot::Point2F(ndc_x_last, ndc_last),
+                                           splot::Point2F(next_ndc_x_first, next_ndc_first),
                                            kLineColor, kLineWidth);
         }
       }
@@ -215,8 +219,9 @@ void renderCurve() {
       auto py1 = static_cast<float>(g_state.plot_area.dataToPixelY(static_cast<double>(y1)));
 
       g_state.line_renderer.addSegment(
-          pixelToNdcX(px0, kCanvasWidth), pixelToNdcY(py0, kCanvasHeight),
-          pixelToNdcX(px1, kCanvasWidth), pixelToNdcY(py1, kCanvasHeight), kLineColor, kLineWidth);
+          splot::Point2F(pixelToNdcX(px0, kCanvasWidth), pixelToNdcY(py0, kCanvasHeight)),
+          splot::Point2F(pixelToNdcX(px1, kCanvasWidth), pixelToNdcY(py1, kCanvasHeight)),
+          kLineColor, kLineWidth);
     }
   }
 
@@ -277,7 +282,7 @@ void init() {
 
   // Setup plot area (no margins, full canvas for pixel-perfect comparison)
   g_state.plot_area.setCanvasSize(kCanvasWidth, kCanvasHeight);
-  g_state.plot_area.setMargins(0, 0, 0, 0);
+  g_state.plot_area.setMargins(splot::Margins{ 0, 0, 0, 0 });
   g_state.plot_area.setXRange(splot::RangeD(kViewXMin, kViewXMax));
   g_state.plot_area.setYRange(splot::RangeD(kViewYMin, kViewYMax));
 

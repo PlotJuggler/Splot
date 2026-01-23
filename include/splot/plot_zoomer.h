@@ -8,8 +8,8 @@
 #pragma once
 
 #include "input_handler.h"
+#include "splot/color.h"
 
-#include <cstdint>
 #include <memory>
 
 namespace splot {
@@ -97,8 +97,8 @@ public:
   /// Set minimum selection size in pixels (default: 10)
   void setMinSelectionSize(int size);
 
-  /// Set rubber band color (RGBA)
-  void setRubberBandColor(uint32_t color);
+  /// Set rubber band color
+  void setRubberBandColor(const Color& color);
 
   /// Set rubber band line width
   void setRubberBandWidth(float width);

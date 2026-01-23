@@ -7,7 +7,8 @@
 
 #pragma once
 
-#include <cstdint>
+#include "splot/color.h"
+
 #include <memory>
 
 namespace splot {
@@ -30,11 +31,11 @@ enum class GridLineStyle {
  * @brief Grid configuration for a single axis direction
  */
 struct GridConfig {
-  bool enabled = true;                         ///< Whether to draw grid lines
-  GridLineStyle style = GridLineStyle::SOLID;  ///< Line style
-  float line_width = 1.0F;                     ///< Line width in pixels
-  uint32_t color = 0xCCCCCCFF;                 ///< RGBA color (default: light gray)
-  float alpha = 0.5F;                          ///< Additional alpha multiplier
+  bool enabled = true;                          ///< Whether to draw grid lines
+  GridLineStyle style = GridLineStyle::SOLID;   ///< Line style
+  float line_width = 1.0F;                      ///< Line width in pixels
+  Color color = Color::fromUint32(0xCCCCCCFF);  ///< Color (default: light gray)
+  float alpha = 0.5F;                           ///< Additional alpha multiplier
 };
 
 /**
@@ -47,7 +48,7 @@ struct GridConfig {
  * Example usage:
  * @code
  *   PlotGrid grid(&plot_area.xScaleMap(), &plot_area.yScaleMap());
- *   grid.setMajorGridConfig({.enabled = true, .color = 0xCCCCCCFF});
+ *   grid.setMajorGridConfig({.enabled = true, .color = Color::fromUint32(0xCCCCCCFF)});
  *   grid.setMinorGridConfig({.enabled = false});
  *
  *   // In render loop (before curves):

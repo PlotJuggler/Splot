@@ -92,7 +92,8 @@ void renderTestPattern(int canvas_width, int canvas_height) {
       float ndc_x = toNdcX(x, canvas_width);
       float ndc_y = toNdcY(y, canvas_height);
 
-      g_state.marker_renderer.addMarker(ndc_x, ndc_y, size, kColors[col], kShapes[col]);
+      g_state.marker_renderer.addMarker(splot::Point2F(ndc_x, ndc_y), size, kColors[col],
+                                        kShapes[col]);
     }
   }
 

@@ -15,6 +15,7 @@
 
 #include "splot/color.h"
 #include "splot/curve_attributes.h"
+#include "splot/point.h"
 
 #include <memory>
 #include <string>
@@ -76,10 +77,9 @@ public:
   /**
    * @brief Construct a marker
    * @param type Marker type (Point, HLine, VLine)
-   * @param x X data coordinate (used for Point and VLine)
-   * @param y Y data coordinate (used for Point and HLine)
+   * @param position Data coordinate position
    */
-  PlotMarker(MarkerType type, double x, double y);
+  PlotMarker(MarkerType type, Point2D position);
   ~PlotMarker();
 
   // Non-copyable, movable
@@ -99,20 +99,14 @@ public:
 
   /**
    * @brief Set data position
-   * @param x X coordinate (used for Point and VLine)
-   * @param y Y coordinate (used for Point and HLine)
+   * @param position Data coordinate position
    */
-  void setPosition(double x, double y);
+  void setPosition(Point2D position);
 
   /**
-   * @brief Get X data coordinate
+   * @brief Get data position
    */
-  [[nodiscard]] double x() const;
-
-  /**
-   * @brief Get Y data coordinate
-   */
-  [[nodiscard]] double y() const;
+  [[nodiscard]] Point2D position() const;
 
   // -------------------------------------------------------------------------
   // Point marker properties (only used when type == Point)

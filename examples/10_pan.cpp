@@ -27,6 +27,8 @@
 #include "sokol_glue.h"
 #include "sokol_log.h"
 
+#include "splot/color.h"
+#include "splot/point.h"
 #include "splot/renderer.h"
 #include "splot/line_renderer.h"
 #include "splot/plot_area.h"
@@ -127,15 +129,15 @@ void drawAxes() {
   float ndc_top = pixelToNdcY(static_cast<float>(top));
   float ndc_bottom = pixelToNdcY(static_cast<float>(bottom));
 
-  float gray = 0.5F;
-  line_renderer.addSegment(ndc_left, ndc_bottom, ndc_right, ndc_bottom, gray, gray, gray, 1.0F,
-                           AXIS_WIDTH);
-  line_renderer.addSegment(ndc_left, ndc_top, ndc_left, ndc_bottom, gray, gray, gray, 1.0F,
-                           AXIS_WIDTH);
-  line_renderer.addSegment(ndc_right, ndc_top, ndc_right, ndc_bottom, gray, gray, gray, 1.0F,
-                           AXIS_WIDTH);
-  line_renderer.addSegment(ndc_left, ndc_top, ndc_right, ndc_top, gray, gray, gray, 1.0F,
-                           AXIS_WIDTH);
+  splot::Color gray_c = splot::Color::rgb(0.5F, 0.5F, 0.5F);
+  line_renderer.addSegment(splot::Point2F(ndc_left, ndc_bottom),
+                           splot::Point2F(ndc_right, ndc_bottom), gray_c, AXIS_WIDTH);
+  line_renderer.addSegment(splot::Point2F(ndc_left, ndc_top), splot::Point2F(ndc_left, ndc_bottom),
+                           gray_c, AXIS_WIDTH);
+  line_renderer.addSegment(splot::Point2F(ndc_right, ndc_top),
+                           splot::Point2F(ndc_right, ndc_bottom), gray_c, AXIS_WIDTH);
+  line_renderer.addSegment(splot::Point2F(ndc_left, ndc_top), splot::Point2F(ndc_right, ndc_top),
+                           gray_c, AXIS_WIDTH);
 }
 
 void drawData() {
@@ -153,8 +155,8 @@ void drawData() {
   }
 
   // Blue curve
-  line_renderer.addLineStrip(ndc_points.data(), static_cast<uint32_t>(x_data.size()), 0.2F, 0.6F,
-                             1.0F, 1.0F, LINE_WIDTH);
+  line_renderer.addLineStrip(ndc_points.data(), static_cast<uint32_t>(x_data.size()),
+                             splot::Color::rgb(0.2F, 0.6F, 1.0F), LINE_WIDTH);
 }
 
 void drawCrosshair(float mouse_x, float mouse_y) {
@@ -179,8 +181,11 @@ void drawCrosshair(float mouse_x, float mouse_y) {
   float g = 1.0F;
   float b = 0.0F;
 
-  line_renderer.addSegment(ndc_mx, ndc_top, ndc_mx, ndc_bottom, r, g, b, 0.5F, 1.0F);
-  line_renderer.addSegment(ndc_left, ndc_my, ndc_right, ndc_my, r, g, b, 0.5F, 1.0F);
+  splot::Color crosshair_color = splot::Color::rgba(r, g, b, 0.5F);
+  line_renderer.addSegment(splot::Point2F(ndc_mx, ndc_top), splot::Point2F(ndc_mx, ndc_bottom),
+                           crosshair_color, 1.0F);
+  line_renderer.addSegment(splot::Point2F(ndc_left, ndc_my), splot::Point2F(ndc_right, ndc_my),
+                           crosshair_color, 1.0F);
 }
 
 void drawPanLimitIndicator() {
@@ -201,11 +206,15 @@ void drawPanLimitIndicator() {
   float ndc_by = pixelToNdcY(by);
 
   // Draw red limit indicators
-  float red = 0.8F;
-  line_renderer.addSegment(ndc_lx, ndc_ty, ndc_lx, ndc_by, red, 0.2F, 0.2F, 0.5F, 2.0F);
-  line_renderer.addSegment(ndc_rx, ndc_ty, ndc_rx, ndc_by, red, 0.2F, 0.2F, 0.5F, 2.0F);
-  line_renderer.addSegment(ndc_lx, ndc_ty, ndc_rx, ndc_ty, red, 0.2F, 0.2F, 0.5F, 2.0F);
-  line_renderer.addSegment(ndc_lx, ndc_by, ndc_rx, ndc_by, red, 0.2F, 0.2F, 0.5F, 2.0F);
+  splot::Color red_semi = splot::Color::rgba(0.8F, 0.2F, 0.2F, 0.5F);
+  line_renderer.addSegment(splot::Point2F(ndc_lx, ndc_ty), splot::Point2F(ndc_lx, ndc_by), red_semi,
+                           2.0F);
+  line_renderer.addSegment(splot::Point2F(ndc_rx, ndc_ty), splot::Point2F(ndc_rx, ndc_by), red_semi,
+                           2.0F);
+  line_renderer.addSegment(splot::Point2F(ndc_lx, ndc_ty), splot::Point2F(ndc_rx, ndc_ty), red_semi,
+                           2.0F);
+  line_renderer.addSegment(splot::Point2F(ndc_lx, ndc_by), splot::Point2F(ndc_rx, ndc_by), red_semi,
+                           2.0F);
 }
 
 }  // namespace
@@ -222,7 +231,7 @@ static void init() {
   generateData();
 
   plot_area.setCanvasSize(sapp_width(), sapp_height());
-  plot_area.setMargins(60, 40, 40, 60);
+  plot_area.setMargins(splot::Margins{ 60, 40, 40, 60 });
   autoScale();
 
   magnifier = new splot::PlotMagnifier(plot_area);

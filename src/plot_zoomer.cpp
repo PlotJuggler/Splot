@@ -5,6 +5,7 @@
 
 #include "splot/plot_zoomer.h"
 
+#include "splot/color.h"
 #include "splot/line_renderer.h"
 #include "splot/plot_area.h"
 
@@ -33,21 +34,13 @@ struct PlotZoomer::Impl {
   // Configuration
   ZoomButton zoom_button = ZoomButton::LEFT;
   int min_selection_size = 10;
-  uint32_t rubber_band_color = 0x4080FFFF;  // Blue with alpha
+  Color rubber_band_color = Color::fromUint32(0x4080FFFF);  // Blue with alpha
   float rubber_band_width = 1.0F;
 
   // Zoom history stack
   std::vector<ZoomLevel> zoom_stack;
 
   explicit Impl(PlotArea& a) : area(a) {
-  }
-
-  void extractColor(uint32_t color, float& r, float& g, float& b, float& a) const {
-    constexpr float SCALE = 1.0F / 255.0F;
-    r = static_cast<float>((color >> 24U) & 0xFFU) * SCALE;
-    g = static_cast<float>((color >> 16U) & 0xFFU) * SCALE;
-    b = static_cast<float>((color >> 8U) & 0xFFU) * SCALE;
-    a = static_cast<float>(color & 0xFFU) * SCALE;
   }
 };
 
@@ -158,19 +151,19 @@ void PlotZoomer::render(LineRenderer& line_renderer, int canvas_width, int canva
   float ndc_bottom = px_to_ndc_y(max_py);
 
   // Get color
-  float r = 0.0F;
-  float g = 0.0F;
-  float b = 0.0F;
-  float a = 0.0F;
-  impl_->extractColor(impl_->rubber_band_color, r, g, b, a);
+  const Color& color = impl_->rubber_band_color;
 
   float w = impl_->rubber_band_width;
 
   // Draw rectangle outline
-  line_renderer.addSegment(ndc_left, ndc_top, ndc_right, ndc_top, r, g, b, a, w);        // Top
-  line_renderer.addSegment(ndc_right, ndc_top, ndc_right, ndc_bottom, r, g, b, a, w);    // Right
-  line_renderer.addSegment(ndc_right, ndc_bottom, ndc_left, ndc_bottom, r, g, b, a, w);  // Bottom
-  line_renderer.addSegment(ndc_left, ndc_bottom, ndc_left, ndc_top, r, g, b, a, w);      // Left
+  line_renderer.addSegment(Point2F(ndc_left, ndc_top), Point2F(ndc_right, ndc_top), color,
+                           w);  // Top
+  line_renderer.addSegment(Point2F(ndc_right, ndc_top), Point2F(ndc_right, ndc_bottom), color,
+                           w);  // Right
+  line_renderer.addSegment(Point2F(ndc_right, ndc_bottom), Point2F(ndc_left, ndc_bottom), color,
+                           w);  // Bottom
+  line_renderer.addSegment(Point2F(ndc_left, ndc_bottom), Point2F(ndc_left, ndc_top), color,
+                           w);  // Left
 }
 
 bool PlotZoomer::isSelecting() const {
@@ -185,7 +178,7 @@ void PlotZoomer::setMinSelectionSize(int size) {
   impl_->min_selection_size = size;
 }
 
-void PlotZoomer::setRubberBandColor(uint32_t color) {
+void PlotZoomer::setRubberBandColor(const Color& color) {
   impl_->rubber_band_color = color;
 }
 
@@ -195,10 +188,10 @@ void PlotZoomer::setRubberBandWidth(float width) {
 
 void PlotZoomer::pushZoomStack() {
   ZoomLevel level;
-  level.x_min = impl_->area.xScaleMap().dataMin();
-  level.x_max = impl_->area.xScaleMap().dataMax();
-  level.y_min = impl_->area.yScaleMap().dataMin();
-  level.y_max = impl_->area.yScaleMap().dataMax();
+  level.x_min = impl_->area.xScaleMap().dataRange().min;
+  level.x_max = impl_->area.xScaleMap().dataRange().max;
+  level.y_min = impl_->area.yScaleMap().dataRange().min;
+  level.y_max = impl_->area.yScaleMap().dataRange().max;
   impl_->zoom_stack.push_back(level);
 }
 

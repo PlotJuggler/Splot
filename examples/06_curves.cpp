@@ -20,9 +20,11 @@
 #include "sokol_glue.h"
 #include "sokol_log.h"
 
+#include "splot/color.h"
 #include "splot/curve_attributes.h"
 #include "splot/line_renderer.h"
 #include "splot/marker_renderer.h"
+#include "splot/point.h"
 #include "splot/plot_area.h"
 #include "splot/plot_curve.h"
 #include "splot/plot_series_data.h"
@@ -122,7 +124,7 @@ void updatePlotAreas(int fb_width, int fb_height) {
       size_t idx = static_cast<size_t>(row * GRID_COLS + col);
 
       plot_areas[idx].setCanvasSize(subplot_width, subplot_height);
-      plot_areas[idx].setMargins(40, 10, 30, 40);  // left, right, top, bottom
+      plot_areas[idx].setMargins(splot::Margins{ 40, 10, 30, 40 });  // left, right, top, bottom
 
       // Position the plot area within the full window
       // We'll handle this by adjusting NDC coordinates in rendering
@@ -162,22 +164,24 @@ void drawAxes(int subplot_idx) {
   float gray = 0.4F;
   float axis_width = 1.0F;
 
-  line_renderer.addSegment(global_left, global_bottom, global_right, global_bottom, gray, gray,
-                           gray, 1.0F, axis_width);
-  line_renderer.addSegment(global_left, global_top, global_left, global_bottom, gray, gray, gray,
-                           1.0F, axis_width);
-  line_renderer.addSegment(global_right, global_top, global_right, global_bottom, gray, gray, gray,
-                           1.0F, axis_width);
-  line_renderer.addSegment(global_left, global_top, global_right, global_top, gray, gray, gray,
-                           1.0F, axis_width);
+  splot::Color gray_color = splot::Color::rgb(gray, gray, gray);
+  line_renderer.addSegment(splot::Point2F(global_left, global_bottom),
+                           splot::Point2F(global_right, global_bottom), gray_color, axis_width);
+  line_renderer.addSegment(splot::Point2F(global_left, global_top),
+                           splot::Point2F(global_left, global_bottom), gray_color, axis_width);
+  line_renderer.addSegment(splot::Point2F(global_right, global_top),
+                           splot::Point2F(global_right, global_bottom), gray_color, axis_width);
+  line_renderer.addSegment(splot::Point2F(global_left, global_top),
+                           splot::Point2F(global_right, global_top), gray_color, axis_width);
 
   // Draw baseline at y=0 for Sticks style
   if (styles[subplot_idx] == splot::CurveStyleType::Sticks) {
     float baseline_y = static_cast<float>(area.dataToPixelY(0.0));
     float global_baseline =
         pixelToNdcY(static_cast<float>(subplot_top + static_cast<int>(baseline_y)));
-    line_renderer.addSegment(global_left, global_baseline, global_right, global_baseline, 0.6F,
-                             0.6F, 0.6F, 0.5F, 1.0F);
+    line_renderer.addSegment(splot::Point2F(global_left, global_baseline),
+                             splot::Point2F(global_right, global_baseline),
+                             splot::Color::rgba(0.6F, 0.6F, 0.6F, 0.5F), 1.0F);
   }
 
   // Draw title text (simple, using line segments to spell out style name)
@@ -242,8 +246,8 @@ void renderSubplot(int subplot_idx) {
       ndc_points[i * 2] = ndc_x;
       ndc_points[i * 2 + 1] = ndc_y;
     }
-    line_renderer.addLineStrip(ndc_points.data(), static_cast<uint32_t>(count), color[0], color[1],
-                               color[2], 1.0F, 1.0F);
+    line_renderer.addLineStrip(ndc_points.data(), static_cast<uint32_t>(count),
+                               splot::Color::rgb(color[0], color[1], color[2]), 1.0F);
   }
 
   if (style == splot::CurveStyleType::Dots || style == splot::CurveStyleType::LinesAndDots) {
@@ -251,7 +255,8 @@ void renderSubplot(int subplot_idx) {
     for (size_t i = 0; i < count; ++i) {
       const splot::Point2D pt = data.sample(i);
       auto [ndc_x, ndc_y] = dataToGlobalNdc(pt.x, pt.y);
-      marker_renderer.addMarker(ndc_x, ndc_y, 2.0F, color[0], color[1], color[2], 1.0F,
+      marker_renderer.addMarker(splot::Point2F(ndc_x, ndc_y), 2.0F,
+                                splot::Color::rgb(color[0], color[1], color[2]),
                                 splot::MarkerShape::Circle);
     }
   }
@@ -263,10 +268,11 @@ void renderSubplot(int subplot_idx) {
       const splot::Point2D p1 = data.sample(i + 1);
       auto [x0, y0] = dataToGlobalNdc(p0.x, p0.y);
       auto [x1, y1] = dataToGlobalNdc(p1.x, p1.y);
+      splot::Color curve_color = splot::Color::rgb(color[0], color[1], color[2]);
       // Horizontal at y0
-      line_renderer.addSegment(x0, y0, x1, y0, color[0], color[1], color[2], 1.0F, 1.0F);
+      line_renderer.addSegment(splot::Point2F(x0, y0), splot::Point2F(x1, y0), curve_color, 1.0F);
       // Vertical at x1
-      line_renderer.addSegment(x1, y0, x1, y1, color[0], color[1], color[2], 1.0F, 1.0F);
+      line_renderer.addSegment(splot::Point2F(x1, y0), splot::Point2F(x1, y1), curve_color, 1.0F);
     }
   }
 
@@ -277,10 +283,11 @@ void renderSubplot(int subplot_idx) {
       const splot::Point2D p1 = data.sample(i + 1);
       auto [x0, y0] = dataToGlobalNdc(p0.x, p0.y);
       auto [x1, y1] = dataToGlobalNdc(p1.x, p1.y);
+      splot::Color curve_color = splot::Color::rgb(color[0], color[1], color[2]);
       // Vertical at x0
-      line_renderer.addSegment(x0, y0, x0, y1, color[0], color[1], color[2], 1.0F, 1.0F);
+      line_renderer.addSegment(splot::Point2F(x0, y0), splot::Point2F(x0, y1), curve_color, 1.0F);
       // Horizontal at y1
-      line_renderer.addSegment(x0, y1, x1, y1, color[0], color[1], color[2], 1.0F, 1.0F);
+      line_renderer.addSegment(splot::Point2F(x0, y1), splot::Point2F(x1, y1), curve_color, 1.0F);
     }
   }
 
@@ -292,7 +299,8 @@ void renderSubplot(int subplot_idx) {
     for (size_t i = 0; i < count; ++i) {
       const splot::Point2D pt = data.sample(i);
       auto [x, y] = dataToGlobalNdc(pt.x, pt.y);
-      line_renderer.addSegment(x, y_base, x, y, color[0], color[1], color[2], 1.0F, 1.0F);
+      line_renderer.addSegment(splot::Point2F(x, y_base), splot::Point2F(x, y),
+                               splot::Color::rgb(color[0], color[1], color[2]), 1.0F);
     }
   }
 }

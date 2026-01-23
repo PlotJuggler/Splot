@@ -181,7 +181,7 @@ static void init() {
 
   // Setup plot area
   plot_area.setCanvasSize(800, 600);
-  plot_area.setMargins(60, 20, 20, 40);
+  plot_area.setMargins(splot::Margins{ 60, 20, 20, 40 });
   plot_area.setXRange(splot::RangeD(orig_x_min, orig_x_max));
   plot_area.setYRange(splot::RangeD(orig_y_min, orig_y_max));
 
@@ -266,8 +266,9 @@ static void frame() {
       auto px1 = static_cast<float>(plot_area.dataToPixelX(curve.x[i + 1]));
       auto py1 = static_cast<float>(plot_area.dataToPixelY(curve.y[i + 1]));
 
-      line_renderer.addSegment(pixelToNdcX(px0), pixelToNdcY(py0), pixelToNdcX(px1),
-                               pixelToNdcY(py1), curve.color, 2.0F);
+      line_renderer.addSegment(splot::Point2F(pixelToNdcX(px0), pixelToNdcY(py0)),
+                               splot::Point2F(pixelToNdcX(px1), pixelToNdcY(py1)), curve.color,
+                               2.0F);
     }
   }
 

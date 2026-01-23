@@ -137,13 +137,17 @@ void renderSubplot(int idx, int canvas_width, int canvas_height) {
   float ndc_bottom = toNdcY(static_cast<float>(plot_bottom), canvas_height);
 
   // Border
-  g_state.line_renderer.addSegment(ndc_left, ndc_top, ndc_right, ndc_top,
+  g_state.line_renderer.addSegment(splot::Point2F(ndc_left, ndc_top),
+                                   splot::Point2F(ndc_right, ndc_top),
                                    splot::Color::rgb(gray, gray, gray), border_width);
-  g_state.line_renderer.addSegment(ndc_right, ndc_top, ndc_right, ndc_bottom,
+  g_state.line_renderer.addSegment(splot::Point2F(ndc_right, ndc_top),
+                                   splot::Point2F(ndc_right, ndc_bottom),
                                    splot::Color::rgb(gray, gray, gray), border_width);
-  g_state.line_renderer.addSegment(ndc_right, ndc_bottom, ndc_left, ndc_bottom,
+  g_state.line_renderer.addSegment(splot::Point2F(ndc_right, ndc_bottom),
+                                   splot::Point2F(ndc_left, ndc_bottom),
                                    splot::Color::rgb(gray, gray, gray), border_width);
-  g_state.line_renderer.addSegment(ndc_left, ndc_bottom, ndc_left, ndc_top,
+  g_state.line_renderer.addSegment(splot::Point2F(ndc_left, ndc_bottom),
+                                   splot::Point2F(ndc_left, ndc_top),
                                    splot::Color::rgb(gray, gray, gray), border_width);
 
   // Data ranges
@@ -171,14 +175,16 @@ void renderSubplot(int idx, int canvas_width, int canvas_height) {
     for (size_t i = 0; i + 1 < count; ++i) {
       auto [x0, y0] = dataToNdc(g_state.x_data[i], g_state.y_data[i]);
       auto [x1, y1] = dataToNdc(g_state.x_data[i + 1], g_state.y_data[i + 1]);
-      g_state.line_renderer.addSegment(x0, y0, x1, y1, color, line_width);
+      g_state.line_renderer.addSegment(splot::Point2F(x0, y0), splot::Point2F(x1, y1), color,
+                                       line_width);
     }
   }
 
   if (style == splot::CurveStyleType::Dots || style == splot::CurveStyleType::LinesAndDots) {
     for (size_t i = 0; i < count; ++i) {
       auto [x, y] = dataToNdc(g_state.x_data[i], g_state.y_data[i]);
-      g_state.marker_renderer.addMarker(x, y, marker_size, color, splot::MarkerShape::Circle);
+      g_state.marker_renderer.addMarker(splot::Point2F(x, y), marker_size, color,
+                                        splot::MarkerShape::Circle);
     }
   }
 
@@ -187,8 +193,10 @@ void renderSubplot(int idx, int canvas_width, int canvas_height) {
       auto [x0, y0] = dataToNdc(g_state.x_data[i], g_state.y_data[i]);
       auto [x1, y1] = dataToNdc(g_state.x_data[i + 1], g_state.y_data[i + 1]);
       // Horizontal then vertical
-      g_state.line_renderer.addSegment(x0, y0, x1, y0, color, line_width);
-      g_state.line_renderer.addSegment(x1, y0, x1, y1, color, line_width);
+      g_state.line_renderer.addSegment(splot::Point2F(x0, y0), splot::Point2F(x1, y0), color,
+                                       line_width);
+      g_state.line_renderer.addSegment(splot::Point2F(x1, y0), splot::Point2F(x1, y1), color,
+                                       line_width);
     }
   }
 
@@ -197,8 +205,10 @@ void renderSubplot(int idx, int canvas_width, int canvas_height) {
       auto [x0, y0] = dataToNdc(g_state.x_data[i], g_state.y_data[i]);
       auto [x1, y1] = dataToNdc(g_state.x_data[i + 1], g_state.y_data[i + 1]);
       // Vertical then horizontal
-      g_state.line_renderer.addSegment(x0, y0, x0, y1, color, line_width);
-      g_state.line_renderer.addSegment(x0, y1, x1, y1, color, line_width);
+      g_state.line_renderer.addSegment(splot::Point2F(x0, y0), splot::Point2F(x0, y1), color,
+                                       line_width);
+      g_state.line_renderer.addSegment(splot::Point2F(x0, y1), splot::Point2F(x1, y1), color,
+                                       line_width);
     }
   }
 
@@ -207,7 +217,8 @@ void renderSubplot(int idx, int canvas_width, int canvas_height) {
     (void)_;
     for (size_t i = 0; i < count; ++i) {
       auto [x, y] = dataToNdc(g_state.x_data[i], g_state.y_data[i]);
-      g_state.line_renderer.addSegment(x, y_base, x, y, color, line_width);
+      g_state.line_renderer.addSegment(splot::Point2F(x, y_base), splot::Point2F(x, y), color,
+                                       line_width);
     }
   }
 }

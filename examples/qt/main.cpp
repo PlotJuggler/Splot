@@ -85,9 +85,10 @@ void renderCurve(const std::vector<double>& xs, const std::vector<double>& ys,
     auto px1 = static_cast<float>(area.dataToPixelX(xs[i + 1]));
     auto py1 = static_cast<float>(area.dataToPixelY(ys[i + 1]));
 
-    lines.addSegment(pixelToNdcX(px0, canvas_width), pixelToNdcY(py0, canvas_height),
-                     pixelToNdcX(px1, canvas_width), pixelToNdcY(py1, canvas_height), color,
-                     line_width);
+    lines.addSegment(
+        splot::Point2F(pixelToNdcX(px0, canvas_width), pixelToNdcY(py0, canvas_height)),
+        splot::Point2F(pixelToNdcX(px1, canvas_width), pixelToNdcY(py1, canvas_height)), color,
+        line_width);
   }
 }
 
@@ -175,7 +176,7 @@ int main(int argc, char* argv[]) {
   // Configure the plot area
   splotWidget->plotArea().setXRange(splot::RangeD(0.0, 10.0));
   splotWidget->plotArea().setYRange(splot::RangeD(-2.0, 2.0));
-  splotWidget->plotArea().setMargins(60, 20, 20, 40);
+  splotWidget->plotArea().setMargins(splot::Margins{ 60, 20, 20, 40 });
 
   // Set the render callback
   splotWidget->setRenderCallback(renderPlot);

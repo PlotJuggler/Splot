@@ -265,14 +265,14 @@ void PlotLegend::render(LineRenderer& lines, MarkerRenderer& /*markers*/, TextRe
   const Color& bc = s.border;
 
   // Top edge
-  lines.addSegment(toNdcX(x), toNdcY(y), toNdcX(x + w), toNdcY(y), bc.r, bc.g, bc.b, bc.a, bw);
+  lines.addSegment(Point2F(toNdcX(x), toNdcY(y)), Point2F(toNdcX(x + w), toNdcY(y)), bc, bw);
   // Bottom edge
-  lines.addSegment(toNdcX(x), toNdcY(y + h), toNdcX(x + w), toNdcY(y + h), bc.r, bc.g, bc.b, bc.a,
+  lines.addSegment(Point2F(toNdcX(x), toNdcY(y + h)), Point2F(toNdcX(x + w), toNdcY(y + h)), bc,
                    bw);
   // Left edge
-  lines.addSegment(toNdcX(x), toNdcY(y), toNdcX(x), toNdcY(y + h), bc.r, bc.g, bc.b, bc.a, bw);
+  lines.addSegment(Point2F(toNdcX(x), toNdcY(y)), Point2F(toNdcX(x), toNdcY(y + h)), bc, bw);
   // Right edge
-  lines.addSegment(toNdcX(x + w), toNdcY(y), toNdcX(x + w), toNdcY(y + h), bc.r, bc.g, bc.b, bc.a,
+  lines.addSegment(Point2F(toNdcX(x + w), toNdcY(y)), Point2F(toNdcX(x + w), toNdcY(y + h)), bc,
                    bw);
 
   // Draw items
@@ -295,15 +295,16 @@ void PlotLegend::render(LineRenderer& lines, MarkerRenderer& /*markers*/, TextRe
     // Draw swatch as a filled rectangle (4 lines forming a box with thick lines)
     // For a proper fill, we'd need triangles. Using a thick center line as approximation.
     float swatch_center_y = swatch_y + s.swatch_size / 2.0F;
-    lines.addSegment(toNdcX(swatch_x), toNdcY(swatch_center_y), toNdcX(swatch_x + s.swatch_size),
-                     toNdcY(swatch_center_y), sc.r, sc.g, sc.b, sc.a, s.swatch_size);
+    lines.addSegment(Point2F(toNdcX(swatch_x), toNdcY(swatch_center_y)),
+                     Point2F(toNdcX(swatch_x + s.swatch_size), toNdcY(swatch_center_y)), sc,
+                     s.swatch_size);
 
     // Draw text
     float text_x = swatch_x + s.swatch_size + s.swatch_spacing;
     float text_y = item_y;
     const Color& tc = item->textColor();
 
-    text.drawText(item->name().c_str(), text_x, text_y, s.font_size, tc.toUint32(), TextAlign::LEFT,
+    text.drawText(item->name().c_str(), text_x, text_y, s.font_size, tc, TextAlign::LEFT,
                   TextBaseline::TOP);
   }
 }

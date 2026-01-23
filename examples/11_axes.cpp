@@ -18,8 +18,10 @@
 #include "sokol_glue.h"
 #include "sokol_log.h"
 
+#include "splot/color.h"
 #include "splot/plot_axis.h"
 #include "splot/line_renderer.h"
+#include "splot/point.h"
 #include "splot/plot_area.h"
 #include "splot/renderer.h"
 #include "splot/text_renderer.h"
@@ -65,7 +67,7 @@ static void init() {
 
   // Setup plot area with margins
   plot_area.setCanvasSize(800, 600);
-  plot_area.setMargins(60, 20, 20, 40);  // left, right, top, bottom
+  plot_area.setMargins(splot::Margins{ 60, 20, 20, 40 });  // left, right, top, bottom
 
   // Set data range
   plot_area.setXRange(splot::RangeD(0.0, 10.0));
@@ -115,8 +117,9 @@ static void frame() {
     auto px1 = static_cast<float>(plot_area.dataToPixelX(x1));
     auto py1 = static_cast<float>(plot_area.dataToPixelY(y1));
 
-    line_renderer.addSegment(pixelToNdcX(px0), pixelToNdcY(py0), pixelToNdcX(px1), pixelToNdcY(py1),
-                             1.0F, 0.5F, 0.0F, 1.0F,  // orange
+    line_renderer.addSegment(splot::Point2F(pixelToNdcX(px0), pixelToNdcY(py0)),
+                             splot::Point2F(pixelToNdcX(px1), pixelToNdcY(py1)),
+                             splot::Color::rgb(1.0F, 0.5F, 0.0F),  // orange
                              2.0F);
   }
 

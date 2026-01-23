@@ -87,9 +87,10 @@ void renderSplotCurveRaw(const std::vector<double>& xs, const std::vector<double
     auto px1 = static_cast<float>(area.dataToPixelX(xs[i + 1]));
     auto py1 = static_cast<float>(area.dataToPixelY(ys[i + 1]));
 
-    lines.addSegment(pixelToNdcX(px0, canvas_width), pixelToNdcY(py0, canvas_height),
-                     pixelToNdcX(px1, canvas_width), pixelToNdcY(py1, canvas_height), color,
-                     line_width);
+    lines.addSegment(
+        splot::Point2F(pixelToNdcX(px0, canvas_width), pixelToNdcY(py0, canvas_height)),
+        splot::Point2F(pixelToNdcX(px1, canvas_width), pixelToNdcY(py1, canvas_height)), color,
+        line_width);
 
     ++segments_in_batch;
     if (segments_in_batch >= BATCH_SIZE) {
@@ -107,8 +108,8 @@ void renderSplotCurveDecimated(splot::PlotArea& area, splot::LineRenderer& lines
     return;
   }
 
-  splot::RangeF x_range(static_cast<float>(area.xScaleMap().dataMin()),
-                        static_cast<float>(area.xScaleMap().dataMax()));
+  splot::RangeF x_range(static_cast<float>(area.xScaleMap().dataRange().min),
+                        static_cast<float>(area.xScaleMap().dataRange().max));
   auto m4_lines =
       splot::computeM4Lines(x_float_data.data(), y_float_data.data(), x_float_data.size(),
                             static_cast<size_t>(plot_width), x_range);
@@ -132,18 +133,22 @@ void renderSplotCurveDecimated(splot::PlotArea& area, splot::LineRenderer& lines
 
     // Connect to previous column
     if (have_prev) {
-      lines.addSegment(prev_last_ndc_x, prev_last_ndc_y, ndc_x_first, ndc_first, color, line_width);
+      lines.addSegment(splot::Point2F(prev_last_ndc_x, prev_last_ndc_y),
+                       splot::Point2F(ndc_x_first, ndc_first), color, line_width);
     }
 
     // Within-column path: first -> min -> max -> last
     if (ndc_first != ndc_min) {
-      lines.addSegment(ndc_x_first, ndc_first, ndc_x_first, ndc_min, color, line_width);
+      lines.addSegment(splot::Point2F(ndc_x_first, ndc_first), splot::Point2F(ndc_x_first, ndc_min),
+                       color, line_width);
     }
     if (ndc_min != ndc_max) {
-      lines.addSegment(ndc_x_first, ndc_min, ndc_x_first, ndc_max, color, line_width);
+      lines.addSegment(splot::Point2F(ndc_x_first, ndc_min), splot::Point2F(ndc_x_first, ndc_max),
+                       color, line_width);
     }
     if (ndc_max != ndc_last) {
-      lines.addSegment(ndc_x_first, ndc_max, ndc_x_first, ndc_last, color, line_width);
+      lines.addSegment(splot::Point2F(ndc_x_first, ndc_max), splot::Point2F(ndc_x_first, ndc_last),
+                       color, line_width);
     }
 
     auto px_last = static_cast<float>(area.dataToPixelX(static_cast<double>(line.x_last)));
@@ -319,7 +324,7 @@ private:
   void setupSplot() {
     splot_widget_->plotArea().setXRange(splot::RangeD(0.0, x_data.back()));
     splot_widget_->plotArea().setYRange(splot::RangeD(-2.0, 2.0));
-    splot_widget_->plotArea().setMargins(60, 20, 20, 40);
+    splot_widget_->plotArea().setMargins(splot::Margins{ 60, 20, 20, 40 });
     splot_widget_->setRenderCallback(renderSplot);
     splot_widget_->setBackgroundColor(1.0F, 1.0F, 1.0F);
     splot_widget_->setZoomEnabled(false);

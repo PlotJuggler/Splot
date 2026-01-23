@@ -101,21 +101,20 @@ bool PlotPanner::onMouseMove(const MouseMoveEvent& event) {
   ScaleMap& x_map = area_.xScaleMap();
   ScaleMap& y_map = area_.yScaleMap();
 
-  double new_x_min = x_map.dataMin();
-  double new_x_max = x_map.dataMax();
-  double new_y_min = y_map.dataMin();
-  double new_y_max = y_map.dataMax();
+  double new_x_min = x_map.dataRange().min;
+  double new_x_max = x_map.dataRange().max;
+  double new_y_min = y_map.dataRange().min;
+  double new_y_max = y_map.dataRange().max;
 
   // Pan X axis if enabled
   if (pan_mode_ == PanMode::BOTH_AXES || pan_mode_ == PanMode::X_AXIS) {
     // Convert pixel delta to data delta
     // Moving mouse right (dx > 0) should move the view left (data decreases)
-    double data_per_pixel_x =
-        (x_map.dataMax() - x_map.dataMin()) / (x_map.pixelMax() - x_map.pixelMin());
+    double data_per_pixel_x = x_map.dataRange().span() / x_map.pixelRange().span();
     double dx_data = -dx_px * data_per_pixel_x;  // Negative: drag right = view moves left
 
-    new_x_min = x_map.dataMin() + dx_data;
-    new_x_max = x_map.dataMax() + dx_data;
+    new_x_min = x_map.dataRange().min + dx_data;
+    new_x_max = x_map.dataRange().max + dx_data;
   }
 
   // Pan Y axis if enabled
@@ -125,12 +124,11 @@ bool PlotPanner::onMouseMove(const MouseMoveEvent& event) {
     // The sign of data_per_pixel_y handles the inversion automatically:
     // - Inverted Y: pixelMax < pixelMin, so data_per_pixel_y is negative
     // - Not negating dy_px gives correct "grab and drag" behavior
-    double data_per_pixel_y =
-        (y_map.dataMax() - y_map.dataMin()) / (y_map.pixelMax() - y_map.pixelMin());
+    double data_per_pixel_y = y_map.dataRange().span() / y_map.pixelRange().span();
     double dy_data = dy_px * data_per_pixel_y;
 
-    new_y_min = y_map.dataMin() + dy_data;
-    new_y_max = y_map.dataMax() + dy_data;
+    new_y_min = y_map.dataRange().min + dy_data;
+    new_y_max = y_map.dataRange().max + dy_data;
   }
 
   // Constrain to zoom base if set (centralized limits from PlotArea)
@@ -138,8 +136,8 @@ bool PlotPanner::onMouseMove(const MouseMoveEvent& event) {
   area_.constrainToZoomBase(proposed);
 
   // Apply the constrained ranges
-  x_map.setDataRange(proposed.xMin(), proposed.xMax());
-  y_map.setDataRange(proposed.yMin(), proposed.yMax());
+  x_map.setDataRange(RangeD{ proposed.xMin(), proposed.xMax() });
+  y_map.setDataRange(RangeD{ proposed.yMin(), proposed.yMax() });
 
   // Apply per-panner limits if enabled (legacy behavior)
   if (limits_enabled_) {
@@ -155,8 +153,8 @@ void PlotPanner::applyLimits() {
 
   // Apply X limits
   if (pan_mode_ == PanMode::BOTH_AXES || pan_mode_ == PanMode::X_AXIS) {
-    double x_min = x_map.dataMin();
-    double x_max = x_map.dataMax();
+    double x_min = x_map.dataRange().min;
+    double x_max = x_map.dataRange().max;
     double x_range = x_max - x_min;
 
     // Clamp to limits (preserve range)
@@ -173,13 +171,13 @@ void PlotPanner::applyLimits() {
     x_min = std::max(x_min, limit_x_min_);
     x_max = std::min(x_max, limit_x_max_);
 
-    x_map.setDataRange(x_min, x_max);
+    x_map.setDataRange(RangeD{ x_min, x_max });
   }
 
   // Apply Y limits
   if (pan_mode_ == PanMode::BOTH_AXES || pan_mode_ == PanMode::Y_AXIS) {
-    double y_min = y_map.dataMin();
-    double y_max = y_map.dataMax();
+    double y_min = y_map.dataRange().min;
+    double y_max = y_map.dataRange().max;
     double y_range = y_max - y_min;
 
     // Clamp to limits (preserve range)
@@ -196,7 +194,7 @@ void PlotPanner::applyLimits() {
     y_min = std::max(y_min, limit_y_min_);
     y_max = std::min(y_max, limit_y_max_);
 
-    y_map.setDataRange(y_min, y_max);
+    y_map.setDataRange(RangeD{ y_min, y_max });
   }
 }
 

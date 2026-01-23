@@ -165,8 +165,8 @@ void renderCurve() {
     return;
   }
 
-  float x_min = static_cast<float>(g_state.plot_area.xScaleMap().dataMin());
-  float x_max = static_cast<float>(g_state.plot_area.xScaleMap().dataMax());
+  float x_min = static_cast<float>(g_state.plot_area.xScaleMap().dataRange().min);
+  float x_max = static_cast<float>(g_state.plot_area.xScaleMap().dataRange().max);
 
   if (x_max <= x_min) {
     return;
@@ -201,13 +201,16 @@ void renderCurve() {
 
       // M4 pattern: first -> min -> max -> last
       if (ndc_first != ndc_min) {
-        g_state.line_renderer.addSegment(ndc_x, ndc_first, ndc_x, ndc_min, kLineColor, 1.0F);
+        g_state.line_renderer.addSegment(splot::Point2F(ndc_x, ndc_first),
+                                         splot::Point2F(ndc_x, ndc_min), kLineColor, 1.0F);
       }
       if (ndc_min != ndc_max) {
-        g_state.line_renderer.addSegment(ndc_x, ndc_min, ndc_x, ndc_max, kLineColor, 1.0F);
+        g_state.line_renderer.addSegment(splot::Point2F(ndc_x, ndc_min),
+                                         splot::Point2F(ndc_x, ndc_max), kLineColor, 1.0F);
       }
       if (ndc_max != ndc_last) {
-        g_state.line_renderer.addSegment(ndc_x, ndc_max, ndc_x, ndc_last, kLineColor, 1.0F);
+        g_state.line_renderer.addSegment(splot::Point2F(ndc_x, ndc_max),
+                                         splot::Point2F(ndc_x, ndc_last), kLineColor, 1.0F);
       }
 
       // Connect to next column
@@ -218,7 +221,8 @@ void renderCurve() {
             g_state.plot_area.dataToPixelY(static_cast<double>(lines[i + 1].first)));
         float next_ndc_x = pixelToNdcX(next_px, g_state.canvas_width);
         float next_ndc_first = pixelToNdcY(next_py_first, g_state.canvas_height);
-        g_state.line_renderer.addSegment(ndc_x, ndc_last, next_ndc_x, next_ndc_first, kLineColor,
+        g_state.line_renderer.addSegment(splot::Point2F(ndc_x, ndc_last),
+                                         splot::Point2F(next_ndc_x, next_ndc_first), kLineColor,
                                          1.0F);
       }
     }
@@ -250,10 +254,11 @@ void renderCurve() {
       auto px1 = static_cast<float>(g_state.plot_area.dataToPixelX(static_cast<double>(x1)));
       auto py1 = static_cast<float>(g_state.plot_area.dataToPixelY(static_cast<double>(y1)));
 
-      g_state.line_renderer.addSegment(pixelToNdcX(px0, g_state.canvas_width),
-                                       pixelToNdcY(py0, g_state.canvas_height),
-                                       pixelToNdcX(px1, g_state.canvas_width),
-                                       pixelToNdcY(py1, g_state.canvas_height), kLineColor, 1.0F);
+      g_state.line_renderer.addSegment(splot::Point2F(pixelToNdcX(px0, g_state.canvas_width),
+                                                      pixelToNdcY(py0, g_state.canvas_height)),
+                                       splot::Point2F(pixelToNdcX(px1, g_state.canvas_width),
+                                                      pixelToNdcY(py1, g_state.canvas_height)),
+                                       kLineColor, 1.0F);
       ++segments_in_batch;
 
       if (segments_in_batch >= kBatchSize) {
@@ -275,25 +280,24 @@ void renderStatsOverlay() {
 
   // Rendered points
   std::snprintf(buf, sizeof(buf), "Rendered: %zu", g_state.last_rendered_points);
-  g_state.text_renderer.drawText(buf, x, y, 18.0F, kTextColor.toUint32());
+  g_state.text_renderer.drawText(buf, x, y, 18.0F, kTextColor);
   x += spacing;
 
   // Sampling status
   std::snprintf(buf, sizeof(buf), "Sampling [S]: %s", g_state.sampling_enabled ? "ON" : "OFF");
   g_state.text_renderer.drawText(buf, x, y, 18.0F,
-                                 g_state.sampling_enabled ? kActiveColor.toUint32() :
-                                                            kInactiveColor.toUint32());
+                                 g_state.sampling_enabled ? kActiveColor : kInactiveColor);
   x += spacing;
 
   // View range
   std::snprintf(buf, sizeof(buf), "Range: %.0f - %.0f", kTestXMin, kTestXMax);
-  g_state.text_renderer.drawText(buf, x, y, 18.0F, kTextColor.toUint32());
+  g_state.text_renderer.drawText(buf, x, y, 18.0F, kTextColor);
 
   // Instructions
   y = 48.0F;
   x = start_x;
   g_state.text_renderer.drawText("[S]: Toggle sampling  |  [P]: Screenshot", x, y, 14.0F,
-                                 splot::Color::rgba(0.6F, 0.6F, 0.6F, 1.0F).toUint32());
+                                 splot::Color::rgba(0.6F, 0.6F, 0.6F, 1.0F));
 }
 
 // =============================================================================
@@ -329,7 +333,7 @@ void init() {
 
   // Setup plot area
   g_state.plot_area.setCanvasSize(1920, 1080);
-  g_state.plot_area.setMargins(60, 20, 100, 40);
+  g_state.plot_area.setMargins(splot::Margins{ 60, 20, 100, 40 });
   g_state.plot_area.setXRange(splot::RangeD(kTestXMin, kTestXMax));
   g_state.plot_area.setYRange(splot::RangeD(g_state.y_min, g_state.y_max));
 
@@ -338,7 +342,7 @@ void init() {
                                                    &g_state.plot_area.yScaleMap());
   splot::GridConfig major_config;
   major_config.enabled = true;
-  major_config.color = kGridColor.toUint32();
+  major_config.color = kGridColor;
   major_config.alpha = 0.5F;
   major_config.line_width = 1.0F;
   g_state.grid->setMajorGridConfig(major_config);
@@ -350,13 +354,13 @@ void init() {
   // Setup axes
   g_state.left_axis =
       std::make_unique<splot::PlotAxis>(splot::AxisPosition::LEFT, &g_state.plot_area.yScaleMap());
-  g_state.left_axis->setAxisColor(kTextColor.toUint32());
-  g_state.left_axis->setLabelColor(kTextColor.toUint32());
+  g_state.left_axis->setAxisColor(kTextColor);
+  g_state.left_axis->setLabelColor(kTextColor);
 
   g_state.bottom_axis = std::make_unique<splot::PlotAxis>(splot::AxisPosition::BOTTOM,
                                                           &g_state.plot_area.xScaleMap());
-  g_state.bottom_axis->setAxisColor(kTextColor.toUint32());
-  g_state.bottom_axis->setLabelColor(kTextColor.toUint32());
+  g_state.bottom_axis->setAxisColor(kTextColor);
+  g_state.bottom_axis->setLabelColor(kTextColor);
 
   std::printf("\n=== Decimation Pixel-Perfect Test ===\n");
   std::printf("Zoomed to X range: %.0f - %.0f\n", kTestXMin, kTestXMax);

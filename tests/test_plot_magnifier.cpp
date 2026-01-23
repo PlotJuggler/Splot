@@ -25,7 +25,7 @@ using namespace splot;
 TEST(PlotMagnifier, ZoomInAtCenter) {
   PlotArea area;
   area.setCanvasSize(800, 600);
-  area.setMargins(0, 0, 0, 0);  // No margins for simple math
+  area.setMargins(Margins{ 0, 0, 0, 0 });  // No margins for simple math
   area.setXRange(splot::RangeD(0.0, 10.0));
   area.setYRange(splot::RangeD(0.0, 10.0));
 
@@ -43,8 +43,8 @@ TEST(PlotMagnifier, ZoomInAtCenter) {
 
   // Default zoom factor is 0.1, so zoom in multiplier is 0.9
   // New range should be 10.0 * 0.9 = 9.0
-  double x_range = area.xScaleMap().dataMax() - area.xScaleMap().dataMin();
-  double y_range = area.yScaleMap().dataMax() - area.yScaleMap().dataMin();
+  double x_range = area.xScaleMap().dataRange().span();
+  double y_range = area.yScaleMap().dataRange().span();
 
   EXPECT_NEAR(x_range, 9.0, 0.001);
   EXPECT_NEAR(y_range, 9.0, 0.001);
@@ -62,7 +62,7 @@ TEST(PlotMagnifier, ZoomInAtCenter) {
 TEST(PlotMagnifier, ZoomOutAtCenter) {
   PlotArea area;
   area.setCanvasSize(800, 600);
-  area.setMargins(0, 0, 0, 0);
+  area.setMargins(Margins{ 0, 0, 0, 0 });
   area.setXRange(splot::RangeD(0.0, 10.0));
   area.setYRange(splot::RangeD(0.0, 10.0));
 
@@ -80,8 +80,8 @@ TEST(PlotMagnifier, ZoomOutAtCenter) {
 
   // Zoom out multiplier is 1.1
   // New range should be 10.0 * 1.1 = 11.0
-  double x_range = area.xScaleMap().dataMax() - area.xScaleMap().dataMin();
-  double y_range = area.yScaleMap().dataMax() - area.yScaleMap().dataMin();
+  double x_range = area.xScaleMap().dataRange().span();
+  double y_range = area.yScaleMap().dataRange().span();
 
   EXPECT_NEAR(x_range, 11.0, 0.001);
   EXPECT_NEAR(y_range, 11.0, 0.001);
@@ -90,7 +90,7 @@ TEST(PlotMagnifier, ZoomOutAtCenter) {
 TEST(PlotMagnifier, ZoomCenteredOnCursor) {
   PlotArea area;
   area.setCanvasSize(800, 600);
-  area.setMargins(0, 0, 0, 0);
+  area.setMargins(Margins{ 0, 0, 0, 0 });
   area.setXRange(splot::RangeD(0.0, 10.0));
   area.setYRange(splot::RangeD(0.0, 10.0));
 
@@ -125,7 +125,7 @@ TEST(PlotMagnifier, ZoomCenteredOnCursor) {
 TEST(PlotMagnifier, CustomZoomFactor) {
   PlotArea area;
   area.setCanvasSize(800, 600);
-  area.setMargins(0, 0, 0, 0);
+  area.setMargins(Margins{ 0, 0, 0, 0 });
   area.setXRange(splot::RangeD(0.0, 10.0));
   area.setYRange(splot::RangeD(0.0, 10.0));
 
@@ -143,7 +143,7 @@ TEST(PlotMagnifier, CustomZoomFactor) {
 
   // Zoom in multiplier is 1.0 - 0.2 = 0.8
   // New range should be 10.0 * 0.8 = 8.0
-  double x_range = area.xScaleMap().dataMax() - area.xScaleMap().dataMin();
+  double x_range = area.xScaleMap().dataRange().span();
 
   EXPECT_NEAR(x_range, 8.0, 0.001);
 }
@@ -155,7 +155,7 @@ TEST(PlotMagnifier, CustomZoomFactor) {
 TEST(PlotMagnifier, ZoomXAxisOnly) {
   PlotArea area;
   area.setCanvasSize(800, 600);
-  area.setMargins(0, 0, 0, 0);
+  area.setMargins(Margins{ 0, 0, 0, 0 });
   area.setXRange(splot::RangeD(0.0, 10.0));
   area.setYRange(splot::RangeD(0.0, 10.0));
 
@@ -172,8 +172,8 @@ TEST(PlotMagnifier, ZoomXAxisOnly) {
   magnifier.onScroll(evt);
 
   // Only X axis should zoom
-  double x_range = area.xScaleMap().dataMax() - area.xScaleMap().dataMin();
-  double y_range = area.yScaleMap().dataMax() - area.yScaleMap().dataMin();
+  double x_range = area.xScaleMap().dataRange().span();
+  double y_range = area.yScaleMap().dataRange().span();
 
   EXPECT_NEAR(x_range, 9.0, 0.001);   // Zoomed
   EXPECT_NEAR(y_range, 10.0, 0.001);  // Unchanged
@@ -182,7 +182,7 @@ TEST(PlotMagnifier, ZoomXAxisOnly) {
 TEST(PlotMagnifier, ZoomYAxisOnly) {
   PlotArea area;
   area.setCanvasSize(800, 600);
-  area.setMargins(0, 0, 0, 0);
+  area.setMargins(Margins{ 0, 0, 0, 0 });
   area.setXRange(splot::RangeD(0.0, 10.0));
   area.setYRange(splot::RangeD(0.0, 10.0));
 
@@ -199,8 +199,8 @@ TEST(PlotMagnifier, ZoomYAxisOnly) {
   magnifier.onScroll(evt);
 
   // Only Y axis should zoom
-  double x_range = area.xScaleMap().dataMax() - area.xScaleMap().dataMin();
-  double y_range = area.yScaleMap().dataMax() - area.yScaleMap().dataMin();
+  double x_range = area.xScaleMap().dataRange().span();
+  double y_range = area.yScaleMap().dataRange().span();
 
   EXPECT_NEAR(x_range, 10.0, 0.001);  // Unchanged
   EXPECT_NEAR(y_range, 9.0, 0.001);   // Zoomed
@@ -213,7 +213,7 @@ TEST(PlotMagnifier, ZoomYAxisOnly) {
 TEST(PlotMagnifier, MinRangeLimit) {
   PlotArea area;
   area.setCanvasSize(800, 600);
-  area.setMargins(0, 0, 0, 0);
+  area.setMargins(Margins{ 0, 0, 0, 0 });
   area.setXRange(splot::RangeD(0.0, 0.01));  // Very small range
   area.setYRange(splot::RangeD(0.0, 0.01));
 
@@ -231,8 +231,8 @@ TEST(PlotMagnifier, MinRangeLimit) {
   magnifier.onScroll(evt);
 
   // Should be limited to min range
-  double x_range = area.xScaleMap().dataMax() - area.xScaleMap().dataMin();
-  double y_range = area.yScaleMap().dataMax() - area.yScaleMap().dataMin();
+  double x_range = area.xScaleMap().dataRange().span();
+  double y_range = area.yScaleMap().dataRange().span();
 
   EXPECT_GE(x_range, 0.005);
   EXPECT_GE(y_range, 0.005);
@@ -241,7 +241,7 @@ TEST(PlotMagnifier, MinRangeLimit) {
 TEST(PlotMagnifier, MaxRangeLimit) {
   PlotArea area;
   area.setCanvasSize(800, 600);
-  area.setMargins(0, 0, 0, 0);
+  area.setMargins(Margins{ 0, 0, 0, 0 });
   area.setXRange(splot::RangeD(0.0, 100.0));
   area.setYRange(splot::RangeD(0.0, 100.0));
 
@@ -259,8 +259,8 @@ TEST(PlotMagnifier, MaxRangeLimit) {
   magnifier.onScroll(evt);
 
   // Should be limited to max range
-  double x_range = area.xScaleMap().dataMax() - area.xScaleMap().dataMin();
-  double y_range = area.yScaleMap().dataMax() - area.yScaleMap().dataMin();
+  double x_range = area.xScaleMap().dataRange().span();
+  double y_range = area.yScaleMap().dataRange().span();
 
   EXPECT_LE(x_range, 150.0);
   EXPECT_LE(y_range, 150.0);
@@ -273,7 +273,7 @@ TEST(PlotMagnifier, MaxRangeLimit) {
 TEST(PlotMagnifier, KeyboardZoomIn) {
   PlotArea area;
   area.setCanvasSize(800, 600);
-  area.setMargins(0, 0, 0, 0);
+  area.setMargins(Margins{ 0, 0, 0, 0 });
   area.setXRange(splot::RangeD(0.0, 10.0));
   area.setYRange(splot::RangeD(0.0, 10.0));
 
@@ -291,8 +291,8 @@ TEST(PlotMagnifier, KeyboardZoomIn) {
   magnifier.onKey(evt);
 
   // Should zoom in (centered on plot area center)
-  double x_range = area.xScaleMap().dataMax() - area.xScaleMap().dataMin();
-  double y_range = area.yScaleMap().dataMax() - area.yScaleMap().dataMin();
+  double x_range = area.xScaleMap().dataRange().span();
+  double y_range = area.yScaleMap().dataRange().span();
 
   EXPECT_LT(x_range, 10.0);  // Range decreased
   EXPECT_LT(y_range, 10.0);
@@ -301,7 +301,7 @@ TEST(PlotMagnifier, KeyboardZoomIn) {
 TEST(PlotMagnifier, KeyboardZoomOut) {
   PlotArea area;
   area.setCanvasSize(800, 600);
-  area.setMargins(0, 0, 0, 0);
+  area.setMargins(Margins{ 0, 0, 0, 0 });
   area.setXRange(splot::RangeD(0.0, 10.0));
   area.setYRange(splot::RangeD(0.0, 10.0));
 
@@ -319,8 +319,8 @@ TEST(PlotMagnifier, KeyboardZoomOut) {
   magnifier.onKey(evt);
 
   // Should zoom out
-  double x_range = area.xScaleMap().dataMax() - area.xScaleMap().dataMin();
-  double y_range = area.yScaleMap().dataMax() - area.yScaleMap().dataMin();
+  double x_range = area.xScaleMap().dataRange().span();
+  double y_range = area.yScaleMap().dataRange().span();
 
   EXPECT_GT(x_range, 10.0);  // Range increased
   EXPECT_GT(y_range, 10.0);
@@ -329,7 +329,7 @@ TEST(PlotMagnifier, KeyboardZoomOut) {
 TEST(PlotMagnifier, KeyboardRequiresCtrl) {
   PlotArea area;
   area.setCanvasSize(800, 600);
-  area.setMargins(0, 0, 0, 0);
+  area.setMargins(Margins{ 0, 0, 0, 0 });
   area.setXRange(splot::RangeD(0.0, 10.0));
   area.setYRange(splot::RangeD(0.0, 10.0));
 
@@ -349,7 +349,7 @@ TEST(PlotMagnifier, KeyboardRequiresCtrl) {
   EXPECT_FALSE(consumed);  // Event not handled
 
   // Range should be unchanged
-  double x_range = area.xScaleMap().dataMax() - area.xScaleMap().dataMin();
+  double x_range = area.xScaleMap().dataRange().span();
   EXPECT_NEAR(x_range, 10.0, 0.001);
 }
 
@@ -360,7 +360,7 @@ TEST(PlotMagnifier, KeyboardRequiresCtrl) {
 TEST(PlotMagnifier, ScrollEventConsumed) {
   PlotArea area;
   area.setCanvasSize(800, 600);
-  area.setMargins(0, 0, 0, 0);
+  area.setMargins(Margins{ 0, 0, 0, 0 });
   area.setXRange(splot::RangeD(0.0, 10.0));
   area.setYRange(splot::RangeD(0.0, 10.0));
 

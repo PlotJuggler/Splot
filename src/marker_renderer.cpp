@@ -704,13 +704,13 @@ void MarkerRenderer::Impl::expandMarkerToQuad(const Marker& marker) {
   // Add 4 vertices (corners of the quad)
   for (int i = 0; i < 4; ++i) {
     MarkerVertex v = {};
-    v.center[0] = marker.x;
-    v.center[1] = marker.y;
+    v.center[0] = marker.position.x;
+    v.center[1] = marker.position.y;
     v.size = marker.size;
-    v.color[0] = marker.r;
-    v.color[1] = marker.g;
-    v.color[2] = marker.b;
-    v.color[3] = marker.a;
+    v.color[0] = marker.color.r;
+    v.color[1] = marker.color.g;
+    v.color[2] = marker.color.b;
+    v.color[3] = marker.color.a;
     v.shape = static_cast<float>(marker.shape);
     v.vertex_id = static_cast<float>(i);
     vertices.push_back(v);
@@ -772,23 +772,14 @@ void MarkerRenderer::addMarker(const Marker& marker) {
   impl_->expandMarkerToQuad(marker);
 }
 
-void MarkerRenderer::addMarker(float x, float y, float size, float r, float g, float b, float a,
+void MarkerRenderer::addMarker(Point2F position, float size, const Color& color,
                                MarkerShape shape) {
   Marker marker = {};
-  marker.x = x;
-  marker.y = y;
+  marker.position = position;
   marker.size = size;
-  marker.r = r;
-  marker.g = g;
-  marker.b = b;
-  marker.a = a;
+  marker.color = color;
   marker.shape = shape;
   addMarker(marker);
-}
-
-void MarkerRenderer::addMarker(float x, float y, float size, const Color& color,
-                               MarkerShape shape) {
-  addMarker(x, y, size, color.r, color.g, color.b, color.a, shape);
 }
 
 void MarkerRenderer::draw(int canvas_width, int canvas_height) {

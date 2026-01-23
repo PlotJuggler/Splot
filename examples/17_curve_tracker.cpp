@@ -233,7 +233,7 @@ static void init() {
 
   // Setup plot area
   plot_area.setCanvasSize(800, 600);
-  plot_area.setMargins(60, 20, 20, 40);
+  plot_area.setMargins(splot::Margins{ 60, 20, 20, 40 });
   plot_area.setXRange(splot::RangeD(orig_x_min, orig_x_max));
   plot_area.setYRange(splot::RangeD(orig_y_min, orig_y_max));
 
@@ -288,8 +288,9 @@ static void frame() {
       auto px1 = static_cast<float>(plot_area.dataToPixelX(curve.x[i + 1]));
       auto py1 = static_cast<float>(plot_area.dataToPixelY(curve.y[i + 1]));
 
-      line_renderer.addSegment(pixelToNdcX(px0), pixelToNdcY(py0), pixelToNdcX(px1),
-                               pixelToNdcY(py1), curve.color, 2.0F);
+      line_renderer.addSegment(splot::Point2F(pixelToNdcX(px0), pixelToNdcY(py0)),
+                               splot::Point2F(pixelToNdcX(px1), pixelToNdcY(py1)), curve.color,
+                               2.0F);
     }
   }
   line_renderer.draw(g_fb_width, g_fb_height);
@@ -302,7 +303,7 @@ static void frame() {
     auto py = static_cast<float>(plot_area.dataToPixelY(tracked_y));
     float ndc_x = pixelToNdcX(px);
     float ndc_y = pixelToNdcY(py);
-    marker_renderer.addMarker(ndc_x, ndc_y, 10.0F, splot::Color::black(),
+    marker_renderer.addMarker(splot::Point2F(ndc_x, ndc_y), 10.0F, splot::Color::black(),
                               splot::MarkerShape::Circle);
     marker_renderer.draw(g_fb_width, g_fb_height);
 
@@ -334,27 +335,29 @@ static void frame() {
 
     // Draw border rectangle
     splot::Color border_color = splot::Color::rgb8(179, 179, 179);  // Light gray
-    line_renderer.addSegment(pixelToNdcX(bx0), pixelToNdcY(by0), pixelToNdcX(bx1), pixelToNdcY(by0),
-                             border_color, 1.0F);
-    line_renderer.addSegment(pixelToNdcX(bx1), pixelToNdcY(by0), pixelToNdcX(bx1), pixelToNdcY(by1),
-                             border_color, 1.0F);
-    line_renderer.addSegment(pixelToNdcX(bx1), pixelToNdcY(by1), pixelToNdcX(bx0), pixelToNdcY(by1),
-                             border_color, 1.0F);
-    line_renderer.addSegment(pixelToNdcX(bx0), pixelToNdcY(by1), pixelToNdcX(bx0), pixelToNdcY(by0),
-                             border_color, 1.0F);
+    line_renderer.addSegment(splot::Point2F(pixelToNdcX(bx0), pixelToNdcY(by0)),
+                             splot::Point2F(pixelToNdcX(bx1), pixelToNdcY(by0)), border_color,
+                             1.0F);
+    line_renderer.addSegment(splot::Point2F(pixelToNdcX(bx1), pixelToNdcY(by0)),
+                             splot::Point2F(pixelToNdcX(bx1), pixelToNdcY(by1)), border_color,
+                             1.0F);
+    line_renderer.addSegment(splot::Point2F(pixelToNdcX(bx1), pixelToNdcY(by1)),
+                             splot::Point2F(pixelToNdcX(bx0), pixelToNdcY(by1)), border_color,
+                             1.0F);
+    line_renderer.addSegment(splot::Point2F(pixelToNdcX(bx0), pixelToNdcY(by1)),
+                             splot::Point2F(pixelToNdcX(bx0), pixelToNdcY(by0)), border_color,
+                             1.0F);
     line_renderer.draw(g_fb_width, g_fb_height);
 
     // Draw text lines
     float font_size = 18.0F;
     float line_height = 20.0F;
-    uint32_t text_color = tracked_curve_color.toUint32();
-
-    text_renderer.drawText(name_line.c_str(), tooltip_x, tooltip_y, font_size, text_color,
+    text_renderer.drawText(name_line.c_str(), tooltip_x, tooltip_y, font_size, tracked_curve_color,
                            splot::TextAlign::LEFT, splot::TextBaseline::TOP);
     text_renderer.drawText(time_line.c_str(), tooltip_x, tooltip_y + line_height, font_size,
-                           text_color, splot::TextAlign::LEFT, splot::TextBaseline::TOP);
+                           tracked_curve_color, splot::TextAlign::LEFT, splot::TextBaseline::TOP);
     text_renderer.drawText(value_line.c_str(), tooltip_x, tooltip_y + line_height * 2, font_size,
-                           text_color, splot::TextAlign::LEFT, splot::TextBaseline::TOP);
+                           tracked_curve_color, splot::TextAlign::LEFT, splot::TextBaseline::TOP);
   }
 
   // 6. Reset scissor to full canvas

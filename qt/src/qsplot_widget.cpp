@@ -96,7 +96,7 @@ QSplotWidget::QSplotWidget(QWidget* parent)
   // Initialize plot area with defaults
   impl_->plotArea = std::make_unique<PlotArea>();
   impl_->plotArea->setCanvasSize(800, 600);
-  impl_->plotArea->setMargins(60, 20, 20, 40);
+  impl_->plotArea->setMargins(Margins{ 60, 20, 20, 40 });
   impl_->plotArea->setXRange(RangeD(impl_->origXMin, impl_->origXMax));
   impl_->plotArea->setYRange(RangeD(impl_->origYMin, impl_->origYMax));
 
@@ -219,10 +219,10 @@ void QSplotWidget::initializeGL() {
   impl_->sokolInitialized = true;
 
   // Store original bounds
-  impl_->origXMin = impl_->plotArea->xScaleMap().dataMin();
-  impl_->origXMax = impl_->plotArea->xScaleMap().dataMax();
-  impl_->origYMin = impl_->plotArea->yScaleMap().dataMin();
-  impl_->origYMax = impl_->plotArea->yScaleMap().dataMax();
+  impl_->origXMin = impl_->plotArea->xScaleMap().dataRange().min;
+  impl_->origXMax = impl_->plotArea->xScaleMap().dataRange().max;
+  impl_->origYMin = impl_->plotArea->yScaleMap().dataRange().min;
+  impl_->origYMax = impl_->plotArea->yScaleMap().dataRange().max;
 
   // Initialize previous range
   impl_->prevXMin = impl_->origXMin;
@@ -384,10 +384,10 @@ void QSplotWidget::keyReleaseEvent(QKeyEvent* event) {
 }
 
 void QSplotWidget::emitRangeChangedIfNeeded() {
-  double xMin = impl_->plotArea->xScaleMap().dataMin();
-  double xMax = impl_->plotArea->xScaleMap().dataMax();
-  double yMin = impl_->plotArea->yScaleMap().dataMin();
-  double yMax = impl_->plotArea->yScaleMap().dataMax();
+  double xMin = impl_->plotArea->xScaleMap().dataRange().min;
+  double xMax = impl_->plotArea->xScaleMap().dataRange().max;
+  double yMin = impl_->plotArea->yScaleMap().dataRange().min;
+  double yMax = impl_->plotArea->yScaleMap().dataRange().max;
 
   constexpr double epsilon = 1e-12;
   if (std::abs(xMin - impl_->prevXMin) > epsilon || std::abs(xMax - impl_->prevXMax) > epsilon ||

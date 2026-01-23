@@ -68,7 +68,7 @@ const splot::Color kCurveColors[5] = {
 
 void renderTestPattern(int canvas_width, int canvas_height) {
   g_state.plot_area.setCanvasSize(canvas_width, canvas_height);
-  g_state.plot_area.setMargins(100, 100, 80, 80);
+  g_state.plot_area.setMargins(splot::Margins{ 100, 100, 80, 80 });
   g_state.plot_area.setXRange(splot::RangeD(0.0, 100.0));
   g_state.plot_area.setYRange(splot::RangeD(-50.0, 50.0));
 
@@ -90,14 +90,16 @@ void renderTestPattern(int canvas_width, int canvas_height) {
 
   // Border
   splot::Color border_color = splot::Color::rgb(0.5F, 0.5F, 0.5F);
-  g_state.line_renderer.addSegment(toNdcX(left), toNdcY(top), toNdcX(right), toNdcY(top),
-                                   border_color, 2.0F);
-  g_state.line_renderer.addSegment(toNdcX(right), toNdcY(top), toNdcX(right), toNdcY(bottom),
-                                   border_color, 2.0F);
-  g_state.line_renderer.addSegment(toNdcX(right), toNdcY(bottom), toNdcX(left), toNdcY(bottom),
-                                   border_color, 2.0F);
-  g_state.line_renderer.addSegment(toNdcX(left), toNdcY(bottom), toNdcX(left), toNdcY(top),
-                                   border_color, 2.0F);
+  g_state.line_renderer.addSegment(splot::Point2F(toNdcX(left), toNdcY(top)),
+                                   splot::Point2F(toNdcX(right), toNdcY(top)), border_color, 2.0F);
+  g_state.line_renderer.addSegment(splot::Point2F(toNdcX(right), toNdcY(top)),
+                                   splot::Point2F(toNdcX(right), toNdcY(bottom)), border_color,
+                                   2.0F);
+  g_state.line_renderer.addSegment(splot::Point2F(toNdcX(right), toNdcY(bottom)),
+                                   splot::Point2F(toNdcX(left), toNdcY(bottom)), border_color,
+                                   2.0F);
+  g_state.line_renderer.addSegment(splot::Point2F(toNdcX(left), toNdcY(bottom)),
+                                   splot::Point2F(toNdcX(left), toNdcY(top)), border_color, 2.0F);
 
   g_state.line_renderer.draw(canvas_width, canvas_height);
   g_state.marker_renderer.draw(canvas_width, canvas_height);

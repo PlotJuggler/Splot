@@ -74,8 +74,8 @@ public:
       ndc_points[i * 2 + 1] = pixelToNdcY(py, fb_height);
     }
 
-    line_renderer.addLineStrip(ndc_points.data(), static_cast<uint32_t>(count), attrs.r, attrs.g,
-                               attrs.b, attrs.alpha, attrs.line_width);
+    line_renderer.addLineStrip(ndc_points.data(), static_cast<uint32_t>(count), attrs.color,
+                               attrs.line_width);
   }
 
 private:
@@ -142,8 +142,8 @@ private:
 
     if (m4_ndc_points_.size() >= 4) {
       line_renderer.addLineStrip(m4_ndc_points_.data(),
-                                 static_cast<uint32_t>(m4_ndc_points_.size() / 2), attrs.r, attrs.g,
-                                 attrs.b, attrs.alpha, attrs.line_width);
+                                 static_cast<uint32_t>(m4_ndc_points_.size() / 2), attrs.color,
+                                 attrs.line_width);
     }
   }
 };
@@ -175,8 +175,8 @@ public:
       const float ndc_x = pixelToNdcX(px, fb_width);
       const float ndc_y = pixelToNdcY(py, fb_height);
 
-      marker_renderer.addMarker(ndc_x, ndc_y, attrs.marker_size, attrs.r, attrs.g, attrs.b,
-                                attrs.alpha, attrs.marker_shape);
+      marker_renderer.addMarker(Point2F(ndc_x, ndc_y), attrs.marker_size, attrs.color,
+                                attrs.marker_shape);
     }
   }
 };
@@ -230,12 +230,12 @@ public:
       const float ndc_y1 = pixelToNdcY(plot_area.dataToPixelY(p1.y), fb_height);
 
       // Horizontal segment at y0
-      line_renderer.addSegment(ndc_x0, ndc_y0, ndc_x1, ndc_y0, attrs.r, attrs.g, attrs.b,
-                               attrs.alpha, attrs.line_width);
+      line_renderer.addSegment(Point2F(ndc_x0, ndc_y0), Point2F(ndc_x1, ndc_y0), attrs.color,
+                               attrs.line_width);
 
       // Vertical segment at x1
-      line_renderer.addSegment(ndc_x1, ndc_y0, ndc_x1, ndc_y1, attrs.r, attrs.g, attrs.b,
-                               attrs.alpha, attrs.line_width);
+      line_renderer.addSegment(Point2F(ndc_x1, ndc_y0), Point2F(ndc_x1, ndc_y1), attrs.color,
+                               attrs.line_width);
     }
   }
 };
@@ -268,12 +268,12 @@ public:
       const float ndc_y1 = pixelToNdcY(plot_area.dataToPixelY(p1.y), fb_height);
 
       // Vertical segment at x0
-      line_renderer.addSegment(ndc_x0, ndc_y0, ndc_x0, ndc_y1, attrs.r, attrs.g, attrs.b,
-                               attrs.alpha, attrs.line_width);
+      line_renderer.addSegment(Point2F(ndc_x0, ndc_y0), Point2F(ndc_x0, ndc_y1), attrs.color,
+                               attrs.line_width);
 
       // Horizontal segment at y1
-      line_renderer.addSegment(ndc_x0, ndc_y1, ndc_x1, ndc_y1, attrs.r, attrs.g, attrs.b,
-                               attrs.alpha, attrs.line_width);
+      line_renderer.addSegment(Point2F(ndc_x0, ndc_y1), Point2F(ndc_x1, ndc_y1), attrs.color,
+                               attrs.line_width);
     }
   }
 };
@@ -305,8 +305,8 @@ public:
       const float ndc_x = pixelToNdcX(plot_area.dataToPixelX(pt.x), fb_width);
       const float ndc_y_data = pixelToNdcY(plot_area.dataToPixelY(pt.y), fb_height);
 
-      line_renderer.addSegment(ndc_x, ndc_y_base, ndc_x, ndc_y_data, attrs.r, attrs.g, attrs.b,
-                               attrs.alpha, attrs.line_width);
+      line_renderer.addSegment(Point2F(ndc_x, ndc_y_base), Point2F(ndc_x, ndc_y_data), attrs.color,
+                               attrs.line_width);
     }
   }
 };

@@ -60,7 +60,7 @@ TestState g_state;
 
 void renderTestPattern(int canvas_width, int canvas_height) {
   g_state.plot_area.setCanvasSize(canvas_width, canvas_height);
-  g_state.plot_area.setMargins(150, 150, 100, 100);
+  g_state.plot_area.setMargins(splot::Margins{ 150, 150, 100, 100 });
   g_state.plot_area.setXRange(splot::RangeD(0.0, 100.0));
   g_state.plot_area.setYRange(splot::RangeD(0.0, 100.0));
 
@@ -81,29 +81,33 @@ void renderTestPattern(int canvas_width, int canvas_height) {
 
   // Border
   splot::Color border_color = splot::Color::rgb(0.5F, 0.5F, 0.5F);
-  g_state.line_renderer.addSegment(toNdcX(left), toNdcY(top), toNdcX(right), toNdcY(top),
-                                   border_color, 2.0F);
-  g_state.line_renderer.addSegment(toNdcX(right), toNdcY(top), toNdcX(right), toNdcY(bottom),
-                                   border_color, 2.0F);
-  g_state.line_renderer.addSegment(toNdcX(right), toNdcY(bottom), toNdcX(left), toNdcY(bottom),
-                                   border_color, 2.0F);
-  g_state.line_renderer.addSegment(toNdcX(left), toNdcY(bottom), toNdcX(left), toNdcY(top),
-                                   border_color, 2.0F);
+  g_state.line_renderer.addSegment(splot::Point2F(toNdcX(left), toNdcY(top)),
+                                   splot::Point2F(toNdcX(right), toNdcY(top)), border_color, 2.0F);
+  g_state.line_renderer.addSegment(splot::Point2F(toNdcX(right), toNdcY(top)),
+                                   splot::Point2F(toNdcX(right), toNdcY(bottom)), border_color,
+                                   2.0F);
+  g_state.line_renderer.addSegment(splot::Point2F(toNdcX(right), toNdcY(bottom)),
+                                   splot::Point2F(toNdcX(left), toNdcY(bottom)), border_color,
+                                   2.0F);
+  g_state.line_renderer.addSegment(splot::Point2F(toNdcX(left), toNdcY(bottom)),
+                                   splot::Point2F(toNdcX(left), toNdcY(top)), border_color, 2.0F);
 
   // Draw reference crosshairs at text anchor points
   splot::Color cross_color = splot::Color::rgb(0.8F, 0.2F, 0.2F);
   for (const auto& text : g_state.texts) {
     // Convert data coords to pixel coords
-    double data_x = text->x();
-    double data_y = text->y();
+    double data_x = text->position().x;
+    double data_y = text->position().y;
     auto px = static_cast<float>(g_state.plot_area.xScaleMap().transform(data_x));
     auto py = static_cast<float>(g_state.plot_area.yScaleMap().transform(data_y));
 
     float cross_size = 8.0F;
-    g_state.line_renderer.addSegment(toNdcX(px - cross_size), toNdcY(py), toNdcX(px + cross_size),
-                                     toNdcY(py), cross_color, 1.0F);
-    g_state.line_renderer.addSegment(toNdcX(px), toNdcY(py - cross_size), toNdcX(px),
-                                     toNdcY(py + cross_size), cross_color, 1.0F);
+    g_state.line_renderer.addSegment(splot::Point2F(toNdcX(px - cross_size), toNdcY(py)),
+                                     splot::Point2F(toNdcX(px + cross_size), toNdcY(py)),
+                                     cross_color, 1.0F);
+    g_state.line_renderer.addSegment(splot::Point2F(toNdcX(px), toNdcY(py - cross_size)),
+                                     splot::Point2F(toNdcX(px), toNdcY(py + cross_size)),
+                                     cross_color, 1.0F);
   }
 
   g_state.line_renderer.draw(canvas_width, canvas_height);
@@ -134,7 +138,7 @@ void init() {
   // Create text annotations testing different alignments and baselines
   // Row 1: Alignment tests (LEFT, CENTER, RIGHT) - all at MIDDLE baseline
   {
-    auto t = std::make_unique<splot::PlotText>(20.0, 80.0, "LEFT Align");
+    auto t = std::make_unique<splot::PlotText>(splot::Point2D(20.0, 80.0), "LEFT Align");
     t->setAlign(splot::TextAlign::LEFT);
     t->setBaseline(splot::TextBaseline::MIDDLE);
     t->setFontSize(20.0F);
@@ -142,7 +146,7 @@ void init() {
     g_state.texts.push_back(std::move(t));
   }
   {
-    auto t = std::make_unique<splot::PlotText>(50.0, 80.0, "CENTER Align");
+    auto t = std::make_unique<splot::PlotText>(splot::Point2D(50.0, 80.0), "CENTER Align");
     t->setAlign(splot::TextAlign::CENTER);
     t->setBaseline(splot::TextBaseline::MIDDLE);
     t->setFontSize(20.0F);
@@ -150,7 +154,7 @@ void init() {
     g_state.texts.push_back(std::move(t));
   }
   {
-    auto t = std::make_unique<splot::PlotText>(80.0, 80.0, "RIGHT Align");
+    auto t = std::make_unique<splot::PlotText>(splot::Point2D(80.0, 80.0), "RIGHT Align");
     t->setAlign(splot::TextAlign::RIGHT);
     t->setBaseline(splot::TextBaseline::MIDDLE);
     t->setFontSize(20.0F);
@@ -160,7 +164,7 @@ void init() {
 
   // Row 2: Baseline tests (TOP, MIDDLE, BOTTOM) - all at CENTER alignment
   {
-    auto t = std::make_unique<splot::PlotText>(20.0, 55.0, "TOP Baseline");
+    auto t = std::make_unique<splot::PlotText>(splot::Point2D(20.0, 55.0), "TOP Baseline");
     t->setAlign(splot::TextAlign::CENTER);
     t->setBaseline(splot::TextBaseline::TOP);
     t->setFontSize(18.0F);
@@ -168,7 +172,7 @@ void init() {
     g_state.texts.push_back(std::move(t));
   }
   {
-    auto t = std::make_unique<splot::PlotText>(50.0, 55.0, "MIDDLE Baseline");
+    auto t = std::make_unique<splot::PlotText>(splot::Point2D(50.0, 55.0), "MIDDLE Baseline");
     t->setAlign(splot::TextAlign::CENTER);
     t->setBaseline(splot::TextBaseline::MIDDLE);
     t->setFontSize(18.0F);
@@ -176,7 +180,7 @@ void init() {
     g_state.texts.push_back(std::move(t));
   }
   {
-    auto t = std::make_unique<splot::PlotText>(80.0, 55.0, "BOTTOM Baseline");
+    auto t = std::make_unique<splot::PlotText>(splot::Point2D(80.0, 55.0), "BOTTOM Baseline");
     t->setAlign(splot::TextAlign::CENTER);
     t->setBaseline(splot::TextBaseline::BOTTOM);
     t->setFontSize(18.0F);
@@ -186,7 +190,7 @@ void init() {
 
   // Row 3: Font size tests
   {
-    auto t = std::make_unique<splot::PlotText>(20.0, 35.0, "12px");
+    auto t = std::make_unique<splot::PlotText>(splot::Point2D(20.0, 35.0), "12px");
     t->setAlign(splot::TextAlign::CENTER);
     t->setBaseline(splot::TextBaseline::MIDDLE);
     t->setFontSize(12.0F);
@@ -194,7 +198,7 @@ void init() {
     g_state.texts.push_back(std::move(t));
   }
   {
-    auto t = std::make_unique<splot::PlotText>(40.0, 35.0, "18px");
+    auto t = std::make_unique<splot::PlotText>(splot::Point2D(40.0, 35.0), "18px");
     t->setAlign(splot::TextAlign::CENTER);
     t->setBaseline(splot::TextBaseline::MIDDLE);
     t->setFontSize(18.0F);
@@ -202,7 +206,7 @@ void init() {
     g_state.texts.push_back(std::move(t));
   }
   {
-    auto t = std::make_unique<splot::PlotText>(60.0, 35.0, "24px");
+    auto t = std::make_unique<splot::PlotText>(splot::Point2D(60.0, 35.0), "24px");
     t->setAlign(splot::TextAlign::CENTER);
     t->setBaseline(splot::TextBaseline::MIDDLE);
     t->setFontSize(24.0F);
@@ -210,7 +214,7 @@ void init() {
     g_state.texts.push_back(std::move(t));
   }
   {
-    auto t = std::make_unique<splot::PlotText>(80.0, 35.0, "32px");
+    auto t = std::make_unique<splot::PlotText>(splot::Point2D(80.0, 35.0), "32px");
     t->setAlign(splot::TextAlign::CENTER);
     t->setBaseline(splot::TextBaseline::MIDDLE);
     t->setFontSize(32.0F);
@@ -220,7 +224,7 @@ void init() {
 
   // Row 4: Background box tests
   {
-    auto t = std::make_unique<splot::PlotText>(25.0, 15.0, "No Background");
+    auto t = std::make_unique<splot::PlotText>(splot::Point2D(25.0, 15.0), "No Background");
     t->setAlign(splot::TextAlign::CENTER);
     t->setBaseline(splot::TextBaseline::MIDDLE);
     t->setFontSize(16.0F);
@@ -229,7 +233,7 @@ void init() {
     g_state.texts.push_back(std::move(t));
   }
   {
-    auto t = std::make_unique<splot::PlotText>(55.0, 15.0, "Gray BG");
+    auto t = std::make_unique<splot::PlotText>(splot::Point2D(55.0, 15.0), "Gray BG");
     t->setAlign(splot::TextAlign::CENTER);
     t->setBaseline(splot::TextBaseline::MIDDLE);
     t->setFontSize(16.0F);
@@ -240,7 +244,7 @@ void init() {
     g_state.texts.push_back(std::move(t));
   }
   {
-    auto t = std::make_unique<splot::PlotText>(82.0, 15.0, "Yellow BG");
+    auto t = std::make_unique<splot::PlotText>(splot::Point2D(82.0, 15.0), "Yellow BG");
     t->setAlign(splot::TextAlign::CENTER);
     t->setBaseline(splot::TextBaseline::MIDDLE);
     t->setFontSize(16.0F);

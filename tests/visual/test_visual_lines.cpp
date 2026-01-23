@@ -79,9 +79,10 @@ void renderTestPattern(int canvas_width, int canvas_height) {
       float y = y_base + static_cast<float>(w) * spacing;
       float width = static_cast<float>(w);
 
-      g_state.line_renderer.addSegment(toNdcX(x_start, canvas_width), toNdcY(y, canvas_height),
-                                       toNdcX(x_end, canvas_width), toNdcY(y, canvas_height),
-                                       splot::Color::rgb(0.2F, 0.4F, 0.8F), width);
+      g_state.line_renderer.addSegment(
+          splot::Point2F(toNdcX(x_start, canvas_width), toNdcY(y, canvas_height)),
+          splot::Point2F(toNdcX(x_end, canvas_width), toNdcY(y, canvas_height)),
+          splot::Color::rgb(0.2F, 0.4F, 0.8F), width);
     }
   }
 
@@ -96,30 +97,34 @@ void renderTestPattern(int canvas_width, int canvas_height) {
     // No cap
     float y = y_base + spacing;
     g_state.line_renderer.setLineCap(splot::LineCap::NoCap);
-    g_state.line_renderer.addSegment(toNdcX(x_start, canvas_width), toNdcY(y, canvas_height),
-                                     toNdcX(x_end, canvas_width), toNdcY(y, canvas_height),
-                                     splot::Color::rgb(0.8F, 0.2F, 0.2F), line_width);
+    g_state.line_renderer.addSegment(
+        splot::Point2F(toNdcX(x_start, canvas_width), toNdcY(y, canvas_height)),
+        splot::Point2F(toNdcX(x_end, canvas_width), toNdcY(y, canvas_height)),
+        splot::Color::rgb(0.8F, 0.2F, 0.2F), line_width);
 
     // Round cap
     y = y_base + 2.0F * spacing;
     g_state.line_renderer.setLineCap(splot::LineCap::Round);
-    g_state.line_renderer.addSegment(toNdcX(x_start, canvas_width), toNdcY(y, canvas_height),
-                                     toNdcX(x_end, canvas_width), toNdcY(y, canvas_height),
-                                     splot::Color::rgb(0.2F, 0.8F, 0.2F), line_width);
+    g_state.line_renderer.addSegment(
+        splot::Point2F(toNdcX(x_start, canvas_width), toNdcY(y, canvas_height)),
+        splot::Point2F(toNdcX(x_end, canvas_width), toNdcY(y, canvas_height)),
+        splot::Color::rgb(0.2F, 0.8F, 0.2F), line_width);
 
     // Square cap
     y = y_base + 3.0F * spacing;
     g_state.line_renderer.setLineCap(splot::LineCap::Square);
-    g_state.line_renderer.addSegment(toNdcX(x_start, canvas_width), toNdcY(y, canvas_height),
-                                     toNdcX(x_end, canvas_width), toNdcY(y, canvas_height),
-                                     splot::Color::rgb(0.8F, 0.8F, 0.2F), line_width);
+    g_state.line_renderer.addSegment(
+        splot::Point2F(toNdcX(x_start, canvas_width), toNdcY(y, canvas_height)),
+        splot::Point2F(toNdcX(x_end, canvas_width), toNdcY(y, canvas_height)),
+        splot::Color::rgb(0.8F, 0.8F, 0.2F), line_width);
 
     // Butt cap
     y = y_base + 4.0F * spacing;
     g_state.line_renderer.setLineCap(splot::LineCap::Butt);
-    g_state.line_renderer.addSegment(toNdcX(x_start, canvas_width), toNdcY(y, canvas_height),
-                                     toNdcX(x_end, canvas_width), toNdcY(y, canvas_height),
-                                     splot::Color::rgb(0.8F, 0.2F, 0.8F), line_width);
+    g_state.line_renderer.addSegment(
+        splot::Point2F(toNdcX(x_start, canvas_width), toNdcY(y, canvas_height)),
+        splot::Point2F(toNdcX(x_end, canvas_width), toNdcY(y, canvas_height)),
+        splot::Color::rgb(0.8F, 0.2F, 0.8F), line_width);
 
     // Reset to default
     g_state.line_renderer.setLineCap(splot::LineCap::Round);
@@ -144,9 +149,10 @@ void renderTestPattern(int canvas_width, int canvas_height) {
 
     for (size_t i = 0; i < 6; ++i) {
       float y = y_base + (static_cast<float>(i) + 1.0F) * spacing;
-      g_state.line_renderer.addSegment(toNdcX(x_start, canvas_width), toNdcY(y, canvas_height),
-                                       toNdcX(x_end, canvas_width), toNdcY(y, canvas_height),
-                                       colors[i], line_width);
+      g_state.line_renderer.addSegment(
+          splot::Point2F(toNdcX(x_start, canvas_width), toNdcY(y, canvas_height)),
+          splot::Point2F(toNdcX(x_end, canvas_width), toNdcY(y, canvas_height)), colors[i],
+          line_width);
     }
   }
 
@@ -165,9 +171,10 @@ void renderTestPattern(int canvas_width, int canvas_height) {
       float x2 = x_center + radius * std::cos(angle);
       float y2 = y1 + radius * std::sin(angle);
 
-      g_state.line_renderer.addSegment(toNdcX(x1, canvas_width), toNdcY(y1, canvas_height),
-                                       toNdcX(x2, canvas_width), toNdcY(y2, canvas_height),
-                                       splot::Color::rgb(0.3F, 0.3F, 0.3F), line_width);
+      g_state.line_renderer.addSegment(
+          splot::Point2F(toNdcX(x1, canvas_width), toNdcY(y1, canvas_height)),
+          splot::Point2F(toNdcX(x2, canvas_width), toNdcY(y2, canvas_height)),
+          splot::Color::rgb(0.3F, 0.3F, 0.3F), line_width);
     }
   }
 

@@ -16,8 +16,7 @@ namespace splot {
 
 struct PlotMarker::Impl {
   MarkerType type = MarkerType::POINT;
-  double data_x = 0.0;
-  double data_y = 0.0;
+  Point2D position;
 
   // Point properties
   MarkerShape shape = MarkerShape::Circle;
@@ -75,8 +74,8 @@ struct PlotMarker::Impl {
       float ey = py0 + ny * dash_end;
 
       // Convert pixel coords to NDC for the line renderer
-      lr.addSegment(px_to_ndc_x(sx), px_to_ndc_y(sy), px_to_ndc_x(ex), px_to_ndc_y(ey), color.r,
-                    color.g, color.b, color.a, line_width);
+      lr.addSegment(Point2F(px_to_ndc_x(sx), px_to_ndc_y(sy)),
+                    Point2F(px_to_ndc_x(ex), px_to_ndc_y(ey)), color, line_width);
       pos += pattern_len;
     }
   }
@@ -93,8 +92,8 @@ struct PlotMarker::Impl {
 
     switch (line_style) {
       case LineStyle::SOLID:
-        lr.addSegment(px_to_ndc_x(px0), px_to_ndc_y(py0), px_to_ndc_x(px1), px_to_ndc_y(py1),
-                      color.r, color.g, color.b, color.a, line_width);
+        lr.addSegment(Point2F(px_to_ndc_x(px0), px_to_ndc_y(py0)),
+                      Point2F(px_to_ndc_x(px1), px_to_ndc_y(py1)), color, line_width);
         break;
       case LineStyle::DASHED:
         addDashedLinePixels(lr, px0, py0, px1, py1, DASH_LENGTH, DASH_GAP, canvas_width,
@@ -108,10 +107,9 @@ struct PlotMarker::Impl {
   }
 };
 
-PlotMarker::PlotMarker(MarkerType type, double x, double y) : impl_(std::make_unique<Impl>()) {
+PlotMarker::PlotMarker(MarkerType type, Point2D position) : impl_(std::make_unique<Impl>()) {
   impl_->type = type;
-  impl_->data_x = x;
-  impl_->data_y = y;
+  impl_->position = position;
 }
 
 PlotMarker::~PlotMarker() = default;
@@ -123,17 +121,12 @@ MarkerType PlotMarker::type() const {
   return impl_->type;
 }
 
-void PlotMarker::setPosition(double x, double y) {
-  impl_->data_x = x;
-  impl_->data_y = y;
+void PlotMarker::setPosition(Point2D position) {
+  impl_->position = position;
 }
 
-double PlotMarker::x() const {
-  return impl_->data_x;
-}
-
-double PlotMarker::y() const {
-  return impl_->data_y;
+Point2D PlotMarker::position() const {
+  return impl_->position;
 }
 
 void PlotMarker::setShape(MarkerShape shape) {
@@ -215,8 +208,8 @@ void PlotMarker::render(LineRenderer& lines, MarkerRenderer& markers, const Plot
   switch (impl_->type) {
     case MarkerType::POINT: {
       // Convert data to pixel coordinates
-      auto px = static_cast<float>(area.dataToPixelX(impl_->data_x));
-      auto py = static_cast<float>(area.dataToPixelY(impl_->data_y));
+      auto px = static_cast<float>(area.dataToPixelX(impl_->position.x));
+      auto py = static_cast<float>(area.dataToPixelY(impl_->position.y));
 
       // Check if within plot area
       if (px < left || px > right || py < top || py > bottom) {
@@ -226,13 +219,13 @@ void PlotMarker::render(LineRenderer& lines, MarkerRenderer& markers, const Plot
       // Convert to NDC and add marker
       float ndc_x = px_to_ndc_x(px);
       float ndc_y = px_to_ndc_y(py);
-      markers.addMarker(ndc_x, ndc_y, impl_->marker_size, impl_->color, impl_->shape);
+      markers.addMarker(Point2F(ndc_x, ndc_y), impl_->marker_size, impl_->color, impl_->shape);
       break;
     }
 
     case MarkerType::HLINE: {
       // Convert Y data to pixel
-      auto py = static_cast<float>(area.dataToPixelY(impl_->data_y));
+      auto py = static_cast<float>(area.dataToPixelY(impl_->position.y));
 
       // Check if within vertical bounds
       if (py < top || py > bottom) {
@@ -246,7 +239,7 @@ void PlotMarker::render(LineRenderer& lines, MarkerRenderer& markers, const Plot
 
     case MarkerType::VLINE: {
       // Convert X data to pixel
-      auto px = static_cast<float>(area.dataToPixelX(impl_->data_x));
+      auto px = static_cast<float>(area.dataToPixelX(impl_->position.x));
 
       // Check if within horizontal bounds
       if (px < left || px > right) {

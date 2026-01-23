@@ -776,38 +776,29 @@ void LineRenderer::beginBatch() {
 }
 
 void LineRenderer::addSegment(const LineSegment& segment) {
-  impl_->addSegmentInternal(segment.x0, segment.y0, segment.x1, segment.y1, segment.r, segment.g,
-                            segment.b, segment.a, segment.width);
+  impl_->addSegmentInternal(segment.start.x, segment.start.y, segment.end.x, segment.end.y,
+                            segment.color.r, segment.color.g, segment.color.b, segment.color.a,
+                            segment.width);
 }
 
-void LineRenderer::addSegment(float x0, float y0, float x1, float y1, float r, float g, float b,
-                              float a, float width) {
-  impl_->addSegmentInternal(x0, y0, x1, y1, r, g, b, a, width);
+void LineRenderer::addSegment(Point2F start, Point2F end, const Color& color, float width) {
+  impl_->addSegmentInternal(start.x, start.y, end.x, end.y, color.r, color.g, color.b, color.a,
+                            width);
 }
 
-void LineRenderer::addLineStrip(const float* points, uint32_t pointCount, float r, float g, float b,
-                                float a, float width) {
-  if (pointCount < 2) {
+void LineRenderer::addLineStrip(const float* points, uint32_t point_count, const Color& color,
+                                float width) {
+  if (point_count < 2) {
     return;
   }
 
-  for (uint32_t i = 0; i < pointCount - 1; ++i) {
+  for (uint32_t i = 0; i < point_count - 1; ++i) {
     float x0 = points[i * 2];
     float y0 = points[i * 2 + 1];
     float x1 = points[(i + 1) * 2];
     float y1 = points[(i + 1) * 2 + 1];
-    impl_->addSegmentInternal(x0, y0, x1, y1, r, g, b, a, width);
+    impl_->addSegmentInternal(x0, y0, x1, y1, color.r, color.g, color.b, color.a, width);
   }
-}
-
-void LineRenderer::addSegment(float x0, float y0, float x1, float y1, const Color& color,
-                              float width) {
-  impl_->addSegmentInternal(x0, y0, x1, y1, color.r, color.g, color.b, color.a, width);
-}
-
-void LineRenderer::addLineStrip(const float* points, uint32_t pointCount, const Color& color,
-                                float width) {
-  addLineStrip(points, pointCount, color.r, color.g, color.b, color.a, width);
 }
 
 void LineRenderer::draw(int canvas_width, int canvas_height) {

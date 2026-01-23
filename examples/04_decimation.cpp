@@ -23,6 +23,8 @@
 #include "sokol_log.h"
 #include "sokol_time.h"
 
+#include "splot/color.h"
+#include "splot/point.h"
 #include "splot/renderer.h"
 #include "splot/line_renderer.h"
 #include "splot/m4_decimation.h"
@@ -197,7 +199,7 @@ void generateSquareBatch(FifoSeries& s, size_t count) {
 // Rendering
 // =============================================================================
 
-void renderFifoSeries(const FifoSeries& fifo, int fb_width, float r, float g, float b,
+void renderFifoSeries(const FifoSeries& fifo, int fb_width, const splot::Color& color,
                       float y_offset) {
   if (fifo.size() == 0) {
     return;
@@ -235,7 +237,7 @@ void renderFifoSeries(const FifoSeries& fifo, int fb_width, float r, float g, fl
         // Draw within-column path: first -> min -> max -> last
         float col_pts[8] = { sx_first, col.first + y_offset, sx_first, col.min + y_offset,
                              sx_last,  col.max + y_offset,   sx_last,  col.last + y_offset };
-        line_renderer.addLineStrip(col_pts, 4, r, g, b, 1.0F, LINE_WIDTH);
+        line_renderer.addLineStrip(col_pts, 4, color, LINE_WIDTH);
 
         // Connect to next column: last of this -> first of next
         if (i + 1 < lines.size()) {
@@ -244,7 +246,7 @@ void renderFifoSeries(const FifoSeries& fifo, int fb_width, float r, float g, fl
           float sx_next = -0.95F + norm_next_x * 1.9F;
 
           float conn[4] = { sx_last, col.last + y_offset, sx_next, next_col.first + y_offset };
-          line_renderer.addLineStrip(conn, 2, r, g, b, 1.0F, LINE_WIDTH);
+          line_renderer.addLineStrip(conn, 2, color, LINE_WIDTH);
         }
       }
       return;
@@ -259,7 +261,7 @@ void renderFifoSeries(const FifoSeries& fifo, int fb_width, float r, float g, fl
     float sx1 = -0.95F + norm_x1 * 1.9F;
 
     float seg[4] = { sx0, y_vec[i] + y_offset, sx1, y_vec[i + 1] + y_offset };
-    line_renderer.addLineStrip(seg, 2, r, g, b, 1.0F, LINE_WIDTH);
+    line_renderer.addLineStrip(seg, 2, color, LINE_WIDTH);
   }
 }
 
@@ -356,10 +358,14 @@ void frame() {
   line_renderer.beginBatch();
 
   // Render all 4 FIFO series at different Y offsets
-  renderFifoSeries(series_smooth, fb_width, 0.3F, 0.9F, 0.3F, 0.6F);       // Green, top
-  renderFifoSeries(series_noisy, fb_width, 0.9F, 0.9F, 0.3F, 0.2F);        // Yellow, upper
-  renderFifoSeries(series_multi_freq, fb_width, 0.3F, 0.9F, 0.9F, -0.2F);  // Cyan, lower
-  renderFifoSeries(series_square, fb_width, 0.9F, 0.3F, 0.9F, -0.6F);      // Magenta, bottom
+  renderFifoSeries(series_smooth, fb_width, splot::Color::rgb(0.3F, 0.9F, 0.3F),
+                   0.6F);  // Green, top
+  renderFifoSeries(series_noisy, fb_width, splot::Color::rgb(0.9F, 0.9F, 0.3F),
+                   0.2F);  // Yellow, upper
+  renderFifoSeries(series_multi_freq, fb_width, splot::Color::rgb(0.3F, 0.9F, 0.9F),
+                   -0.2F);  // Cyan, lower
+  renderFifoSeries(series_square, fb_width, splot::Color::rgb(0.9F, 0.3F, 0.9F),
+                   -0.6F);  // Magenta, bottom
 
   line_renderer.draw(fb_width, fb_height);
 

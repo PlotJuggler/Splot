@@ -23,7 +23,9 @@
 #include "sokol_glue.h"
 #include "sokol_log.h"
 
+#include "splot/color.h"
 #include "splot/marker_renderer.h"
+#include "splot/point.h"
 #include "splot/screenshot.h"
 
 struct AppState {
@@ -76,9 +78,9 @@ static void frame() {
   splot::MarkerShape shape = shapes[state.shape_index];
 
   // Single marker at center, 64px size
-  state.marker_renderer.addMarker(0.0f, 0.0f,              // Center in NDC
-                                  64.0f,                   // Size in pixels
-                                  1.0f, 0.0f, 0.0f, 1.0f,  // Red
+  state.marker_renderer.addMarker(splot::Point2F(0.0f, 0.0f),           // Center in NDC
+                                  64.0f,                                // Size in pixels
+                                  splot::Color::rgb(1.0f, 0.0f, 0.0f),  // Red
                                   shape);
 
   state.marker_renderer.draw(width, height);

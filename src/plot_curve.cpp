@@ -81,27 +81,19 @@ CurveStyleType PlotCurve::style() const {
 }
 
 void PlotCurve::setColor(const Color& color) {
-  impl_->attrs.r = color.r;
-  impl_->attrs.g = color.g;
-  impl_->attrs.b = color.b;
-  impl_->attrs.alpha = color.a;
+  impl_->attrs.color = color;
 }
 
 void PlotCurve::setColor(float r, float g, float b) {
-  impl_->attrs.r = r;
-  impl_->attrs.g = g;
-  impl_->attrs.b = b;
+  impl_->attrs.color = Color::rgb(r, g, b);
 }
 
 void PlotCurve::setColor(float r, float g, float b, float a) {
-  impl_->attrs.r = r;
-  impl_->attrs.g = g;
-  impl_->attrs.b = b;
-  impl_->attrs.alpha = a;
+  impl_->attrs.color = Color::rgba(r, g, b, a);
 }
 
 Color PlotCurve::color() const {
-  return Color::rgba(impl_->attrs.r, impl_->attrs.g, impl_->attrs.b, impl_->attrs.alpha);
+  return impl_->attrs.color;
 }
 
 void PlotCurve::setLineWidth(float width) {
@@ -152,8 +144,8 @@ void PlotCurve::render(const PlotArea& area, LineRenderer& line_renderer,
   if (impl_->shouldDecimate(area)) {
     impl_->ensureCache();
 
-    RangeF x_range(static_cast<float>(area.xScaleMap().dataMin()),
-                   static_cast<float>(area.xScaleMap().dataMax()));
+    RangeF x_range(static_cast<float>(area.xScaleMap().dataRange().min),
+                   static_cast<float>(area.xScaleMap().dataRange().max));
     const size_t pixel_count = static_cast<size_t>(area.width());
 
     m4_lines = computeM4Lines(impl_->x_cache.data(), impl_->y_cache.data(), impl_->x_cache.size(),

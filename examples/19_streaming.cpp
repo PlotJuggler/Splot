@@ -23,6 +23,7 @@
 #include "sokol_log.h"
 #include "sokol_time.h"
 
+#include "splot/point.h"
 #include "splot/renderer.h"
 #include "splot/line_renderer.h"
 #include "splot/m4_decimation.h"
@@ -114,9 +115,10 @@ void renderCurve(int fb_width, int fb_height) {
 
         // Vertical segment (min to max)
         float px_mid = (px_first + px_last) * 0.5F;
-        line_renderer.addSegment(pixelToNdcX(px_mid, fb_width), pixelToNdcY(py_min, fb_height),
-                                 pixelToNdcX(px_mid, fb_width), pixelToNdcY(py_max, fb_height),
-                                 color, LINE_WIDTH);
+        line_renderer.addSegment(
+            splot::Point2F(pixelToNdcX(px_mid, fb_width), pixelToNdcY(py_min, fb_height)),
+            splot::Point2F(pixelToNdcX(px_mid, fb_width), pixelToNdcY(py_max, fb_height)), color,
+            LINE_WIDTH);
 
         // Connect to next column using last of current -> first of next
         if (i + 1 < m4_lines.size()) {
@@ -127,9 +129,11 @@ void renderCurve(int fb_width, int fb_height) {
           auto next_py_first =
               static_cast<float>(plot_area.dataToPixelY(static_cast<double>(next_line.first)));
 
-          line_renderer.addSegment(pixelToNdcX(px_last, fb_width), pixelToNdcY(py_last, fb_height),
-                                   pixelToNdcX(next_px_first, fb_width),
-                                   pixelToNdcY(next_py_first, fb_height), color, LINE_WIDTH);
+          line_renderer.addSegment(
+              splot::Point2F(pixelToNdcX(px_last, fb_width), pixelToNdcY(py_last, fb_height)),
+              splot::Point2F(pixelToNdcX(next_px_first, fb_width),
+                             pixelToNdcY(next_py_first, fb_height)),
+              color, LINE_WIDTH);
         }
       }
       return;
@@ -149,9 +153,9 @@ void renderCurve(int fb_width, int fb_height) {
     auto px1 = static_cast<float>(plot_area.dataToPixelX(static_cast<double>(x_data[i + 1])));
     auto py1 = static_cast<float>(plot_area.dataToPixelY(static_cast<double>(y_data[i + 1])));
 
-    line_renderer.addSegment(pixelToNdcX(px0, fb_width), pixelToNdcY(py0, fb_height),
-                             pixelToNdcX(px1, fb_width), pixelToNdcY(py1, fb_height), color,
-                             LINE_WIDTH);
+    line_renderer.addSegment(
+        splot::Point2F(pixelToNdcX(px0, fb_width), pixelToNdcY(py0, fb_height)),
+        splot::Point2F(pixelToNdcX(px1, fb_width), pixelToNdcY(py1, fb_height)), color, LINE_WIDTH);
   }
 }
 
@@ -208,7 +212,7 @@ void init() {
   line_renderer.init();
   renderer.setClearColor(splot::Color::fromHex("#1a1a26"));
 
-  plot_area.setMargins(60, 20, 20, 40);
+  plot_area.setMargins(splot::Margins{ 60, 20, 20, 40 });
 
   last_time = stm_now();
 

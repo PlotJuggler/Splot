@@ -24,6 +24,8 @@
 #include "sokol_log.h"
 #include "sokol_time.h"
 
+#include "splot/color.h"
+#include "splot/point.h"
 #include "splot/renderer.h"
 #include "splot/line_renderer.h"
 #include "splot/m4_decimation.h"
@@ -126,15 +128,15 @@ void renderM4Side(int fb_width) {
       // M4 pattern: first -> min -> max -> last within column
       if (y_first != y_min) {
         float pts[4] = { screen_x, y_first, screen_x, y_min };
-        line_renderer.addLineStrip(pts, 2, 0.3F, 0.9F, 0.3F, 1.0F, LINE_WIDTH);
+        line_renderer.addLineStrip(pts, 2, splot::Color::rgb(0.3F, 0.9F, 0.3F), LINE_WIDTH);
       }
       if (y_min != y_max) {
         float pts[4] = { screen_x, y_min, screen_x, y_max };
-        line_renderer.addLineStrip(pts, 2, 0.3F, 0.9F, 0.3F, 1.0F, LINE_WIDTH);
+        line_renderer.addLineStrip(pts, 2, splot::Color::rgb(0.3F, 0.9F, 0.3F), LINE_WIDTH);
       }
       if (y_max != y_last) {
         float pts[4] = { screen_x, y_max, screen_x, y_last };
-        line_renderer.addLineStrip(pts, 2, 0.3F, 0.9F, 0.3F, 1.0F, LINE_WIDTH);
+        line_renderer.addLineStrip(pts, 2, splot::Color::rgb(0.3F, 0.9F, 0.3F), LINE_WIDTH);
       }
 
       // Connect to next: last -> first of next
@@ -143,7 +145,7 @@ void renderM4Side(int fb_width) {
         float next_x = -0.95F + next_norm_x * 0.9F;
         float next_first = lines[i + 1].first * 0.4F;
         float conn[4] = { screen_x, y_last, next_x, next_first };
-        line_renderer.addLineStrip(conn, 2, 0.3F, 0.9F, 0.3F, 1.0F, LINE_WIDTH);
+        line_renderer.addLineStrip(conn, 2, splot::Color::rgb(0.3F, 0.9F, 0.3F), LINE_WIDTH);
       }
     }
   } else {
@@ -156,7 +158,7 @@ void renderM4Side(int fb_width) {
       float sy0 = y_data[i] * 0.4F;
       float sy1 = y_data[i + 1] * 0.4F;
       float pts[4] = { sx0, sy0, sx1, sy1 };
-      line_renderer.addLineStrip(pts, 2, 0.3F, 0.9F, 0.3F, 1.0F, LINE_WIDTH);
+      line_renderer.addLineStrip(pts, 2, splot::Color::rgba(0.3F, 0.9F, 0.3F, 1.0F), LINE_WIDTH);
     }
   }
 }
@@ -181,7 +183,7 @@ void renderRawSide(int /*fb_width*/) {
     float sy0 = y_data[i] * 0.4F;
     float sy1 = y_data[i + 1] * 0.4F;
     float pts[4] = { sx0, sy0, sx1, sy1 };
-    line_renderer.addLineStrip(pts, 2, 0.3F, 0.9F, 0.9F, 1.0F, LINE_WIDTH);
+    line_renderer.addLineStrip(pts, 2, splot::Color::rgb(0.3F, 0.9F, 0.9F), LINE_WIDTH);
   }
 }
 
@@ -228,7 +230,7 @@ void frame() {
 
   // Draw center dividing line
   float div[4] = { 0.0F, -0.95F, 0.0F, 0.95F };
-  line_renderer.addLineStrip(div, 2, 0.5F, 0.5F, 0.5F, 1.0F, LINE_WIDTH * 2.0F);
+  line_renderer.addLineStrip(div, 2, splot::Color::rgb(0.5F, 0.5F, 0.5F), LINE_WIDTH * 2.0F);
 
   line_renderer.draw(fb_width, fb_height);
 
