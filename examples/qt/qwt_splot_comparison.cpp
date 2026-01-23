@@ -43,10 +43,17 @@
 
 #include <chrono>
 #include <cmath>
+#include <cstdio>
+#include <cstdlib>
+#include <cstring>
 #include <random>
 #include <vector>
 
 namespace {
+
+// Command-line options
+bool g_verbose = false;
+size_t g_initial_points = 100000;
 
 // Shared data buffer for both plots
 std::vector<double> x_data;
@@ -329,7 +336,7 @@ private:
     if (!x_data.empty()) {
       qwt_plot_->setAxisScale(QwtPlot::xBottom, x_data.front(), x_data.back());
       qwt_plot_->setAxisScale(QwtPlot::yLeft, -2.0, 2.0);
-      splot_widget_->plotArea().setXRange(x_data.front(), x_data.back());
+      splot_widget_->plotArea().setXRange(splot::RangeD(x_data.front(), x_data.back()));
     }
   }
 
@@ -342,7 +349,11 @@ private:
   void updateFrame() {
     // Scroll the wave
     time_offset_ += 0.1;
+
+    auto gen_start = std::chrono::high_resolution_clock::now();
     generateData();
+    auto gen_end = std::chrono::high_resolution_clock::now();
+    double gen_ms = std::chrono::duration<double, std::milli>(gen_end - gen_start).count();
 
     // Update Qwt and measure time
     auto qwt_start = std::chrono::high_resolution_clock::now();
@@ -358,7 +369,7 @@ private:
     splot_widget_->repaint();
     auto splot_end = std::chrono::high_resolution_clock::now();
     double splot_ms = std::chrono::duration<double, std::milli>(splot_end - splot_start).count();
-    updateSplotFps(splot_ms);
+    updateSplotFps(splot_ms, gen_ms);
   }
 
   void updateQwtFps(double frame_ms) {
@@ -378,7 +389,7 @@ private:
         QString("Qwt: %1 ms/frame (%2 FPS)").arg(avg_ms, 0, 'f', 1).arg(fps, 0, 'f', 1));
   }
 
-  void updateSplotFps(double frame_ms) {
+  void updateSplotFps(double frame_ms, double gen_ms = 0.0) {
     splot_frame_times_.push_back(frame_ms);
     if (splot_frame_times_.size() > 30) {
       splot_frame_times_.erase(splot_frame_times_.begin());
@@ -393,6 +404,18 @@ private:
     double fps = avg_ms > 0 ? 1000.0 / avg_ms : 0;
     splot_fps_label_->setText(
         QString("Splot: %1 ms/frame (%2 FPS)").arg(avg_ms, 0, 'f', 1).arg(fps, 0, 'f', 1));
+
+    if (g_verbose) {
+      double qwt_avg = 0;
+      for (double t : qwt_frame_times_) {
+        qwt_avg += t;
+      }
+      if (!qwt_frame_times_.empty()) {
+        qwt_avg /= static_cast<double>(qwt_frame_times_.size());
+      }
+      std::printf("[frame] gen=%.2f ms  qwt=%.2f ms  splot=%.2f ms (instant: %.2f ms)\n", gen_ms,
+                  qwt_avg, avg_ms, frame_ms);
+    }
   }
 
   void updatePointsLabel() {
@@ -404,7 +427,7 @@ private:
   }
 
   // Data
-  size_t num_points_ = 100000;
+  size_t num_points_ = g_initial_points;
   double time_offset_ = 0.0;
 
   // Widgets
@@ -425,6 +448,24 @@ private:
 };
 
 int main(int argc, char* argv[]) {
+  // Parse custom arguments before Qt consumes them
+  for (int i = 1; i < argc; ++i) {
+    if (std::strcmp(argv[i], "--verbose") == 0) {
+      g_verbose = true;
+    } else if (std::strcmp(argv[i], "--points") == 0 && i + 1 < argc) {
+      g_initial_points = static_cast<size_t>(std::atol(argv[i + 1]));
+      if (g_initial_points < 1000) {
+        g_initial_points = 1000;
+      }
+      ++i;  // skip value
+    } else if (std::strcmp(argv[i], "--help") == 0) {
+      std::printf("Usage: %s [--verbose] [--points N]\n", argv[0]);
+      std::printf("  --verbose   Print per-frame timing to stdout\n");
+      std::printf("  --points N  Initial number of points (default: 100000)\n");
+      return 0;
+    }
+  }
+
   // Set OpenGL version before creating QApplication
   QSurfaceFormat format;
   format.setVersion(3, 3);
