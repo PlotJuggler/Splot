@@ -66,8 +66,9 @@ public:
     std::vector<float> ndc_points(count * 2);
 
     for (size_t i = 0; i < count; ++i) {
-      const double px = plot_area.dataToPixelX(data.xAt(i));
-      const double py = plot_area.dataToPixelY(data.yAt(i));
+      const Point2D pt = data.sample(i);
+      const double px = plot_area.dataToPixelX(pt.x);
+      const double py = plot_area.dataToPixelY(pt.y);
       ndc_points[i * 2] = pixelToNdcX(px, fb_width);
       ndc_points[i * 2 + 1] = pixelToNdcY(py, fb_height);
     }
@@ -243,8 +244,9 @@ public:
     const size_t step = (count > max_markers) ? ((count + max_markers - 1) / max_markers) : 1;
 
     for (size_t i = 0; i < count; i += step) {
-      const double px = plot_area.dataToPixelX(data.xAt(i));
-      const double py = plot_area.dataToPixelY(data.yAt(i));
+      const Point2D pt = data.sample(i);
+      const double px = plot_area.dataToPixelX(pt.x);
+      const double py = plot_area.dataToPixelY(pt.y);
       const float ndc_x = pixelToNdcX(px, fb_width);
       const float ndc_y = pixelToNdcY(py, fb_height);
 
@@ -296,15 +298,13 @@ public:
 
     // Convert to horizontal + vertical segments
     for (size_t i = 0; i < count - 1; ++i) {
-      const double x0 = data.xAt(i);
-      const double y0 = data.yAt(i);
-      const double x1 = data.xAt(i + 1);
-      const double y1 = data.yAt(i + 1);
+      const Point2D p0 = data.sample(i);
+      const Point2D p1 = data.sample(i + 1);
 
-      const float ndc_x0 = pixelToNdcX(plot_area.dataToPixelX(x0), fb_width);
-      const float ndc_y0 = pixelToNdcY(plot_area.dataToPixelY(y0), fb_height);
-      const float ndc_x1 = pixelToNdcX(plot_area.dataToPixelX(x1), fb_width);
-      const float ndc_y1 = pixelToNdcY(plot_area.dataToPixelY(y1), fb_height);
+      const float ndc_x0 = pixelToNdcX(plot_area.dataToPixelX(p0.x), fb_width);
+      const float ndc_y0 = pixelToNdcY(plot_area.dataToPixelY(p0.y), fb_height);
+      const float ndc_x1 = pixelToNdcX(plot_area.dataToPixelX(p1.x), fb_width);
+      const float ndc_y1 = pixelToNdcY(plot_area.dataToPixelY(p1.y), fb_height);
 
       // Horizontal segment at y0
       line_renderer.addSegment(ndc_x0, ndc_y0, ndc_x1, ndc_y0, attrs.r, attrs.g, attrs.b,
@@ -338,15 +338,13 @@ public:
 
     // Convert to vertical + horizontal segments
     for (size_t i = 0; i < count - 1; ++i) {
-      const double x0 = data.xAt(i);
-      const double y0 = data.yAt(i);
-      const double x1 = data.xAt(i + 1);
-      const double y1 = data.yAt(i + 1);
+      const Point2D p0 = data.sample(i);
+      const Point2D p1 = data.sample(i + 1);
 
-      const float ndc_x0 = pixelToNdcX(plot_area.dataToPixelX(x0), fb_width);
-      const float ndc_y0 = pixelToNdcY(plot_area.dataToPixelY(y0), fb_height);
-      const float ndc_x1 = pixelToNdcX(plot_area.dataToPixelX(x1), fb_width);
-      const float ndc_y1 = pixelToNdcY(plot_area.dataToPixelY(y1), fb_height);
+      const float ndc_x0 = pixelToNdcX(plot_area.dataToPixelX(p0.x), fb_width);
+      const float ndc_y0 = pixelToNdcY(plot_area.dataToPixelY(p0.y), fb_height);
+      const float ndc_x1 = pixelToNdcX(plot_area.dataToPixelX(p1.x), fb_width);
+      const float ndc_y1 = pixelToNdcY(plot_area.dataToPixelY(p1.y), fb_height);
 
       // Vertical segment at x0
       line_renderer.addSegment(ndc_x0, ndc_y0, ndc_x0, ndc_y1, attrs.r, attrs.g, attrs.b,
@@ -382,11 +380,10 @@ public:
     const float ndc_y_base = pixelToNdcY(plot_area.dataToPixelY(baseline), fb_height);
 
     for (size_t i = 0; i < count; ++i) {
-      const double x = data.xAt(i);
-      const double y = data.yAt(i);
+      const Point2D pt = data.sample(i);
 
-      const float ndc_x = pixelToNdcX(plot_area.dataToPixelX(x), fb_width);
-      const float ndc_y_data = pixelToNdcY(plot_area.dataToPixelY(y), fb_height);
+      const float ndc_x = pixelToNdcX(plot_area.dataToPixelX(pt.x), fb_width);
+      const float ndc_y_data = pixelToNdcY(plot_area.dataToPixelY(pt.y), fb_height);
 
       line_renderer.addSegment(ndc_x, ndc_y_base, ndc_x, ndc_y_data, attrs.r, attrs.g, attrs.b,
                                attrs.alpha, attrs.line_width);

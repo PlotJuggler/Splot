@@ -13,6 +13,8 @@
 #include <cstddef>
 #include <memory>
 #include <vector>
+#include "splot/point.h"
+#include "splot/rect.h"
 
 namespace splot {
 
@@ -38,25 +40,15 @@ public:
   [[nodiscard]] virtual size_t size() const = 0;
 
   /**
-   * @brief Get the X value at the given index
+   * @brief Get the X/Y values at the given index
    * @param index Index in range [0, size())
    */
-  [[nodiscard]] virtual double xAt(size_t index) const = 0;
+  [[nodiscard]] virtual Point2D sample(size_t index) const = 0;
 
   /**
-   * @brief Get the Y value at the given index
-   * @param index Index in range [0, size())
+   * @brief Get the data bounds
    */
-  [[nodiscard]] virtual double yAt(size_t index) const = 0;
-
-  /**
-   * @brief Get the data bounds (min/max for X and Y)
-   * @param x_min Minimum X value
-   * @param x_max Maximum X value
-   * @param y_min Minimum Y value
-   * @param y_max Maximum Y value
-   */
-  virtual void bounds(double& x_min, double& x_max, double& y_min, double& y_max) const = 0;
+  [[nodiscard]] virtual RectF bounds() const = 0;
 };
 
 /**
@@ -100,9 +92,8 @@ public:
 
   // PlotSeriesData interface
   [[nodiscard]] size_t size() const override;
-  [[nodiscard]] double xAt(size_t index) const override;
-  [[nodiscard]] double yAt(size_t index) const override;
-  void bounds(double& x_min, double& x_max, double& y_min, double& y_max) const override;
+  [[nodiscard]] Point2D sample(size_t index) const override;
+  [[nodiscard]] RectF bounds() const override;
 
 private:
   std::vector<double> x_;
@@ -110,10 +101,7 @@ private:
 
   // Cached bounds (recomputed when data changes)
   mutable bool bounds_dirty_ = true;
-  mutable double x_min_ = 0.0;
-  mutable double x_max_ = 0.0;
-  mutable double y_min_ = 0.0;
-  mutable double y_max_ = 0.0;
+  mutable RectF cached_bounds_;
 
   void updateBounds() const;
 };

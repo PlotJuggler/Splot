@@ -151,12 +151,8 @@ void generateData(uint32_t count) {
   state.curve->setMarkerShape(splot::MarkerShape::Circle);
 
   // Auto-scale plot area
-  double xMin = 0.0;
-  double xMax = 0.0;
-  double yMin = 0.0;
-  double yMax = 0.0;
-  state.curve->data().bounds(xMin, xMax, yMin, yMax);
-  state.plotArea.autoScale(splot::RectF::fromCoords(xMin, yMin, xMax, yMax), 0.05);
+  splot::RectF data_bounds = state.curve->data().bounds();
+  state.plotArea.autoScale(data_bounds, 0.05);
 
   std::printf("Generated %u data points\n", count);
 }

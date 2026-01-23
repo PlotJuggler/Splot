@@ -41,8 +41,9 @@ struct PlotCurve::Impl {
     std::vector<float> x_vals(count);
     std::vector<float> y_vals(count);
     for (size_t i = 0; i < count; ++i) {
-      x_vals[i] = static_cast<float>(data->xAt(i));
-      y_vals[i] = static_cast<float>(data->yAt(i));
+      const Point2D pt = data->sample(i);
+      x_vals[i] = static_cast<float>(pt.x);
+      y_vals[i] = static_cast<float>(pt.y);
     }
 
     decimated = std::make_unique<DecimatedSeries>(count);

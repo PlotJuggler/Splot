@@ -124,12 +124,8 @@ void updatePlotAreas(int fb_width, int fb_height) {
       // We'll handle this by adjusting NDC coordinates in rendering
 
       // Auto-scale from data
-      double x_min = 0.0;
-      double x_max = 0.0;
-      double y_min = 0.0;
-      double y_max = 0.0;
-      curves[idx]->data().bounds(x_min, x_max, y_min, y_max);
-      plot_areas[idx].autoScale(splot::RectF::fromCoords(x_min, y_min, x_max, y_max), 0.05);
+      splot::RectF data_bounds = curves[idx]->data().bounds();
+      plot_areas[idx].autoScale(data_bounds, 0.05);
     }
   }
 }
@@ -237,7 +233,8 @@ void renderSubplot(int subplot_idx) {
     // Line strip
     std::vector<float> ndc_points(count * 2);
     for (size_t i = 0; i < count; ++i) {
-      auto [ndc_x, ndc_y] = dataToGlobalNdc(data.xAt(i), data.yAt(i));
+      const splot::Point2D pt = data.sample(i);
+      auto [ndc_x, ndc_y] = dataToGlobalNdc(pt.x, pt.y);
       ndc_points[i * 2] = ndc_x;
       ndc_points[i * 2 + 1] = ndc_y;
     }
@@ -248,7 +245,8 @@ void renderSubplot(int subplot_idx) {
   if (style == splot::CurveStyleType::Dots || style == splot::CurveStyleType::LinesAndDots) {
     // Markers
     for (size_t i = 0; i < count; ++i) {
-      auto [ndc_x, ndc_y] = dataToGlobalNdc(data.xAt(i), data.yAt(i));
+      const splot::Point2D pt = data.sample(i);
+      auto [ndc_x, ndc_y] = dataToGlobalNdc(pt.x, pt.y);
       marker_renderer.addMarker(ndc_x, ndc_y, 2.0F, color[0], color[1], color[2], 1.0F,
                                 splot::MarkerShape::Circle);
     }
@@ -257,8 +255,10 @@ void renderSubplot(int subplot_idx) {
   if (style == splot::CurveStyleType::Steps) {
     // Horizontal then vertical
     for (size_t i = 0; i < count - 1; ++i) {
-      auto [x0, y0] = dataToGlobalNdc(data.xAt(i), data.yAt(i));
-      auto [x1, y1] = dataToGlobalNdc(data.xAt(i + 1), data.yAt(i + 1));
+      const splot::Point2D p0 = data.sample(i);
+      const splot::Point2D p1 = data.sample(i + 1);
+      auto [x0, y0] = dataToGlobalNdc(p0.x, p0.y);
+      auto [x1, y1] = dataToGlobalNdc(p1.x, p1.y);
       // Horizontal at y0
       line_renderer.addSegment(x0, y0, x1, y0, color[0], color[1], color[2], 1.0F, 1.0F);
       // Vertical at x1
@@ -269,8 +269,10 @@ void renderSubplot(int subplot_idx) {
   if (style == splot::CurveStyleType::StepsInverted) {
     // Vertical then horizontal
     for (size_t i = 0; i < count - 1; ++i) {
-      auto [x0, y0] = dataToGlobalNdc(data.xAt(i), data.yAt(i));
-      auto [x1, y1] = dataToGlobalNdc(data.xAt(i + 1), data.yAt(i + 1));
+      const splot::Point2D p0 = data.sample(i);
+      const splot::Point2D p1 = data.sample(i + 1);
+      auto [x0, y0] = dataToGlobalNdc(p0.x, p0.y);
+      auto [x1, y1] = dataToGlobalNdc(p1.x, p1.y);
       // Vertical at x0
       line_renderer.addSegment(x0, y0, x0, y1, color[0], color[1], color[2], 1.0F, 1.0F);
       // Horizontal at y1
@@ -284,7 +286,8 @@ void renderSubplot(int subplot_idx) {
     auto [_, y_base] = dataToGlobalNdc(0.0, baseline);
     (void)_;  // Suppress unused warning
     for (size_t i = 0; i < count; ++i) {
-      auto [x, y] = dataToGlobalNdc(data.xAt(i), data.yAt(i));
+      const splot::Point2D pt = data.sample(i);
+      auto [x, y] = dataToGlobalNdc(pt.x, pt.y);
       line_renderer.addSegment(x, y_base, x, y, color[0], color[1], color[2], 1.0F, 1.0F);
     }
   }

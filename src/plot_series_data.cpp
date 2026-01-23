@@ -42,59 +42,49 @@ size_t VectorSeriesData::size() const {
   return x_.size();
 }
 
-double VectorSeriesData::xAt(size_t index) const {
+Point2D VectorSeriesData::sample(size_t index) const {
   assert(index < x_.size() && "Index out of bounds");
-  return x_[index];
+  return Point2D(x_[index], y_[index]);
 }
 
-double VectorSeriesData::yAt(size_t index) const {
-  assert(index < y_.size() && "Index out of bounds");
-  return y_[index];
-}
-
-void VectorSeriesData::bounds(double& x_min, double& x_max, double& y_min, double& y_max) const {
+RectF VectorSeriesData::bounds() const {
   if (bounds_dirty_) {
     updateBounds();
   }
-  x_min = x_min_;
-  x_max = x_max_;
-  y_min = y_min_;
-  y_max = y_max_;
+  return cached_bounds_;
 }
 
 void VectorSeriesData::updateBounds() const {
   if (x_.empty()) {
-    x_min_ = 0.0;
-    x_max_ = 1.0;
-    y_min_ = 0.0;
-    y_max_ = 1.0;
+    cached_bounds_ = RectF::fromCoords(0.0, 0.0, 1.0, 1.0);
     bounds_dirty_ = false;
     return;
   }
 
   // Find min/max for X
   auto [x_min_it, x_max_it] = std::minmax_element(x_.begin(), x_.end());
-  x_min_ = *x_min_it;
-  x_max_ = *x_max_it;
+  double x_min = *x_min_it;
+  double x_max = *x_max_it;
 
   // Find min/max for Y
   auto [y_min_it, y_max_it] = std::minmax_element(y_.begin(), y_.end());
-  y_min_ = *y_min_it;
-  y_max_ = *y_max_it;
+  double y_min = *y_min_it;
+  double y_max = *y_max_it;
 
   // Handle degenerate cases (single point or constant values)
-  if (x_min_ == x_max_) {
-    const double x_margin = std::abs(x_min_) * 0.1;
-    x_min_ -= (x_margin > 0.0 ? x_margin : 0.5);
-    x_max_ += (x_margin > 0.0 ? x_margin : 0.5);
+  if (x_min == x_max) {
+    const double x_margin = std::abs(x_min) * 0.1;
+    x_min -= (x_margin > 0.0 ? x_margin : 0.5);
+    x_max += (x_margin > 0.0 ? x_margin : 0.5);
   }
 
-  if (y_min_ == y_max_) {
-    const double y_margin = std::abs(y_min_) * 0.1;
-    y_min_ -= (y_margin > 0.0 ? y_margin : 0.5);
-    y_max_ += (y_margin > 0.0 ? y_margin : 0.5);
+  if (y_min == y_max) {
+    const double y_margin = std::abs(y_min) * 0.1;
+    y_min -= (y_margin > 0.0 ? y_margin : 0.5);
+    y_max += (y_margin > 0.0 ? y_margin : 0.5);
   }
 
+  cached_bounds_ = RectF::fromCoords(x_min, y_min, x_max, y_max);
   bounds_dirty_ = false;
 }
 
