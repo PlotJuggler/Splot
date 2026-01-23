@@ -71,6 +71,9 @@ function(add_visual_test NAME)
             ${PROJECT_SOURCE_DIR}/external/cli11
     )
     target_compile_definitions(${TARGET_NAME} PRIVATE ${SOKOL_BACKEND_DEFINE})
+    if(MSVC)
+        target_compile_definitions(${TARGET_NAME} PRIVATE _CRT_SECURE_NO_WARNINGS)
+    endif()
 
     if(APPLE)
         set_source_files_properties(${SOURCE_FILE}
