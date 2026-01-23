@@ -51,6 +51,7 @@
 #include <cmath>
 #include <cstdio>
 #include <cstdlib>
+#include <deque>
 #include <memory>
 #include <string>
 #include <vector>
@@ -142,7 +143,10 @@ void generateData(uint32_t count) {
     yData[i] = std::sin(t * 2.0 * static_cast<double>(PI) / 10.0);
   }
 
-  auto data = std::make_unique<splot::VectorSeriesData>(std::move(xData), std::move(yData));
+  auto data = std::make_unique<splot::VectorSeriesData>();
+  std::deque<double> xd(xData.begin(), xData.end());
+  std::deque<double> yd(yData.begin(), yData.end());
+  data->setData(std::move(xd), std::move(yd));
   state.curve = std::make_unique<splot::PlotCurve>(std::move(data));
   state.curve->setStyle(state.currentStyle);
   state.curve->setColor(0.2F, 0.6F, 1.0F);

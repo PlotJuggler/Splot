@@ -213,10 +213,8 @@ void M4Tree::propagateUp(size_t leaf_index) {
 
     // Early exit if no change (optimization)
     // Compare all four fields
-    if (nodes[i].first == new_value.first &&
-        nodes[i].min == new_value.min &&
-        nodes[i].max == new_value.max &&
-        nodes[i].last == new_value.last) {
+    if (nodes[i].first == new_value.first && nodes[i].min == new_value.min &&
+        nodes[i].max == new_value.max && nodes[i].last == new_value.last) {
       break;
     }
 

@@ -323,7 +323,7 @@ private:
     if (!x_data.empty()) {
       qwt_plot_->setAxisScale(QwtPlot::xBottom, x_data.front(), x_data.back());
       qwt_plot_->setAxisScale(QwtPlot::yLeft, -2.0, 2.0);
-      splot_widget_->plotArea().setXRange(x_data.front(), x_data.back());
+      splot_widget_->plotArea().setXRange(splot::RangeD(x_data.front(), x_data.back()));
     }
   }
 

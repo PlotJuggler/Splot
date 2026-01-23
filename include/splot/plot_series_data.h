@@ -12,6 +12,7 @@
 
 #include <cstddef>
 #include <memory>
+#include <deque>
 #include <vector>
 #include "splot/point.h"
 #include "splot/rect.h"
@@ -49,6 +50,8 @@ public:
    * @brief Get the data bounds
    */
   [[nodiscard]] virtual RectF bounds() const = 0;
+
+  [[nodiscard]] virtual bool isXMonotonic() const = 0;
 };
 
 /**
@@ -65,25 +68,30 @@ public:
   VectorSeriesData();
 
   /**
-   * @brief Construct from existing data (moves ownership)
-   * @param x X values
-   * @param y Y values (must be same size as x)
-   */
-  VectorSeriesData(std::vector<double> x, std::vector<double> y);
-
-  /**
    * @brief Set data (moves ownership)
    * @param x X values
    * @param y Y values (must be same size as x)
    */
-  void setData(std::vector<double> x, std::vector<double> y);
+  void setData(std::deque<double>&& x, std::deque<double>&& y);
 
   /**
    * @brief Append a single point
    * @param x X value
    * @param y Y value
    */
-  void append(double x, double y);
+  void pushBack(double x, double y);
+
+  void pushBack(Point2D point) {
+    pushBack(point.x, point.y);
+  }
+
+  // more efficient batch append
+  void pushBatch(const std::vector<Point2D>& points);
+
+  // pop from the front of the queue
+  void popFront(size_t count = 1);
+
+  [[nodiscard]] bool isXMonotonic() const override;
 
   /**
    * @brief Clear all data
@@ -96,14 +104,18 @@ public:
   [[nodiscard]] RectF bounds() const override;
 
 private:
-  std::vector<double> x_;
-  std::vector<double> y_;
+  std::deque<double> x_;
+  std::deque<double> y_;
 
   // Cached bounds (recomputed when data changes)
   mutable bool bounds_dirty_ = true;
   mutable RectF cached_bounds_;
 
+  // Monotonicity tracking: count of positions where x[i] < x[i-1]
+  size_t monotonic_violations_ = 0;
+
   void updateBounds() const;
+  void recomputeMonotonicity();
 };
 
 }  // namespace splot

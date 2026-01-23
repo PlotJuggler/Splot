@@ -31,6 +31,7 @@
 #include <array>
 #include <cmath>
 #include <cstdio>
+#include <deque>
 #include <memory>
 #include <vector>
 
@@ -96,7 +97,10 @@ void generateData() {
 
   // Create 6 curves (one per style)
   for (size_t i = 0; i < 6; ++i) {
-    auto data = std::make_unique<splot::VectorSeriesData>(x_data, y_data);
+    auto data = std::make_unique<splot::VectorSeriesData>();
+    std::deque<double> xd(x_data.begin(), x_data.end());
+    std::deque<double> yd(y_data.begin(), y_data.end());
+    data->setData(std::move(xd), std::move(yd));
     curves[i] = std::make_unique<splot::PlotCurve>(std::move(data));
 
     curves[i]->setStyle(styles[i]);

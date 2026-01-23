@@ -183,7 +183,8 @@ void renderCurve() {
     g_state.last_rendered_points = lines.size() * 4;
 
     for (size_t i = 0; i < lines.size(); ++i) {
-      auto px = static_cast<float>(g_state.plot_area.dataToPixelX(static_cast<double>(lines[i].x)));
+      auto px =
+          static_cast<float>(g_state.plot_area.dataToPixelX(static_cast<double>(lines[i].x_first)));
       auto py_first =
           static_cast<float>(g_state.plot_area.dataToPixelY(static_cast<double>(lines[i].first)));
       auto py_min =
@@ -212,8 +213,8 @@ void renderCurve() {
 
       // Connect to next column
       if (i + 1 < lines.size()) {
-        auto next_px =
-            static_cast<float>(g_state.plot_area.dataToPixelX(static_cast<double>(lines[i + 1].x)));
+        auto next_px = static_cast<float>(
+            g_state.plot_area.dataToPixelX(static_cast<double>(lines[i + 1].x_first)));
         auto next_py_first = static_cast<float>(
             g_state.plot_area.dataToPixelY(static_cast<double>(lines[i + 1].first)));
         float next_ndc_x = pixelToNdcX(next_px, g_state.canvas_width);

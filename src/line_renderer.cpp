@@ -598,9 +598,9 @@ struct LineVertex {
   float vertex_id;   // 0-3 corner ID
 };
 
-// Maximum segments per draw call (4 vertices per segment)
-// 150K segments allows for 100K target with headroom
-static constexpr uint32_t MAX_SEGMENTS = 150000;
+// GPU buffer size per draw call (4 vertices + 6 indices per segment).
+// Data exceeding this is automatically split into multiple draw calls.
+static constexpr uint32_t MAX_SEGMENTS = 100000;
 static constexpr uint32_t MAX_VERTICES = MAX_SEGMENTS * 4;
 static constexpr uint32_t MAX_INDICES = MAX_SEGMENTS * 6;
 
@@ -616,9 +616,8 @@ struct LineRenderer::Impl {
   sg_buffer vertexBuffer{};
   sg_buffer indexBuffer{};
 
-  // Staging buffers
+  // Staging buffer (indices are generated in draw() for chunked rendering)
   std::vector<LineVertex> stagedVertices;
-  std::vector<uint32_t> stagedIndices;  // uint32 for >65K vertices
   uint32_t segmentCount = 0;
 
   void createPipeline() {
@@ -690,18 +689,11 @@ struct LineRenderer::Impl {
     bindings.index_buffer = indexBuffer;
 
     stagedVertices.reserve(MAX_VERTICES);
-    stagedIndices.reserve(MAX_INDICES);
   }
 
   void addSegmentInternal(float x0, float y0, float x1, float y1, float r, float g, float b,
                           float a, float width) {
-    if (segmentCount >= MAX_SEGMENTS) {
-      return;  // Would overflow buffers
-    }
-
-    uint32_t baseIndex = static_cast<uint32_t>(stagedVertices.size());
-
-    // Add 4 vertices (quad corners)
+    // Add 4 vertices (quad corners) per segment
     for (int i = 0; i < 4; ++i) {
       LineVertex v;
       v.p0_x = x0;
@@ -717,14 +709,7 @@ struct LineRenderer::Impl {
       stagedVertices.push_back(v);
     }
 
-    // Add 6 indices (two triangles: 0,1,2 and 2,3,0)
-    stagedIndices.push_back(baseIndex + 0);
-    stagedIndices.push_back(baseIndex + 1);
-    stagedIndices.push_back(baseIndex + 2);
-    stagedIndices.push_back(baseIndex + 2);
-    stagedIndices.push_back(baseIndex + 3);
-    stagedIndices.push_back(baseIndex + 0);
-
+    // Indices are generated in draw() to support chunked rendering
     ++segmentCount;
   }
 };
@@ -787,7 +772,6 @@ float LineRenderer::antialias() const {
 
 void LineRenderer::beginBatch() {
   impl_->stagedVertices.clear();
-  impl_->stagedIndices.clear();
   impl_->segmentCount = 0;
 }
 
@@ -833,34 +817,57 @@ void LineRenderer::draw(int canvas_width, int canvas_height) {
 
   assert(impl_->initialized && "LineRenderer not initialized");
 
-  // Update vertex buffer
-  sg_range vrange{};
-  vrange.ptr = impl_->stagedVertices.data();
-  vrange.size = impl_->stagedVertices.size() * sizeof(LineVertex);
-  sg_update_buffer(impl_->vertexBuffer, &vrange);
-
-  // Update index buffer
-  sg_range irange{};
-  irange.ptr = impl_->stagedIndices.data();
-  irange.size = impl_->stagedIndices.size() * sizeof(uint32_t);
-  sg_update_buffer(impl_->indexBuffer, &irange);
-
-  // Set up uniforms
+  // Set up uniforms (same for all chunks)
   float params[4] = { static_cast<float>(canvas_width), static_cast<float>(canvas_height),
                       impl_->antialias, static_cast<float>(static_cast<int>(impl_->lineCap)) };
-
   sg_range params_range{ params, sizeof(params) };
 
-  // Draw
-  sg_apply_pipeline(impl_->pipeline);
-  sg_apply_bindings(&impl_->bindings);
-  sg_apply_uniforms(0, &params_range);  // Vertex shader uniforms
-  sg_apply_uniforms(1, &params_range);  // Fragment shader uniforms
-  sg_draw(0, static_cast<int>(impl_->stagedIndices.size()), 1);
+  // Process in chunks of MAX_SEGMENTS to fit the GPU buffer
+  uint32_t total_segments = impl_->segmentCount;
+  uint32_t offset = 0;
+
+  while (offset < total_segments) {
+    uint32_t chunk_segments = std::min(MAX_SEGMENTS, total_segments - offset);
+    uint32_t chunk_vertices = chunk_segments * 4;
+    uint32_t chunk_indices = chunk_segments * 6;
+
+    // Upload vertex chunk
+    sg_range vrange{};
+    vrange.ptr = impl_->stagedVertices.data() + offset * 4;
+    vrange.size = chunk_vertices * sizeof(LineVertex);
+    sg_update_buffer(impl_->vertexBuffer, &vrange);
+
+    // Rebuild index buffer for this chunk (indices must be relative to 0)
+    // Each segment: base+0, base+1, base+2, base+2, base+3, base+0
+    std::vector<uint32_t> chunk_idx(chunk_indices);
+    for (uint32_t s = 0; s < chunk_segments; ++s) {
+      uint32_t base = s * 4;
+      uint32_t i = s * 6;
+      chunk_idx[i + 0] = base + 0;
+      chunk_idx[i + 1] = base + 1;
+      chunk_idx[i + 2] = base + 2;
+      chunk_idx[i + 3] = base + 2;
+      chunk_idx[i + 4] = base + 3;
+      chunk_idx[i + 5] = base + 0;
+    }
+
+    sg_range irange{};
+    irange.ptr = chunk_idx.data();
+    irange.size = chunk_indices * sizeof(uint32_t);
+    sg_update_buffer(impl_->indexBuffer, &irange);
+
+    // Draw this chunk
+    sg_apply_pipeline(impl_->pipeline);
+    sg_apply_bindings(&impl_->bindings);
+    sg_apply_uniforms(0, &params_range);
+    sg_apply_uniforms(1, &params_range);
+    sg_draw(0, static_cast<int>(chunk_indices), 1);
+
+    offset += chunk_segments;
+  }
 
   // Clear for next batch
   impl_->stagedVertices.clear();
-  impl_->stagedIndices.clear();
   impl_->segmentCount = 0;
 }
 

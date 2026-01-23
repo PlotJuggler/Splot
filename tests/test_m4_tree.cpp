@@ -166,7 +166,7 @@ TEST(M4Tree, QueryFullRangeFirstLast) {
   EXPECT_EQ(result.first, 3.0f);  // First value
   EXPECT_EQ(result.min, 1.0f);
   EXPECT_EQ(result.max, 5.0f);
-  EXPECT_EQ(result.last, 5.0f);   // Last value
+  EXPECT_EQ(result.last, 5.0f);  // Last value
 }
 
 TEST(M4Tree, QueryPartialRangeFirstLast) {
@@ -181,7 +181,7 @@ TEST(M4Tree, QueryPartialRangeFirstLast) {
   EXPECT_EQ(result.first, 1.0f);  // First value in range
   EXPECT_EQ(result.min, 1.0f);
   EXPECT_EQ(result.max, 9.0f);
-  EXPECT_EQ(result.last, 9.0f);   // Last value in range
+  EXPECT_EQ(result.last, 9.0f);  // Last value in range
 }
 
 TEST(M4Tree, QuerySingleElementInMiddle) {
@@ -546,7 +546,9 @@ TEST(M4Tree, VerifyAgainstLinearScan) {
   for (size_t start = 0; start < 100; start += 17) {
     for (size_t len = 1; len < 50; len += 7) {
       size_t end = std::min(start + len, values.size());
-      if (start >= end) continue;
+      if (start >= end) {
+        continue;
+      }
 
       // Linear scan
       float lin_first = values[start];

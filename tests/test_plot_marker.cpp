@@ -16,22 +16,22 @@ using namespace splot;
 // ============================================================================
 
 TEST(PlotMarker, ConstructPoint) {
-    PlotMarker marker(MarkerType::POINT, 5.0, 3.0);
-    EXPECT_EQ(marker.type(), MarkerType::POINT);
-    EXPECT_DOUBLE_EQ(marker.x(), 5.0);
-    EXPECT_DOUBLE_EQ(marker.y(), 3.0);
+  PlotMarker marker(MarkerType::POINT, 5.0, 3.0);
+  EXPECT_EQ(marker.type(), MarkerType::POINT);
+  EXPECT_DOUBLE_EQ(marker.x(), 5.0);
+  EXPECT_DOUBLE_EQ(marker.y(), 3.0);
 }
 
 TEST(PlotMarker, ConstructHLine) {
-    PlotMarker marker(MarkerType::HLINE, 0.0, 100.0);
-    EXPECT_EQ(marker.type(), MarkerType::HLINE);
-    EXPECT_DOUBLE_EQ(marker.y(), 100.0);
+  PlotMarker marker(MarkerType::HLINE, 0.0, 100.0);
+  EXPECT_EQ(marker.type(), MarkerType::HLINE);
+  EXPECT_DOUBLE_EQ(marker.y(), 100.0);
 }
 
 TEST(PlotMarker, ConstructVLine) {
-    PlotMarker marker(MarkerType::VLINE, 2.5, 0.0);
-    EXPECT_EQ(marker.type(), MarkerType::VLINE);
-    EXPECT_DOUBLE_EQ(marker.x(), 2.5);
+  PlotMarker marker(MarkerType::VLINE, 2.5, 0.0);
+  EXPECT_EQ(marker.type(), MarkerType::VLINE);
+  EXPECT_DOUBLE_EQ(marker.x(), 2.5);
 }
 
 // ============================================================================
@@ -39,10 +39,10 @@ TEST(PlotMarker, ConstructVLine) {
 // ============================================================================
 
 TEST(PlotMarker, SetPosition) {
-    PlotMarker marker(MarkerType::POINT, 0.0, 0.0);
-    marker.setPosition(10.0, 20.0);
-    EXPECT_DOUBLE_EQ(marker.x(), 10.0);
-    EXPECT_DOUBLE_EQ(marker.y(), 20.0);
+  PlotMarker marker(MarkerType::POINT, 0.0, 0.0);
+  marker.setPosition(10.0, 20.0);
+  EXPECT_DOUBLE_EQ(marker.x(), 10.0);
+  EXPECT_DOUBLE_EQ(marker.y(), 20.0);
 }
 
 // ============================================================================
@@ -50,25 +50,25 @@ TEST(PlotMarker, SetPosition) {
 // ============================================================================
 
 TEST(PlotMarker, DefaultShape) {
-    PlotMarker marker(MarkerType::POINT, 0.0, 0.0);
-    EXPECT_EQ(marker.shape(), MarkerShape::Circle);
+  PlotMarker marker(MarkerType::POINT, 0.0, 0.0);
+  EXPECT_EQ(marker.shape(), MarkerShape::Circle);
 }
 
 TEST(PlotMarker, SetShape) {
-    PlotMarker marker(MarkerType::POINT, 0.0, 0.0);
-    marker.setShape(MarkerShape::Diamond);
-    EXPECT_EQ(marker.shape(), MarkerShape::Diamond);
+  PlotMarker marker(MarkerType::POINT, 0.0, 0.0);
+  marker.setShape(MarkerShape::Diamond);
+  EXPECT_EQ(marker.shape(), MarkerShape::Diamond);
 }
 
 TEST(PlotMarker, DefaultSize) {
-    PlotMarker marker(MarkerType::POINT, 0.0, 0.0);
-    EXPECT_FLOAT_EQ(marker.size(), 8.0F);
+  PlotMarker marker(MarkerType::POINT, 0.0, 0.0);
+  EXPECT_FLOAT_EQ(marker.size(), 8.0F);
 }
 
 TEST(PlotMarker, SetSize) {
-    PlotMarker marker(MarkerType::POINT, 0.0, 0.0);
-    marker.setSize(16.0F);
-    EXPECT_FLOAT_EQ(marker.size(), 16.0F);
+  PlotMarker marker(MarkerType::POINT, 0.0, 0.0);
+  marker.setSize(16.0F);
+  EXPECT_FLOAT_EQ(marker.size(), 16.0F);
 }
 
 // ============================================================================
@@ -76,31 +76,31 @@ TEST(PlotMarker, SetSize) {
 // ============================================================================
 
 TEST(PlotMarker, DefaultLineStyle) {
-    PlotMarker marker(MarkerType::HLINE, 0.0, 0.0);
-    EXPECT_EQ(marker.lineStyle(), LineStyle::SOLID);
+  PlotMarker marker(MarkerType::HLINE, 0.0, 0.0);
+  EXPECT_EQ(marker.lineStyle(), LineStyle::SOLID);
 }
 
 TEST(PlotMarker, SetLineStyleDashed) {
-    PlotMarker marker(MarkerType::HLINE, 0.0, 50.0);
-    marker.setLineStyle(LineStyle::DASHED);
-    EXPECT_EQ(marker.lineStyle(), LineStyle::DASHED);
+  PlotMarker marker(MarkerType::HLINE, 0.0, 50.0);
+  marker.setLineStyle(LineStyle::DASHED);
+  EXPECT_EQ(marker.lineStyle(), LineStyle::DASHED);
 }
 
 TEST(PlotMarker, SetLineStyleDotted) {
-    PlotMarker marker(MarkerType::VLINE, 5.0, 0.0);
-    marker.setLineStyle(LineStyle::DOTTED);
-    EXPECT_EQ(marker.lineStyle(), LineStyle::DOTTED);
+  PlotMarker marker(MarkerType::VLINE, 5.0, 0.0);
+  marker.setLineStyle(LineStyle::DOTTED);
+  EXPECT_EQ(marker.lineStyle(), LineStyle::DOTTED);
 }
 
 TEST(PlotMarker, DefaultLineWidth) {
-    PlotMarker marker(MarkerType::HLINE, 0.0, 0.0);
-    EXPECT_FLOAT_EQ(marker.lineWidth(), 1.0F);
+  PlotMarker marker(MarkerType::HLINE, 0.0, 0.0);
+  EXPECT_FLOAT_EQ(marker.lineWidth(), 1.0F);
 }
 
 TEST(PlotMarker, SetLineWidth) {
-    PlotMarker marker(MarkerType::HLINE, 0.0, 0.0);
-    marker.setLineWidth(2.5F);
-    EXPECT_FLOAT_EQ(marker.lineWidth(), 2.5F);
+  PlotMarker marker(MarkerType::HLINE, 0.0, 0.0);
+  marker.setLineWidth(2.5F);
+  EXPECT_FLOAT_EQ(marker.lineWidth(), 2.5F);
 }
 
 // ============================================================================
@@ -108,39 +108,39 @@ TEST(PlotMarker, SetLineWidth) {
 // ============================================================================
 
 TEST(PlotMarker, DefaultColor) {
-    PlotMarker marker(MarkerType::POINT, 0.0, 0.0);
-    // Default is red
-    EXPECT_FLOAT_EQ(marker.color().r, 1.0F);
-    EXPECT_FLOAT_EQ(marker.color().g, 0.0F);
-    EXPECT_FLOAT_EQ(marker.color().b, 0.0F);
+  PlotMarker marker(MarkerType::POINT, 0.0, 0.0);
+  // Default is red
+  EXPECT_FLOAT_EQ(marker.color().r, 1.0F);
+  EXPECT_FLOAT_EQ(marker.color().g, 0.0F);
+  EXPECT_FLOAT_EQ(marker.color().b, 0.0F);
 }
 
 TEST(PlotMarker, SetColor) {
-    PlotMarker marker(MarkerType::POINT, 0.0, 0.0);
-    marker.setColor(Color::blue());
-    EXPECT_FLOAT_EQ(marker.color().b, 1.0F);
+  PlotMarker marker(MarkerType::POINT, 0.0, 0.0);
+  marker.setColor(Color::blue());
+  EXPECT_FLOAT_EQ(marker.color().b, 1.0F);
 }
 
 TEST(PlotMarker, DefaultVisible) {
-    PlotMarker marker(MarkerType::POINT, 0.0, 0.0);
-    EXPECT_TRUE(marker.isVisible());
+  PlotMarker marker(MarkerType::POINT, 0.0, 0.0);
+  EXPECT_TRUE(marker.isVisible());
 }
 
 TEST(PlotMarker, SetVisible) {
-    PlotMarker marker(MarkerType::POINT, 0.0, 0.0);
-    marker.setVisible(false);
-    EXPECT_FALSE(marker.isVisible());
+  PlotMarker marker(MarkerType::POINT, 0.0, 0.0);
+  marker.setVisible(false);
+  EXPECT_FALSE(marker.isVisible());
 }
 
 TEST(PlotMarker, DefaultLabel) {
-    PlotMarker marker(MarkerType::POINT, 0.0, 0.0);
-    EXPECT_TRUE(marker.label().empty());
+  PlotMarker marker(MarkerType::POINT, 0.0, 0.0);
+  EXPECT_TRUE(marker.label().empty());
 }
 
 TEST(PlotMarker, SetLabel) {
-    PlotMarker marker(MarkerType::POINT, 0.0, 0.0);
-    marker.setLabel("Anomaly");
-    EXPECT_EQ(marker.label(), "Anomaly");
+  PlotMarker marker(MarkerType::POINT, 0.0, 0.0);
+  marker.setLabel("Anomaly");
+  EXPECT_EQ(marker.label(), "Anomaly");
 }
 
 // ============================================================================
@@ -148,26 +148,26 @@ TEST(PlotMarker, SetLabel) {
 // ============================================================================
 
 TEST(PlotMarker, MoveConstruct) {
-    PlotMarker original(MarkerType::POINT, 5.0, 3.0);
-    original.setColor(Color::green());
-    original.setLabel("Test");
+  PlotMarker original(MarkerType::POINT, 5.0, 3.0);
+  original.setColor(Color::green());
+  original.setLabel("Test");
 
-    PlotMarker moved(std::move(original));
-    EXPECT_EQ(moved.type(), MarkerType::POINT);
-    EXPECT_DOUBLE_EQ(moved.x(), 5.0);
-    EXPECT_DOUBLE_EQ(moved.y(), 3.0);
-    EXPECT_FLOAT_EQ(moved.color().g, 1.0F);
-    EXPECT_EQ(moved.label(), "Test");
+  PlotMarker moved(std::move(original));
+  EXPECT_EQ(moved.type(), MarkerType::POINT);
+  EXPECT_DOUBLE_EQ(moved.x(), 5.0);
+  EXPECT_DOUBLE_EQ(moved.y(), 3.0);
+  EXPECT_FLOAT_EQ(moved.color().g, 1.0F);
+  EXPECT_EQ(moved.label(), "Test");
 }
 
 TEST(PlotMarker, MoveAssign) {
-    PlotMarker original(MarkerType::HLINE, 0.0, 100.0);
-    original.setLineStyle(LineStyle::DASHED);
+  PlotMarker original(MarkerType::HLINE, 0.0, 100.0);
+  original.setLineStyle(LineStyle::DASHED);
 
-    PlotMarker target(MarkerType::POINT, 0.0, 0.0);
-    target = std::move(original);
+  PlotMarker target(MarkerType::POINT, 0.0, 0.0);
+  target = std::move(original);
 
-    EXPECT_EQ(target.type(), MarkerType::HLINE);
-    EXPECT_DOUBLE_EQ(target.y(), 100.0);
-    EXPECT_EQ(target.lineStyle(), LineStyle::DASHED);
+  EXPECT_EQ(target.type(), MarkerType::HLINE);
+  EXPECT_DOUBLE_EQ(target.y(), 100.0);
+  EXPECT_EQ(target.lineStyle(), LineStyle::DASHED);
 }

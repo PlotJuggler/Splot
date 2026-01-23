@@ -138,7 +138,9 @@ public:
    * Markers beyond this limit are silently dropped to prevent buffer overflow.
    * For large datasets, implement decimation to stay within this limit.
    */
-  [[nodiscard]] static constexpr uint32_t maxMarkers() { return 16384; }
+  [[nodiscard]] static constexpr uint32_t maxMarkers() {
+    return 16384;
+  }
 
 private:
   struct Impl;

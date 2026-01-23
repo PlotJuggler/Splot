@@ -30,18 +30,18 @@ class PlotArea;
  * @brief Marker type enumeration
  */
 enum class MarkerType {
-    POINT,  ///< Symbol at (X, Y) data position
-    HLINE,  ///< Horizontal line at Y value (spans full width)
-    VLINE   ///< Vertical line at X value (spans full height)
+  POINT,  ///< Symbol at (X, Y) data position
+  HLINE,  ///< Horizontal line at Y value (spans full width)
+  VLINE   ///< Vertical line at X value (spans full height)
 };
 
 /**
  * @brief Line style for reference lines
  */
 enum class LineStyle {
-    SOLID,   ///< Continuous line
-    DASHED,  ///< Dashed line (- - - -)
-    DOTTED   ///< Dotted line (. . . .)
+  SOLID,   ///< Continuous line
+  DASHED,  ///< Dashed line (- - - -)
+  DOTTED   ///< Dotted line (. . . .)
 };
 
 /**
@@ -73,150 +73,148 @@ enum class LineStyle {
  */
 class PlotMarker {
 public:
-    /**
-     * @brief Construct a marker
-     * @param type Marker type (Point, HLine, VLine)
-     * @param x X data coordinate (used for Point and VLine)
-     * @param y Y data coordinate (used for Point and HLine)
-     */
-    PlotMarker(MarkerType type, double x, double y);
-    ~PlotMarker();
+  /**
+   * @brief Construct a marker
+   * @param type Marker type (Point, HLine, VLine)
+   * @param x X data coordinate (used for Point and VLine)
+   * @param y Y data coordinate (used for Point and HLine)
+   */
+  PlotMarker(MarkerType type, double x, double y);
+  ~PlotMarker();
 
-    // Non-copyable, movable
-    PlotMarker(const PlotMarker&) = delete;
-    PlotMarker& operator=(const PlotMarker&) = delete;
-    PlotMarker(PlotMarker&&) noexcept;
-    PlotMarker& operator=(PlotMarker&&) noexcept;
+  // Non-copyable, movable
+  PlotMarker(const PlotMarker&) = delete;
+  PlotMarker& operator=(const PlotMarker&) = delete;
+  PlotMarker(PlotMarker&&) noexcept;
+  PlotMarker& operator=(PlotMarker&&) noexcept;
 
-    // -------------------------------------------------------------------------
-    // Position
-    // -------------------------------------------------------------------------
+  // -------------------------------------------------------------------------
+  // Position
+  // -------------------------------------------------------------------------
 
-    /**
-     * @brief Get marker type
-     */
-    [[nodiscard]] MarkerType type() const;
+  /**
+   * @brief Get marker type
+   */
+  [[nodiscard]] MarkerType type() const;
 
-    /**
-     * @brief Set data position
-     * @param x X coordinate (used for Point and VLine)
-     * @param y Y coordinate (used for Point and HLine)
-     */
-    void setPosition(double x, double y);
+  /**
+   * @brief Set data position
+   * @param x X coordinate (used for Point and VLine)
+   * @param y Y coordinate (used for Point and HLine)
+   */
+  void setPosition(double x, double y);
 
-    /**
-     * @brief Get X data coordinate
-     */
-    [[nodiscard]] double x() const;
+  /**
+   * @brief Get X data coordinate
+   */
+  [[nodiscard]] double x() const;
 
-    /**
-     * @brief Get Y data coordinate
-     */
-    [[nodiscard]] double y() const;
+  /**
+   * @brief Get Y data coordinate
+   */
+  [[nodiscard]] double y() const;
 
-    // -------------------------------------------------------------------------
-    // Point marker properties (only used when type == Point)
-    // -------------------------------------------------------------------------
+  // -------------------------------------------------------------------------
+  // Point marker properties (only used when type == Point)
+  // -------------------------------------------------------------------------
 
-    /**
-     * @brief Set marker shape (for Point type)
-     */
-    void setShape(MarkerShape shape);
+  /**
+   * @brief Set marker shape (for Point type)
+   */
+  void setShape(MarkerShape shape);
 
-    /**
-     * @brief Get marker shape
-     */
-    [[nodiscard]] MarkerShape shape() const;
+  /**
+   * @brief Get marker shape
+   */
+  [[nodiscard]] MarkerShape shape() const;
 
-    /**
-     * @brief Set marker size in pixels (for Point type)
-     */
-    void setSize(float size);
+  /**
+   * @brief Set marker size in pixels (for Point type)
+   */
+  void setSize(float size);
 
-    /**
-     * @brief Get marker size
-     */
-    [[nodiscard]] float size() const;
+  /**
+   * @brief Get marker size
+   */
+  [[nodiscard]] float size() const;
 
-    // -------------------------------------------------------------------------
-    // Line properties (only used when type == HLine or VLine)
-    // -------------------------------------------------------------------------
+  // -------------------------------------------------------------------------
+  // Line properties (only used when type == HLine or VLine)
+  // -------------------------------------------------------------------------
 
-    /**
-     * @brief Set line style (for HLine/VLine types)
-     */
-    void setLineStyle(LineStyle style);
+  /**
+   * @brief Set line style (for HLine/VLine types)
+   */
+  void setLineStyle(LineStyle style);
 
-    /**
-     * @brief Get line style
-     */
-    [[nodiscard]] LineStyle lineStyle() const;
+  /**
+   * @brief Get line style
+   */
+  [[nodiscard]] LineStyle lineStyle() const;
 
-    /**
-     * @brief Set line width in pixels (for HLine/VLine types)
-     */
-    void setLineWidth(float width);
+  /**
+   * @brief Set line width in pixels (for HLine/VLine types)
+   */
+  void setLineWidth(float width);
 
-    /**
-     * @brief Get line width
-     */
-    [[nodiscard]] float lineWidth() const;
+  /**
+   * @brief Get line width
+   */
+  [[nodiscard]] float lineWidth() const;
 
-    // -------------------------------------------------------------------------
-    // Common properties
-    // -------------------------------------------------------------------------
+  // -------------------------------------------------------------------------
+  // Common properties
+  // -------------------------------------------------------------------------
 
-    /**
-     * @brief Set marker color
-     */
-    void setColor(const Color& color);
+  /**
+   * @brief Set marker color
+   */
+  void setColor(const Color& color);
 
-    /**
-     * @brief Get marker color
-     */
-    [[nodiscard]] Color color() const;
+  /**
+   * @brief Get marker color
+   */
+  [[nodiscard]] Color color() const;
 
-    /**
-     * @brief Set visibility
-     */
-    void setVisible(bool visible);
+  /**
+   * @brief Set visibility
+   */
+  void setVisible(bool visible);
 
-    /**
-     * @brief Check visibility
-     */
-    [[nodiscard]] bool isVisible() const;
+  /**
+   * @brief Check visibility
+   */
+  [[nodiscard]] bool isVisible() const;
 
-    /**
-     * @brief Set optional label (for identification, not rendered)
-     */
-    void setLabel(const std::string& label);
+  /**
+   * @brief Set optional label (for identification, not rendered)
+   */
+  void setLabel(const std::string& label);
 
-    /**
-     * @brief Get label
-     */
-    [[nodiscard]] const std::string& label() const;
+  /**
+   * @brief Get label
+   */
+  [[nodiscard]] const std::string& label() const;
 
-    // -------------------------------------------------------------------------
-    // Rendering
-    // -------------------------------------------------------------------------
+  // -------------------------------------------------------------------------
+  // Rendering
+  // -------------------------------------------------------------------------
 
-    /**
-     * @brief Render the marker
-     *
-     * @param lines Line renderer for HLine/VLine
-     * @param markers Marker renderer for Point
-     * @param area Plot area for coordinate transformation
-     * @param canvas_width Canvas width in pixels
-     * @param canvas_height Canvas height in pixels
-     */
-    void render(LineRenderer& lines,
-                MarkerRenderer& markers,
-                const PlotArea& area,
-                int canvas_width, int canvas_height) const;
+  /**
+   * @brief Render the marker
+   *
+   * @param lines Line renderer for HLine/VLine
+   * @param markers Marker renderer for Point
+   * @param area Plot area for coordinate transformation
+   * @param canvas_width Canvas width in pixels
+   * @param canvas_height Canvas height in pixels
+   */
+  void render(LineRenderer& lines, MarkerRenderer& markers, const PlotArea& area, int canvas_width,
+              int canvas_height) const;
 
 private:
-    struct Impl;
-    std::unique_ptr<Impl> impl_;
+  struct Impl;
+  std::unique_ptr<Impl> impl_;
 };
 
 }  // namespace splot

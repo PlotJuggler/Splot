@@ -184,8 +184,8 @@ TEST(PlotArea, AutoScaleFromDataBounds) {
   area.setCanvasSize(800, 600);
   area.setMargins(0, 0, 0, 0);
 
-  // Provide data bounds
-  area.autoScale(splot::RectF::fromCoords(-10.0, 110.0, -5.0, 55.0));  // xMin, xMax, yMin, yMax
+  // Provide data bounds: fromCoords(x1, y1, x2, y2)
+  area.autoScale(splot::RectF::fromCoords(-10.0, -5.0, 110.0, 55.0));
 
   ScaleMap& xMap = area.xScaleMap();
   ScaleMap& yMap = area.yScaleMap();

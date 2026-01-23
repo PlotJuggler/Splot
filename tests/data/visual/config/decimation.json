@@ -1,6 +1,7 @@
 {
   "name": "decimation",
-  "description": "Decimation: Min-Max vs M4 at different zoom levels (100K points)",
+  "description":
+      "Decimation quality: compares decimated output (MinMax/M4) against RAW ground truth. SSIM decrease = quality regression in decimation algorithm. Reference must NEVER be regenerated unless test data/layout changes (use --raw flag).",
   "executable": "test_visual_decimation",
   "output": "decimation.png",
   "reference": "decimation.png",
@@ -8,5 +9,5 @@
     "width": 1920,
     "height": 1080
   },
-  "ssim_threshold": 0.98
+  "ssim_threshold": 0.93
 }

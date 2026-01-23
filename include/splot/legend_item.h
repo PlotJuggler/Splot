@@ -34,68 +34,68 @@ namespace splot {
  */
 class LegendItem {
 public:
-    LegendItem(const std::string& name, const Color& color);
-    ~LegendItem();
+  LegendItem(const std::string& name, const Color& color);
+  ~LegendItem();
 
-    // Non-copyable, movable
-    LegendItem(const LegendItem&) = delete;
-    LegendItem& operator=(const LegendItem&) = delete;
-    LegendItem(LegendItem&&) noexcept;
-    LegendItem& operator=(LegendItem&&) noexcept;
+  // Non-copyable, movable
+  LegendItem(const LegendItem&) = delete;
+  LegendItem& operator=(const LegendItem&) = delete;
+  LegendItem(LegendItem&&) noexcept;
+  LegendItem& operator=(LegendItem&&) noexcept;
 
-    /**
-     * @brief Set the item name displayed in legend
-     */
-    void setName(const std::string& name);
+  /**
+   * @brief Set the item name displayed in legend
+   */
+  void setName(const std::string& name);
 
-    /**
-     * @brief Get the item name
-     */
-    std::string name() const;
+  /**
+   * @brief Get the item name
+   */
+  std::string name() const;
 
-    /**
-     * @brief Set the color swatch color
-     */
-    void setColor(const Color& color);
+  /**
+   * @brief Set the color swatch color
+   */
+  void setColor(const Color& color);
 
-    /**
-     * @brief Get the color swatch color
-     */
-    Color color() const;
+  /**
+   * @brief Get the color swatch color
+   */
+  Color color() const;
 
-    /**
-     * @brief Set the text color (default: black)
-     */
-    void setTextColor(const Color& color);
+  /**
+   * @brief Set the text color (default: black)
+   */
+  void setTextColor(const Color& color);
 
-    /**
-     * @brief Get the text color
-     */
-    Color textColor() const;
+  /**
+   * @brief Get the text color
+   */
+  Color textColor() const;
 
-    /**
-     * @brief Set visibility (for future use)
-     */
-    void setVisible(bool visible);
+  /**
+   * @brief Set visibility (for future use)
+   */
+  void setVisible(bool visible);
 
-    /**
-     * @brief Check if item is visible
-     */
-    bool isVisible() const;
+  /**
+   * @brief Check if item is visible
+   */
+  bool isVisible() const;
 
-    /**
-     * @brief Set callback invoked when item is clicked
-     */
-    void setOnClicked(std::function<void()> callback);
+  /**
+   * @brief Set callback invoked when item is clicked
+   */
+  void setOnClicked(std::function<void()> callback);
 
-    /**
-     * @brief Invoke the click callback (called by PlotLegend)
-     */
-    void invokeClicked();
+  /**
+   * @brief Invoke the click callback (called by PlotLegend)
+   */
+  void invokeClicked();
 
 private:
-    struct Impl;
-    std::unique_ptr<Impl> impl_;
+  struct Impl;
+  std::unique_ptr<Impl> impl_;
 };
 
 }  // namespace splot

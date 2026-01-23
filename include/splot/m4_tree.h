@@ -89,10 +89,10 @@ struct M4Node {
     }
 
     return {
-      left.first,                          // First from left subtree
-      std::min(left.min, right.min),       // Min of both
-      std::max(left.max, right.max),       // Max of both
-      right.last                           // Last from right subtree
+      left.first,                     // First from left subtree
+      std::min(left.min, right.min),  // Min of both
+      std::max(left.max, right.max),  // Max of both
+      right.last                      // Last from right subtree
     };
   }
 

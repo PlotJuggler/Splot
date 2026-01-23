@@ -22,6 +22,7 @@
 #include "splot/plot_area.h"
 #include "splot/plot_axis.h"
 #include "splot/plot_grid.h"
+#include "splot/plot_series_data.h"
 #include "splot/text_renderer.h"
 
 #include <QApplication>
@@ -59,16 +60,25 @@ size_t g_initial_points = 100000;
 enum class DecimationMode { TREE, ON_THE_FLY, OFF };
 DecimationMode g_decimation_mode = DecimationMode::TREE;
 
-// Shared data buffer for both plots
-std::vector<double> x_data;
-std::vector<double> y_data;
+// Primary data store (streaming push/pop)
+splot::VectorSeriesData series_data;
 
-// Reusable float buffers to avoid allocation every frame
+// Contiguous buffers for Qwt (which requires double* arrays)
+std::vector<double> x_qwt;
+std::vector<double> y_qwt;
+
+// Reusable float buffers for tree-based decimation
 std::vector<float> x_float;
 std::vector<float> y_float;
 
 // Decimation support
 splot::DecimatedSeries decimated_series;
+
+// Streaming config: points pushed per frame (= x spacing * scroll speed)
+// With x_step=1/1000 and scroll=0.1, we get 100 new points/frame
+constexpr double X_STEP = 1.0 / 1000.0;
+constexpr double SCROLL_SPEED = 0.1;
+constexpr size_t POINTS_PER_FRAME = static_cast<size_t>(SCROLL_SPEED / X_STEP);  // 100
 
 // Splot components
 std::unique_ptr<splot::PlotAxis> left_axis;
@@ -93,21 +103,29 @@ float pixelToNdcY(float py, int height) {
   return 1.0F - (py / static_cast<float>(height)) * 2.0F;
 }
 
-void renderSplotCurveBatched(const std::vector<double>& xs, const std::vector<double>& ys,
-                             const splot::Color& color, float line_width, splot::PlotArea& area,
-                             splot::LineRenderer& lines, int canvas_width, int canvas_height) {
-  size_t segments_in_batch = 0;
+void renderSplotCurveBatched(const splot::PlotSeriesData& data, const splot::Color& color,
+                             float line_width, splot::PlotArea& area, splot::LineRenderer& lines,
+                             int canvas_width, int canvas_height) {
+  size_t count = data.size();
+  if (count < 2) {
+    return;
+  }
 
-  for (size_t i = 0; i + 1 < xs.size(); ++i) {
-    auto px0 = static_cast<float>(area.dataToPixelX(xs[i]));
-    auto py0 = static_cast<float>(area.dataToPixelY(ys[i]));
-    auto px1 = static_cast<float>(area.dataToPixelX(xs[i + 1]));
-    auto py1 = static_cast<float>(area.dataToPixelY(ys[i + 1]));
+  size_t segments_in_batch = 0;
+  splot::Point2D prev = data.sample(0);
+
+  for (size_t i = 1; i < count; ++i) {
+    splot::Point2D cur = data.sample(i);
+    auto px0 = static_cast<float>(area.dataToPixelX(prev.x));
+    auto py0 = static_cast<float>(area.dataToPixelY(prev.y));
+    auto px1 = static_cast<float>(area.dataToPixelX(cur.x));
+    auto py1 = static_cast<float>(area.dataToPixelY(cur.y));
 
     lines.addSegment(pixelToNdcX(px0, canvas_width), pixelToNdcY(py0, canvas_height),
                      pixelToNdcX(px1, canvas_width), pixelToNdcY(py1, canvas_height), color,
                      line_width);
 
+    prev = cur;
     ++segments_in_batch;
 
     // Flush batch before hitting LineRenderer's MAX_SEGMENTS limit
@@ -141,65 +159,79 @@ void renderSplotCurveDecimated(splot::PlotArea& area, splot::LineRenderer& lines
   }
 }
 
-void renderSplotCurveOnTheFlyM4(splot::PlotArea& area, splot::LineRenderer& lines, int canvas_width,
-                                int canvas_height, const splot::Color& color, float line_width) {
+void renderSplotCurveOnTheFlyM4(const splot::PlotSeriesData& data, splot::PlotArea& area,
+                                splot::LineRenderer& lines, int canvas_width, int canvas_height,
+                                const splot::Color& color, float line_width) {
   int plot_width = area.width();
-  if (plot_width <= 0 || x_float.empty()) {
+  size_t n = data.size();
+  if (plot_width <= 0 || n == 0) {
     return;
   }
 
   // Visible data range
-  float x_min = static_cast<float>(area.xScaleMap().dataMin());
-  float x_max = static_cast<float>(area.xScaleMap().dataMax());
+  double x_min = area.xScaleMap().dataMin();
+  double x_max = area.xScaleMap().dataMax();
   if (x_min >= x_max) {
     return;
   }
 
-  size_t n = x_float.size();
   size_t pixel_count = static_cast<size_t>(plot_width);
-  float col_width = (x_max - x_min) / static_cast<float>(pixel_count);
+  double col_width = (x_max - x_min) / static_cast<double>(pixel_count);
 
-  // Find first data point in visible range via binary search
-  auto it = std::lower_bound(x_float.begin(), x_float.end(), x_min);
-  size_t start_idx = static_cast<size_t>(it - x_float.begin());
+  // Binary search for first data point in visible range
+  // (data is monotonic in x for streaming)
+  size_t lo = 0;
+  size_t hi = n;
+  while (lo < hi) {
+    size_t mid = lo + (hi - lo) / 2;
+    if (data.sample(mid).x < x_min) {
+      lo = mid + 1;
+    } else {
+      hi = mid;
+    }
+  }
+  size_t start_idx = lo;
 
   // Single linear scan: compute M4 values per pixel column
-  // Previous column's last value for inter-column connections
-  float prev_x_last = 0.0F;
-  float prev_last = 0.0F;
+  double prev_x_last = 0.0;
+  double prev_last = 0.0;
   bool has_prev = false;
 
   size_t i = start_idx;
   for (size_t col = 0; col < pixel_count && i < n; ++col) {
-    float col_x_min = x_min + static_cast<float>(col) * col_width;
-    float col_x_max = col_x_min + col_width;
+    double col_x_min = x_min + static_cast<double>(col) * col_width;
+    double col_x_max = col_x_min + col_width;
 
     // Skip columns with no data
-    if (i >= n || x_float[i] >= col_x_max) {
+    if (i >= n || data.sample(i).x >= col_x_max) {
       continue;
     }
 
     // First point in this column
-    float x_first = x_float[i];
-    float first = y_float[i];
-    float y_min_val = first;
-    float y_max_val = first;
-    float x_last_val = x_first;
-    float last = first;
+    splot::Point2D pt = data.sample(i);
+    double x_first = pt.x;
+    double first = pt.y;
+    double y_min_val = first;
+    double y_max_val = first;
+    double x_last_val = x_first;
+    double last = first;
 
     ++i;
 
     // Scan remaining points in this column
-    while (i < n && x_float[i] < col_x_max) {
-      float y = y_float[i];
-      if (y < y_min_val) {
-        y_min_val = y;
+    while (i < n) {
+      pt = data.sample(i);
+      if (pt.x >= col_x_max) {
+        break;
       }
-      if (y > y_max_val) {
-        y_max_val = y;
+      if (pt.y < y_min_val) {
+        y_min_val = pt.y;
       }
-      x_last_val = x_float[i];
-      last = y;
+      if (pt.y > y_max_val) {
+        y_max_val = pt.y;
+      }
+      x_last_val = pt.x;
+      last = pt.y;
       ++i;
     }
 
@@ -273,11 +305,11 @@ void renderSplot(splot::PlotArea& area, splot::LineRenderer& lines, splot::TextR
                                 splot::Color::rgb(LINE_R, LINE_G, LINE_B), LINE_WIDTH);
       break;
     case DecimationMode::ON_THE_FLY:
-      renderSplotCurveOnTheFlyM4(area, lines, width, height,
+      renderSplotCurveOnTheFlyM4(series_data, area, lines, width, height,
                                  splot::Color::rgb(LINE_R, LINE_G, LINE_B), LINE_WIDTH);
       break;
     case DecimationMode::OFF:
-      renderSplotCurveBatched(x_data, y_data, splot::Color::rgb(LINE_R, LINE_G, LINE_B), LINE_WIDTH,
+      renderSplotCurveBatched(series_data, splot::Color::rgb(LINE_R, LINE_G, LINE_B), LINE_WIDTH,
                               area, lines, width, height);
       break;
   }
@@ -301,7 +333,7 @@ public:
     resize(1280, 900);
 
     setupUi();
-    generateData();
+    generateInitialData();
     setupQwt();
     setupSplot();
     startAnimationLoop();
@@ -396,69 +428,84 @@ private:
     qwt_curve_->setPen(QPen(line_color, LINE_WIDTH));
     qwt_curve_->setRenderHint(QwtPlotItem::RenderAntialiased, true);
     qwt_curve_->attach(qwt_plot_);
-
-    // Initial data
-    qwt_curve_->setSamples(x_data.data(), y_data.data(), static_cast<int>(x_data.size()));
   }
 
   void setupSplot() {
-    // Configure plot area to match Qwt range
-    splot_widget_->plotArea().setXRange(splot::RangeD(0.0, x_data.back()));
     splot_widget_->plotArea().setYRange(splot::RangeD(-2.0, 2.0));
     splot_widget_->plotArea().setMargins(60, 20, 20, 40);
-
-    // Set render callback
     splot_widget_->setRenderCallback(renderSplot);
-
-    // Set background color (white to match Qwt)
     splot_widget_->setBackgroundColor(1.0F, 1.0F, 1.0F);
-
-    // Disable interaction for comparison (focus on rendering perf)
     splot_widget_->setZoomEnabled(false);
     splot_widget_->setPanEnabled(false);
-
-    // Set FPS to 0 - we'll manually trigger updates
     splot_widget_->setTargetFps(0);
   }
 
-  void generateData() {
-    x_data.resize(num_points_);
-    y_data.resize(num_points_);
-
-    std::mt19937 rng(42);  // Fixed seed for reproducibility
-    std::uniform_real_distribution<double> noise(-0.4, 0.4);
+  void generateInitialData() {
+    // Fill the series with initial points (one-time)
+    series_data.clear();
+    rng_.seed(42);
 
     for (size_t i = 0; i < num_points_; ++i) {
-      double t = static_cast<double>(i) / 1000.0 + time_offset_;
-      x_data[i] = t;
-      y_data[i] = std::sin(t) + noise(rng);
+      double t = static_cast<double>(i) * X_STEP;
+      series_data.pushBack(t, std::sin(t) + noise_dist_(rng_));
     }
+    next_x_ = static_cast<double>(num_points_) * X_STEP;
 
-    // Convert to float for Splot (reuse float buffers)
-    x_float.resize(num_points_);
-    y_float.resize(num_points_);
-    for (size_t i = 0; i < num_points_; ++i) {
-      x_float[i] = static_cast<float>(x_data[i]);
-      y_float[i] = static_cast<float>(y_data[i]);
+    updateAxes();
+  }
+
+  void streamData() {
+    // Push new points at the back, pop old from front (constant buffer size)
+    for (size_t i = 0; i < POINTS_PER_FRAME; ++i) {
+      series_data.pushBack(next_x_, std::sin(next_x_) + noise_dist_(rng_));
+      next_x_ += X_STEP;
     }
+    series_data.popFront(POINTS_PER_FRAME);
+  }
 
-    // Only build the decimation tree when in TREE mode
-    if (g_decimation_mode == DecimationMode::TREE) {
-      auto tree_start = std::chrono::high_resolution_clock::now();
-      decimated_series.setData(x_float.data(), y_float.data(), num_points_);
-      decimated_series.setDecimationEnabled(true);
-      auto tree_end = std::chrono::high_resolution_clock::now();
-      last_tree_build_ms_ =
-          std::chrono::duration<double, std::milli>(tree_end - tree_start).count();
-    } else {
+  void rebuildTreeIfNeeded() {
+    if (g_decimation_mode != DecimationMode::TREE) {
       last_tree_build_ms_ = 0.0;
+      return;
     }
 
-    // Update axis range based on data
-    if (!x_data.empty()) {
-      qwt_plot_->setAxisScale(QwtPlot::xBottom, x_data.front(), x_data.back());
-      qwt_plot_->setAxisScale(QwtPlot::yLeft, -2.0, 2.0);
-      splot_widget_->plotArea().setXRange(splot::RangeD(x_data.front(), x_data.back()));
+    // Convert to float and rebuild tree (the expensive path)
+    size_t n = series_data.size();
+    x_float.resize(n);
+    y_float.resize(n);
+    for (size_t i = 0; i < n; ++i) {
+      splot::Point2D pt = series_data.sample(i);
+      x_float[i] = static_cast<float>(pt.x);
+      y_float[i] = static_cast<float>(pt.y);
+    }
+
+    auto tree_start = std::chrono::high_resolution_clock::now();
+    decimated_series.setData(x_float.data(), y_float.data(), n);
+    decimated_series.setDecimationEnabled(true);
+    auto tree_end = std::chrono::high_resolution_clock::now();
+    last_tree_build_ms_ = std::chrono::duration<double, std::milli>(tree_end - tree_start).count();
+  }
+
+  void updateAxes() {
+    if (series_data.size() == 0) {
+      return;
+    }
+    double x_first = series_data.sample(0).x;
+    double x_last = series_data.sample(series_data.size() - 1).x;
+    qwt_plot_->setAxisScale(QwtPlot::xBottom, x_first, x_last);
+    qwt_plot_->setAxisScale(QwtPlot::yLeft, -2.0, 2.0);
+    splot_widget_->plotArea().setXRange(splot::RangeD(x_first, x_last));
+  }
+
+  void copyToQwtBuffers() {
+    // Qwt requires contiguous double* arrays
+    size_t n = series_data.size();
+    x_qwt.resize(n);
+    y_qwt.resize(n);
+    for (size_t i = 0; i < n; ++i) {
+      splot::Point2D pt = series_data.sample(i);
+      x_qwt[i] = pt.x;
+      y_qwt[i] = pt.y;
     }
   }
 
@@ -469,25 +516,32 @@ private:
   }
 
   void updateFrame() {
-    // Scroll the wave
-    time_offset_ += 0.1;
-
     auto gen_start = std::chrono::high_resolution_clock::now();
-    generateData();
+
+    // Handle point count changes (up/down keys)
+    if (series_data.size() != num_points_) {
+      generateInitialData();
+    } else {
+      streamData();
+    }
+
+    rebuildTreeIfNeeded();
+    updateAxes();
+    copyToQwtBuffers();
+
     auto gen_end = std::chrono::high_resolution_clock::now();
     double gen_ms = std::chrono::duration<double, std::milli>(gen_end - gen_start).count();
     double tree_ms = last_tree_build_ms_;
 
     // Update Qwt and measure time
     auto qwt_start = std::chrono::high_resolution_clock::now();
-    qwt_curve_->setSamples(x_data.data(), y_data.data(), static_cast<int>(x_data.size()));
+    qwt_curve_->setSamples(x_qwt.data(), y_qwt.data(), static_cast<int>(x_qwt.size()));
     qwt_plot_->replot();
     auto qwt_end = std::chrono::high_resolution_clock::now();
     double qwt_ms = std::chrono::duration<double, std::milli>(qwt_end - qwt_start).count();
     updateQwtFps(qwt_ms);
 
     // Update Splot and measure time
-    // Use repaint() instead of update() for synchronous rendering
     auto splot_start = std::chrono::high_resolution_clock::now();
     splot_widget_->repaint();
     auto splot_end = std::chrono::high_resolution_clock::now();
@@ -557,8 +611,10 @@ private:
 
   // Data
   size_t num_points_ = g_initial_points;
-  double time_offset_ = 0.0;
   double last_tree_build_ms_ = 0.0;
+  double next_x_ = 0.0;
+  std::mt19937 rng_{ 42 };
+  std::uniform_real_distribution<double> noise_dist_{ -0.4, 0.4 };
 
   // Widgets
   QwtPlot* qwt_plot_ = nullptr;

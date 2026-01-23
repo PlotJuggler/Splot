@@ -1,0 +1,13 @@
+{
+  "name": "large_batch",
+  "description":
+      "Renders 200K segments (2x GPU buffer limit) in a single batch. Tests that LineRenderer chunked draw calls work correctly. If chunking fails, the bottom portion of the image would be blank.",
+  "executable": "test_visual_large_batch",
+  "output": "large_batch.png",
+  "reference": "large_batch.png",
+  "resolution": {
+    "width": 1920,
+    "height": 1080
+  },
+  "ssim_threshold": 0.99
+}

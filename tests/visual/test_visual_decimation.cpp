@@ -5,7 +5,21 @@
  * Tests decimated curve rendering with:
  * - Min-Max decimation (top row)
  * - M4 decimation (bottom row)
- * Both showing same large dataset at different zoom levels
+ * Both showing same large dataset at different zoom levels.
+ *
+ * REFERENCE IMAGE POLICY:
+ * The reference image is generated using RAW mode (--raw flag), which renders
+ * ALL data points directly without any decimation. This serves as the ground
+ * truth. The test then renders the same data with decimation and compares
+ * against the RAW reference using SSIM. This measures decimation QUALITY —
+ * how closely the decimated output approximates the true signal.
+ *
+ * The reference image must NEVER be regenerated unless the test data or layout
+ * changes. If the SSIM drops below threshold, it means the decimation algorithm
+ * has a quality regression — fix the algorithm, not the reference.
+ *
+ * To regenerate reference (only if test data/layout changes):
+ *   ./test_visual_decimation --raw -o tests/data/visual/reference/decimation.png
  */
 
 #if defined(__clang__)
@@ -45,6 +59,8 @@ constexpr int kGridRows = 2;
 constexpr int kMargin = 30;
 constexpr int kSubplotMargin = 40;
 
+enum class RenderMode { RAW, MIN_MAX, M4 };
+
 struct TestState {
   splot::Renderer renderer;
   splot::LineRenderer line_renderer;
@@ -59,6 +75,7 @@ struct TestState {
   int export_width = 1920;
   int export_height = 1080;
   int frame_count = 0;
+  bool raw_mode = false;
   bool done = false;
 };
 
@@ -104,7 +121,7 @@ void generateData() {
 }
 
 void renderSubplot(int row, int col, int canvas_width, int canvas_height, float x_min, float x_max,
-                   bool use_m4) {
+                   RenderMode mode) {
   // Calculate subplot bounds
   int subplot_width = (canvas_width - kMargin * (kGridCols + 1)) / kGridCols;
   int subplot_height = (canvas_height - kMargin * (kGridRows + 1)) / kGridRows;
@@ -164,11 +181,31 @@ void renderSubplot(int row, int col, int canvas_width, int canvas_height, float 
     return { toNdcX(px, canvas_width), toNdcY(py, canvas_height) };
   };
 
-  // Render decimated data
+  // Color matches row position (not mode), so reference and test use the same colors
   splot::Color curve_color =
-      use_m4 ? splot::Color::rgb(0.2F, 0.6F, 0.2F) : splot::Color::rgb(0.2F, 0.4F, 0.8F);
+      (row == 1) ? splot::Color::rgb(0.2F, 0.6F, 0.2F) : splot::Color::rgb(0.2F, 0.4F, 0.8F);
 
-  if (use_m4) {
+  if (mode == RenderMode::RAW) {
+    // RAW rendering: draw all visible points as connected line segments (ground truth)
+    float prev_nx = 0.0F;
+    float prev_ny = 0.0F;
+    bool have_prev = false;
+
+    for (size_t i = 0; i < kDataPoints; ++i) {
+      float dx = g_state.x_data[i];
+      if (dx < x_min || dx > x_max) {
+        have_prev = false;
+        continue;
+      }
+      auto [nx, ny] = dataToNdc(dx, g_state.y_data[i]);
+      if (have_prev) {
+        g_state.line_renderer.addSegment(prev_nx, prev_ny, nx, ny, curve_color, 1.5F);
+      }
+      prev_nx = nx;
+      prev_ny = ny;
+      have_prev = true;
+    }
+  } else if (mode == RenderMode::M4) {
     // M4 rendering: first-min-max-last per pixel
     auto m4_lines = g_state.series.getM4Lines(pixel_count, splot::RangeF(x_min, x_max));
 
@@ -177,10 +214,10 @@ void renderSubplot(int row, int col, int canvas_width, int canvas_height, float 
     bool have_prev = false;
 
     for (const auto& line : m4_lines) {
-      auto [fx, fy] = dataToNdc(line.x, line.first);
-      auto [minx, miny] = dataToNdc(line.x, line.min);
-      auto [maxx, maxy] = dataToNdc(line.x, line.max);
-      auto [lx, ly] = dataToNdc(line.x, line.last);
+      auto [fx, fy] = dataToNdc(line.x_first, line.first);
+      auto [minx, miny] = dataToNdc(line.x_first, line.min);
+      auto [maxx, maxy] = dataToNdc(line.x_first, line.max);
+      auto [lx, ly] = dataToNdc(line.x_first, line.last);
 
       // Connect to previous segment
       if (have_prev) {
@@ -210,8 +247,8 @@ void renderSubplot(int row, int col, int canvas_width, int canvas_height, float 
     }
   }
 
-  // Add label
-  const char* label = use_m4 ? "M4 Decimation" : "Min-Max Decimation";
+  // Add label (matches row position so reference and test have identical labels)
+  const char* label = (row == 1) ? "M4 Decimation" : "Min-Max Decimation";
   float label_x = static_cast<float>(plot_left + plot_width / 2);
   float label_y = static_cast<float>(subplot_top + 15);
 
@@ -235,16 +272,22 @@ void renderTestPattern(int canvas_width, int canvas_height) {
   // Set up text rendering projection - must be called before any drawText
   g_state.text_renderer.beginFrame(canvas_width, canvas_height);
 
-  // Row 0 (top): Min-Max decimation at different zoom levels
-  // Full range, 50% zoom, 10% zoom
-  renderSubplot(0, 0, canvas_width, canvas_height, 0.0F, 100.0F, false);
-  renderSubplot(0, 1, canvas_width, canvas_height, 25.0F, 75.0F, false);
-  renderSubplot(0, 2, canvas_width, canvas_height, 45.0F, 55.0F, false);
+  // In RAW mode (for reference generation), all subplots render the full dataset directly.
+  // In normal mode (for testing), top=MinMax, bottom=M4.
+  // NOTE: RAW mode can produce 300K+ segments total across all subplots, exceeding
+  // the GPU buffer limit. The LineRenderer handles this transparently via chunked draw calls.
+  RenderMode top_mode = g_state.raw_mode ? RenderMode::RAW : RenderMode::MIN_MAX;
+  RenderMode bottom_mode = g_state.raw_mode ? RenderMode::RAW : RenderMode::M4;
 
-  // Row 1 (bottom): M4 decimation at same zoom levels
-  renderSubplot(1, 0, canvas_width, canvas_height, 0.0F, 100.0F, true);
-  renderSubplot(1, 1, canvas_width, canvas_height, 25.0F, 75.0F, true);
-  renderSubplot(1, 2, canvas_width, canvas_height, 45.0F, 55.0F, true);
+  // Row 0 (top): Full range, 50% zoom, 10% zoom
+  renderSubplot(0, 0, canvas_width, canvas_height, 0.0F, 100.0F, top_mode);
+  renderSubplot(0, 1, canvas_width, canvas_height, 25.0F, 75.0F, top_mode);
+  renderSubplot(0, 2, canvas_width, canvas_height, 45.0F, 55.0F, top_mode);
+
+  // Row 1 (bottom): Same zoom levels
+  renderSubplot(1, 0, canvas_width, canvas_height, 0.0F, 100.0F, bottom_mode);
+  renderSubplot(1, 1, canvas_width, canvas_height, 25.0F, 75.0F, bottom_mode);
+  renderSubplot(1, 2, canvas_width, canvas_height, 45.0F, 55.0F, bottom_mode);
 
   g_state.line_renderer.draw(canvas_width, canvas_height);
   g_state.text_renderer.flush(canvas_width, canvas_height);
@@ -305,6 +348,7 @@ int main(int argc, char* argv[]) {
   app.add_option("-o,--output", g_state.output_path, "Output PNG path")->required();
   app.add_option("-w,--width", g_state.export_width, "Export width")->default_val(1920);
   app.add_option("--height", g_state.export_height, "Export height")->default_val(1080);
+  app.add_flag("--raw", g_state.raw_mode, "Render RAW (no decimation) for reference generation");
 
   try {
     app.parse(argc, argv);

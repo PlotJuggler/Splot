@@ -57,9 +57,12 @@ enum class BufferType {
 template <typename T>
 class StreamingBuffer {
 public:
-  explicit StreamingBuffer(BufferType type) : type_(type) {}
+  explicit StreamingBuffer(BufferType type) : type_(type) {
+  }
 
-  ~StreamingBuffer() { shutdown(); }
+  ~StreamingBuffer() {
+    shutdown();
+  }
 
   // Non-copyable, movable
   StreamingBuffer(const StreamingBuffer&) = delete;
@@ -81,17 +84,23 @@ public:
   /**
    * @brief Check if initialized
    */
-  [[nodiscard]] bool isInitialized() const { return initialized_; }
+  [[nodiscard]] bool isInitialized() const {
+    return initialized_;
+  }
 
   /**
    * @brief Get current element count
    */
-  [[nodiscard]] size_t size() const { return size_; }
+  [[nodiscard]] size_t size() const {
+    return size_;
+  }
 
   /**
    * @brief Get current capacity
    */
-  [[nodiscard]] size_t capacity() const { return data_.size(); }
+  [[nodiscard]] size_t capacity() const {
+    return data_.size();
+  }
 
   /**
    * @brief Clear all data (keeps capacity)
@@ -146,12 +155,16 @@ public:
   /**
    * @brief Get raw data pointer (const)
    */
-  [[nodiscard]] const T* data() const { return data_.data(); }
+  [[nodiscard]] const T* data() const {
+    return data_.data();
+  }
 
   /**
    * @brief Check if any data is dirty
    */
-  [[nodiscard]] bool isDirty() const { return dirty_.isDirty(); }
+  [[nodiscard]] bool isDirty() const {
+    return dirty_.isDirty();
+  }
 
   /**
    * @brief Upload dirty data to GPU

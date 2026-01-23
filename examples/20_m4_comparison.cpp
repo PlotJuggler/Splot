@@ -127,7 +127,7 @@ void renderSeries(const splot::DecimatedSeries& series, int fb_width, float r, f
     }
 
     for (size_t i = 0; i < lines.size(); ++i) {
-      float norm_x = (lines[i].x - x_min) / (x_max - x_min);
+      float norm_x = (lines[i].x_first - x_min) / (x_max - x_min);
       float screen_x = -0.95F + norm_x * 0.9F;  // Left half of screen
 
       float y_first = lines[i].first * 0.4F + y_offset;
@@ -151,7 +151,7 @@ void renderSeries(const splot::DecimatedSeries& series, int fb_width, float r, f
 
       // Connect to next: last -> first of next
       if (i + 1 < lines.size()) {
-        float next_norm_x = (lines[i + 1].x - x_min) / (x_max - x_min);
+        float next_norm_x = (lines[i + 1].x_first - x_min) / (x_max - x_min);
         float next_x = -0.95F + next_norm_x * 0.9F;
         float next_first = lines[i + 1].first * 0.4F + y_offset;
         float conn[4] = { screen_x, y_last, next_x, next_first };

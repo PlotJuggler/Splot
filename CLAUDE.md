@@ -425,8 +425,19 @@ text_renderer.flush(width, height);       // Render to screen
 
 **SSIM Thresholds:**
 - `0.99` - Standard threshold, allows minor antialiasing differences
-- `0.98` - For tests with more variation (decimation, noise)
+- `0.93` - Decimation quality test (compares decimated vs RAW ground truth)
 - `1.0` - Exact match required (rarely used)
+
+**Decimation Visual Test — Special Policy:**
+
+The `test_visual_decimation` reference image is generated using `--raw` mode (renders ALL data points without decimation). This RAW rendering is the **ground truth**. The test then renders the same data with MinMax/M4 decimation and compares against it.
+
+- **Reference must NEVER be regenerated** unless the test data or layout changes
+- **SSIM decrease = decimation quality regression** — fix the algorithm, not the reference
+- To regenerate (ONLY if test data/layout changes):
+  ```bash
+  ./tests/visual/test_visual_decimation --raw -o tests/data/visual/reference/decimation.png
+  ```
 
 ### Built-in Commands
 

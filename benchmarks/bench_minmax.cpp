@@ -191,7 +191,8 @@ void benchSeriesGetVerticalLines(size_t dataSize, size_t pixelCount) {
   volatile size_t sink = 0;
   auto start = Clock::now();
   for (int i = 0; i < 100; ++i) {  // 100 iterations for averaging
-    auto lines = series.getVerticalLines(pixelCount, 0.0f, static_cast<float>(dataSize - 1));
+    auto lines =
+        series.getVerticalLines(pixelCount, splot::RangeF(0.0f, static_cast<float>(dataSize - 1)));
     sink = lines.size();
   }
   auto end = Clock::now();

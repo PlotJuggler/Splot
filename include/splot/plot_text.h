@@ -46,167 +46,165 @@ class PlotArea;
  */
 class PlotText {
 public:
-    /**
-     * @brief Construct a text annotation
-     * @param x X data coordinate (anchor position)
-     * @param y Y data coordinate (anchor position)
-     * @param text Text content to display
-     */
-    PlotText(double x, double y, const std::string& text);
-    ~PlotText();
+  /**
+   * @brief Construct a text annotation
+   * @param x X data coordinate (anchor position)
+   * @param y Y data coordinate (anchor position)
+   * @param text Text content to display
+   */
+  PlotText(double x, double y, const std::string& text);
+  ~PlotText();
 
-    // Non-copyable, movable
-    PlotText(const PlotText&) = delete;
-    PlotText& operator=(const PlotText&) = delete;
-    PlotText(PlotText&&) noexcept;
-    PlotText& operator=(PlotText&&) noexcept;
+  // Non-copyable, movable
+  PlotText(const PlotText&) = delete;
+  PlotText& operator=(const PlotText&) = delete;
+  PlotText(PlotText&&) noexcept;
+  PlotText& operator=(PlotText&&) noexcept;
 
-    // -------------------------------------------------------------------------
-    // Position
-    // -------------------------------------------------------------------------
+  // -------------------------------------------------------------------------
+  // Position
+  // -------------------------------------------------------------------------
 
-    /**
-     * @brief Set data position
-     */
-    void setPosition(double x, double y);
+  /**
+   * @brief Set data position
+   */
+  void setPosition(double x, double y);
 
-    /**
-     * @brief Get X data coordinate
-     */
-    [[nodiscard]] double x() const;
+  /**
+   * @brief Get X data coordinate
+   */
+  [[nodiscard]] double x() const;
 
-    /**
-     * @brief Get Y data coordinate
-     */
-    [[nodiscard]] double y() const;
+  /**
+   * @brief Get Y data coordinate
+   */
+  [[nodiscard]] double y() const;
 
-    // -------------------------------------------------------------------------
-    // Text content
-    // -------------------------------------------------------------------------
+  // -------------------------------------------------------------------------
+  // Text content
+  // -------------------------------------------------------------------------
 
-    /**
-     * @brief Set text content
-     */
-    void setText(const std::string& text);
+  /**
+   * @brief Set text content
+   */
+  void setText(const std::string& text);
 
-    /**
-     * @brief Get text content
-     */
-    [[nodiscard]] const std::string& text() const;
+  /**
+   * @brief Get text content
+   */
+  [[nodiscard]] const std::string& text() const;
 
-    // -------------------------------------------------------------------------
-    // Text appearance
-    // -------------------------------------------------------------------------
+  // -------------------------------------------------------------------------
+  // Text appearance
+  // -------------------------------------------------------------------------
 
-    /**
-     * @brief Set text color
-     */
-    void setColor(const Color& color);
+  /**
+   * @brief Set text color
+   */
+  void setColor(const Color& color);
 
-    /**
-     * @brief Get text color
-     */
-    [[nodiscard]] Color color() const;
+  /**
+   * @brief Get text color
+   */
+  [[nodiscard]] Color color() const;
 
-    /**
-     * @brief Set font size in pixels
-     */
-    void setFontSize(float size);
+  /**
+   * @brief Set font size in pixels
+   */
+  void setFontSize(float size);
 
-    /**
-     * @brief Get font size
-     */
-    [[nodiscard]] float fontSize() const;
+  /**
+   * @brief Get font size
+   */
+  [[nodiscard]] float fontSize() const;
 
-    /**
-     * @brief Set horizontal alignment relative to anchor
-     */
-    void setAlign(TextAlign align);
+  /**
+   * @brief Set horizontal alignment relative to anchor
+   */
+  void setAlign(TextAlign align);
 
-    /**
-     * @brief Get horizontal alignment
-     */
-    [[nodiscard]] TextAlign align() const;
+  /**
+   * @brief Get horizontal alignment
+   */
+  [[nodiscard]] TextAlign align() const;
 
-    /**
-     * @brief Set vertical baseline relative to anchor
-     */
-    void setBaseline(TextBaseline baseline);
+  /**
+   * @brief Set vertical baseline relative to anchor
+   */
+  void setBaseline(TextBaseline baseline);
 
-    /**
-     * @brief Get vertical baseline
-     */
-    [[nodiscard]] TextBaseline baseline() const;
+  /**
+   * @brief Get vertical baseline
+   */
+  [[nodiscard]] TextBaseline baseline() const;
 
-    // -------------------------------------------------------------------------
-    // Background box
-    // -------------------------------------------------------------------------
+  // -------------------------------------------------------------------------
+  // Background box
+  // -------------------------------------------------------------------------
 
-    /**
-     * @brief Enable/disable background box
-     */
-    void setBackgroundEnabled(bool enabled);
+  /**
+   * @brief Enable/disable background box
+   */
+  void setBackgroundEnabled(bool enabled);
 
-    /**
-     * @brief Check if background is enabled
-     */
-    [[nodiscard]] bool isBackgroundEnabled() const;
+  /**
+   * @brief Check if background is enabled
+   */
+  [[nodiscard]] bool isBackgroundEnabled() const;
 
-    /**
-     * @brief Set background color
-     */
-    void setBackgroundColor(const Color& color);
+  /**
+   * @brief Set background color
+   */
+  void setBackgroundColor(const Color& color);
 
-    /**
-     * @brief Get background color
-     */
-    [[nodiscard]] Color backgroundColor() const;
+  /**
+   * @brief Get background color
+   */
+  [[nodiscard]] Color backgroundColor() const;
 
-    /**
-     * @brief Set padding around text (for background box)
-     */
-    void setPadding(float padding);
+  /**
+   * @brief Set padding around text (for background box)
+   */
+  void setPadding(float padding);
 
-    /**
-     * @brief Get padding
-     */
-    [[nodiscard]] float padding() const;
+  /**
+   * @brief Get padding
+   */
+  [[nodiscard]] float padding() const;
 
-    // -------------------------------------------------------------------------
-    // Visibility
-    // -------------------------------------------------------------------------
+  // -------------------------------------------------------------------------
+  // Visibility
+  // -------------------------------------------------------------------------
 
-    /**
-     * @brief Set visibility
-     */
-    void setVisible(bool visible);
+  /**
+   * @brief Set visibility
+   */
+  void setVisible(bool visible);
 
-    /**
-     * @brief Check visibility
-     */
-    [[nodiscard]] bool isVisible() const;
+  /**
+   * @brief Check visibility
+   */
+  [[nodiscard]] bool isVisible() const;
 
-    // -------------------------------------------------------------------------
-    // Rendering
-    // -------------------------------------------------------------------------
+  // -------------------------------------------------------------------------
+  // Rendering
+  // -------------------------------------------------------------------------
 
-    /**
-     * @brief Render the text annotation
-     *
-     * @param lines Line renderer for background box
-     * @param text Text renderer for the label
-     * @param area Plot area for coordinate transformation
-     * @param canvas_width Canvas width in pixels
-     * @param canvas_height Canvas height in pixels
-     */
-    void render(LineRenderer& lines,
-                TextRenderer& text,
-                const PlotArea& area,
-                int canvas_width, int canvas_height) const;
+  /**
+   * @brief Render the text annotation
+   *
+   * @param lines Line renderer for background box
+   * @param text Text renderer for the label
+   * @param area Plot area for coordinate transformation
+   * @param canvas_width Canvas width in pixels
+   * @param canvas_height Canvas height in pixels
+   */
+  void render(LineRenderer& lines, TextRenderer& text, const PlotArea& area, int canvas_width,
+              int canvas_height) const;
 
 private:
-    struct Impl;
-    std::unique_ptr<Impl> impl_;
+  struct Impl;
+  std::unique_ptr<Impl> impl_;
 };
 
 }  // namespace splot

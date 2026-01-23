@@ -69,17 +69,23 @@ public:
   /**
    * @brief Check if any data is dirty
    */
-  [[nodiscard]] bool isDirty() const { return dirty_first_ < dirty_last_; }
+  [[nodiscard]] bool isDirty() const {
+    return dirty_first_ < dirty_last_;
+  }
 
   /**
    * @brief Get index of first dirty item
    */
-  [[nodiscard]] size_t first() const { return dirty_first_; }
+  [[nodiscard]] size_t first() const {
+    return dirty_first_;
+  }
 
   /**
    * @brief Get index one past the last dirty item
    */
-  [[nodiscard]] size_t last() const { return dirty_last_; }
+  [[nodiscard]] size_t last() const {
+    return dirty_last_;
+  }
 
   /**
    * @brief Get number of dirty items
