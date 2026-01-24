@@ -164,6 +164,7 @@ grep "CMAKE_BUILD_TYPE" CMakeCache.txt
 - `PLOT_REQUIREMENTS.md` - Full feature requirements (derived from Qwt usage in PlotJuggler)
 - `RESEARCH.md` - Backend research, Datoviz analysis, dependency decisions
 - `IMPLEMENTATION_PLAN.md` - Detailed milestone plan with tasks and acceptance criteria
+- `docs/TESTING.md` - How to write and run unit tests and visual regression tests
 
 ## Implementation Phases
 
