@@ -4,45 +4,55 @@ Issues and gaps in the public API, organized by priority.
 
 ---
 
-## High Priority
+## Completed
 
-### 1. Ownership model is error-prone
+### ~~1. Ownership model~~ (done: df75bd8)
 
-`Plot::attachCurve(PlotCurve*)` takes a non-owning raw pointer while `PlotCurve(std::unique_ptr<PlotSeriesData>)` takes ownership. This asymmetry is confusing and invites use-after-free bugs.
+PlotCurve is now a template `PlotCurve<DataT = VectorSeriesData>` inheriting from `PlotCurveBase`. Data ownership is typed and explicit. `Plot::attachCurve(PlotCurveBase*)` accepts any specialization.
 
-**Options:**
-- `plot.attachCurve(std::shared_ptr<PlotCurve>)` for shared ownership
-- `plot.attachCurve(std::unique_ptr<PlotCurve>)` for exclusive ownership (Plot manages lifetime)
-- Keep raw pointer but document lifetime requirements clearly
+### ~~5. Verbose data setup~~ (done: 7c5e78b)
 
-### 2. Plot doesn't expose renderers
+Added `VectorSeriesData(vector, vector)` constructor and `setData(vector, vector)` overload. Combined with the default `PlotCurve` constructor, usage is now:
+```cpp
+PlotCurve curve;
+curve.data().pushBack(x, y);
+```
 
-`PlotLegend`, `PlotMarker`, and `CurveTracker` all require `LineRenderer&`, `MarkerRenderer&`, `TextRenderer&` to render. The `Plot` class creates these internally but doesn't expose them. Users wanting legend/annotations must abandon `Plot` entirely and manually compose all components (the pattern in examples 14-17).
+### ~~10. No curve bounds accessor~~ (done: 7c5e78b)
 
-**Fix options:**
-- `plot.lineRenderer()` / `plot.markerRenderer()` / `plot.textRenderer()` accessors
-- Or integrate these features directly (see #3)
+Added `PlotCurveBase::bounds()` convenience method.
 
-### 3. No legend/annotation/tracker integration in Plot
+### ~~2. Plot doesn't expose renderers~~ (done)
 
-The `Plot` class handles axes, grid, curves, and interaction but stops short of legend and annotations. These are very common plotting features.
+Added `plot.lineRenderer()`, `plot.markerRenderer()`, `plot.textRenderer()` accessors for custom rendering extensions.
 
-**Suggested API:**
+### ~~3. No legend/annotation/tracker integration in Plot~~ (done)
+
+Integrated PlotLegend, PlotMarker, and CurveTracker directly into Plot's render and input pipelines:
 ```cpp
 // Legend
 plot.setLegendVisible(bool);
 plot.setLegendPosition(LegendPosition);
-plot.legend(); // returns PlotLegend& for detailed configuration
+plot.legend(); // PlotLegend& for detailed configuration
 
-// Annotations
-plot.addMarker(PlotMarker marker); // returns handle/index
+// Markers
+plot.addMarker(MarkerType, Point2D); // returns PlotMarker&
 plot.removeMarker(size_t index);
 plot.clearMarkers();
+plot.marker(size_t index); // PlotMarker&
 
-// Curve tracker
+// Tracker
 plot.setTrackerEnabled(bool);
-plot.tracker(); // returns CurveTracker& for configuration
+plot.setTrackerMode(TrackerMode);
+plot.tracker(); // CurveTracker&
 ```
+
+Render order: axes → grid → curves → markers → tracker → zoom rect → legend → text.
+Input priority: legend → tracker → zoomer → panner → magnifier.
+
+---
+
+## High Priority
 
 ### 4. No simple usage example
 
@@ -54,34 +64,9 @@ The examples jump from raw triangle rendering (01) to manual line rendering (03)
 
 ## Medium Priority
 
-### 5. Verbose data setup
-
-Creating a simple curve requires too many steps:
-```cpp
-auto data = std::make_unique<VectorSeriesData>();
-std::deque<double> x(...), y(...);
-data->setData(std::move(x), std::move(y));
-auto curve = std::make_unique<PlotCurve>(std::move(data));
-plot.attachCurve(curve.get());
-```
-
-`VectorSeriesData` also lacks a `std::vector`-based constructor — the most common container users will have.
-
-**Suggested API:**
-```cpp
-// Direct vector constructor
-VectorSeriesData(std::vector<double> x, std::vector<double> y);
-
-// Set data from vectors
-void setData(const std::vector<double>& x, const std::vector<double>& y);
-
-// One-liner on Plot (highest convenience, if ownership model is resolved)
-PlotCurve& plot.addCurve(std::vector<double> x, std::vector<double> y);
-```
-
 ### 6. PlotCurve has no `valueAt(x)` method
 
-Example 17 (curve tracker) implements its own binary search to find the Y value at a given X. This should be a `PlotCurve` method since it has access to the data and knows whether X values are monotonically increasing.
+Example 17 (curve tracker) implements its own binary search to find the Y value at a given X. This should be a `PlotCurveBase` method since it has access to the data and knows whether X values are monotonically increasing.
 
 **Suggested API:**
 ```cpp
@@ -89,11 +74,14 @@ std::optional<double> curve.valueAt(double x) const;
 std::optional<Point2D> curve.nearestPoint(double x) const;
 ```
 
-### 7. Plot::setBackgroundColor vs Renderer::setClearColor confusion
+### 7. Plot::setBackgroundColor is dead code
 
-In example 23, the clear color is set on `g_renderer.setClearColor()`, not on the `Plot`. `Plot::setBackgroundColor()` exists in the header but the actual rendering uses the Renderer's clear color. Users expect `plot.setBackgroundColor()` to work standalone.
+`Plot::setBackgroundColor()` stores a color in `impl_->background_color` but `render()` never uses it. The actual window background is controlled by `Renderer::setClearColor()` which is called before `Plot::render()`. One visual test calls it with no effect.
 
-**Fix:** `Plot::render()` should set the clear color itself, or document the separation clearly.
+**Options:**
+- Remove the method (breaking if anyone relies on it)
+- Have `Plot::render()` draw a filled background quad in the plot area (requires a fill primitive or marker-based approach)
+- Document that window background is the Renderer's responsibility, rename to `setPlotAreaBackground()` if we add plot-area-specific fill
 
 ### 8. Mixed integer types for sizes
 
@@ -110,15 +98,6 @@ The streaming use-case (`pushBack` while rendering) has no documented thread-saf
 ---
 
 ## Low Priority
-
-### 10. No curve data bounds accessor on PlotCurve
-
-To get data bounds you must call `curve.data()->bounds()`. A convenience `curve.bounds()` would be cleaner.
-
-**Suggested API:**
-```cpp
-RectF curve.bounds() const; // delegates to data()->bounds()
-```
 
 ### 11. Marker type mismatches silently ignored
 

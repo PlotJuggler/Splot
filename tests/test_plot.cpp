@@ -1,12 +1,18 @@
 #include "splot/plot.h"
+#include "splot/curve_tracker.h"
+#include "splot/line_renderer.h"
+#include "splot/marker_renderer.h"
 #include "splot/plot_area.h"
 #include "splot/plot_axis.h"
 #include "splot/plot_curve.h"
 #include "splot/plot_grid.h"
+#include "splot/plot_legend.h"
 #include "splot/plot_magnifier.h"
+#include "splot/plot_marker.h"
 #include "splot/plot_panner.h"
 #include "splot/plot_series_data.h"
 #include "splot/plot_zoomer.h"
+#include "splot/text_renderer.h"
 
 #include <gtest/gtest.h>
 #include <cmath>
@@ -294,4 +300,169 @@ TEST(PlotTest, ScrollEventBlockedWhenZoomDisabled) {
   auto x_range_after = plot.plotArea().xScaleMap().dataRange();
   EXPECT_DOUBLE_EQ(x_range_after.min, x_range_before.min);
   EXPECT_DOUBLE_EQ(x_range_after.max, x_range_before.max);
+}
+
+// --- Renderer Access ---
+
+TEST(PlotTest, RendererAccessAfterInit) {
+  splot::Plot plot;
+  plot.init();
+
+  // Should not crash and return valid references
+  auto& lr = plot.lineRenderer();
+  auto& mr = plot.markerRenderer();
+  auto& tr = plot.textRenderer();
+  (void)lr;
+  (void)mr;
+  (void)tr;
+}
+
+// --- Legend Integration ---
+
+TEST(PlotTest, LegendDefaultHidden) {
+  splot::Plot plot;
+  plot.init();
+  EXPECT_FALSE(plot.isLegendVisible());
+}
+
+TEST(PlotTest, LegendVisibilityToggle) {
+  splot::Plot plot;
+  plot.init();
+  plot.setLegendVisible(true);
+  EXPECT_TRUE(plot.isLegendVisible());
+  plot.setLegendVisible(false);
+  EXPECT_FALSE(plot.isLegendVisible());
+}
+
+TEST(PlotTest, LegendPositionSet) {
+  splot::Plot plot;
+  plot.init();
+  plot.setLegendPosition(splot::LegendPosition::TopLeft);
+  EXPECT_EQ(plot.legend().position(), splot::LegendPosition::TopLeft);
+  plot.setLegendPosition(splot::LegendPosition::BottomRight);
+  EXPECT_EQ(plot.legend().position(), splot::LegendPosition::BottomRight);
+}
+
+TEST(PlotTest, LegendAddItem) {
+  splot::Plot plot;
+  plot.init();
+  auto item = plot.legend().addItem("Test Curve", splot::Color::red());
+  EXPECT_EQ(plot.legend().itemCount(), 1u);
+  EXPECT_EQ(item->name(), "Test Curve");
+}
+
+// --- Marker Integration ---
+
+TEST(PlotTest, MarkerAddAndAccess) {
+  splot::Plot plot;
+  plot.init();
+  EXPECT_EQ(plot.markerCount(), 0u);
+
+  auto& m = plot.addMarker(splot::MarkerType::POINT, splot::Point2D(5.0, 3.0));
+  EXPECT_EQ(plot.markerCount(), 1u);
+  EXPECT_EQ(m.type(), splot::MarkerType::POINT);
+  EXPECT_DOUBLE_EQ(m.position().x, 5.0);
+  EXPECT_DOUBLE_EQ(m.position().y, 3.0);
+}
+
+TEST(PlotTest, MarkerMultipleTypes) {
+  splot::Plot plot;
+  plot.init();
+
+  plot.addMarker(splot::MarkerType::HLINE, splot::Point2D(0.0, 100.0));
+  plot.addMarker(splot::MarkerType::VLINE, splot::Point2D(2.5, 0.0));
+  plot.addMarker(splot::MarkerType::POINT, splot::Point2D(1.0, 1.0));
+  EXPECT_EQ(plot.markerCount(), 3u);
+  EXPECT_EQ(plot.marker(0).type(), splot::MarkerType::HLINE);
+  EXPECT_EQ(plot.marker(1).type(), splot::MarkerType::VLINE);
+  EXPECT_EQ(plot.marker(2).type(), splot::MarkerType::POINT);
+}
+
+TEST(PlotTest, MarkerRemove) {
+  splot::Plot plot;
+  plot.init();
+
+  plot.addMarker(splot::MarkerType::HLINE, splot::Point2D(0.0, 1.0));
+  plot.addMarker(splot::MarkerType::VLINE, splot::Point2D(2.0, 0.0));
+  EXPECT_EQ(plot.markerCount(), 2u);
+
+  plot.removeMarker(0);
+  EXPECT_EQ(plot.markerCount(), 1u);
+  EXPECT_EQ(plot.marker(0).type(), splot::MarkerType::VLINE);
+}
+
+TEST(PlotTest, MarkerClear) {
+  splot::Plot plot;
+  plot.init();
+
+  plot.addMarker(splot::MarkerType::POINT, splot::Point2D(1.0, 1.0));
+  plot.addMarker(splot::MarkerType::POINT, splot::Point2D(2.0, 2.0));
+  EXPECT_EQ(plot.markerCount(), 2u);
+
+  plot.clearMarkers();
+  EXPECT_EQ(plot.markerCount(), 0u);
+}
+
+TEST(PlotTest, MarkerConfiguration) {
+  splot::Plot plot;
+  plot.init();
+
+  auto& m = plot.addMarker(splot::MarkerType::POINT, splot::Point2D(1.0, 1.0));
+  m.setColor(splot::Color::red());
+  m.setSize(15.0F);
+  m.setShape(splot::MarkerShape::Diamond);
+  EXPECT_EQ(m.shape(), splot::MarkerShape::Diamond);
+  EXPECT_FLOAT_EQ(m.size(), 15.0F);
+}
+
+// --- Tracker Integration ---
+
+TEST(PlotTest, TrackerDefaultDisabled) {
+  splot::Plot plot;
+  plot.init();
+  EXPECT_FALSE(plot.isTrackerEnabled());
+}
+
+TEST(PlotTest, TrackerEnableDisable) {
+  splot::Plot plot;
+  plot.init();
+  plot.setTrackerEnabled(true);
+  EXPECT_TRUE(plot.isTrackerEnabled());
+  plot.setTrackerEnabled(false);
+  EXPECT_FALSE(plot.isTrackerEnabled());
+}
+
+TEST(PlotTest, TrackerModeSet) {
+  splot::Plot plot;
+  plot.init();
+  plot.setTrackerMode(splot::TrackerMode::VALUE_NAME);
+  EXPECT_EQ(plot.tracker().mode(), splot::TrackerMode::VALUE_NAME);
+}
+
+TEST(PlotTest, TrackerAddCurve) {
+  splot::Plot plot;
+  plot.init();
+
+  splot::TrackedCurve tc;
+  tc.name = "Signal";
+  tc.color = splot::Color::blue();
+  tc.value_at = [](double x) { return std::sin(x); };
+  plot.tracker().addCurve(tc);
+  // No crash — addCurve accepted the configuration
+}
+
+TEST(PlotTest, TrackerMouseMoveUpdatesPosition) {
+  splot::Plot plot;
+  plot.init();
+  plot.setXRange(splot::RangeD(0.0, 10.0));
+  plot.setYRange(splot::RangeD(-1.0, 1.0));
+  plot.plotArea().setCanvasSize(800, 600);
+  plot.setTrackerEnabled(true);
+
+  // Move cursor into plot area
+  splot::MouseMoveEvent move{ 400.0, 300.0, 0 };
+  plot.onMouseMove(move);
+
+  // Tracker should now be active (cursor inside plot area)
+  EXPECT_TRUE(plot.tracker().isActive());
 }

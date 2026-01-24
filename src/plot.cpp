@@ -1,5 +1,6 @@
 #include "splot/plot.h"
 
+#include "splot/curve_tracker.h"
 #include "splot/line_renderer.h"
 #include "splot/marker_renderer.h"
 #include "splot/margins.h"
@@ -7,7 +8,9 @@
 #include "splot/plot_axis.h"
 #include "splot/plot_curve_base.h"
 #include "splot/plot_grid.h"
+#include "splot/plot_legend.h"
 #include "splot/plot_magnifier.h"
+#include "splot/plot_marker.h"
 #include "splot/plot_panner.h"
 #include "splot/plot_series_data.h"
 #include "splot/plot_zoomer.h"
@@ -17,6 +20,7 @@
 #include "sokol_gfx.h"
 
 #include <algorithm>
+#include <cassert>
 #include <vector>
 
 namespace splot {
@@ -34,6 +38,10 @@ struct Plot::Impl {
   std::unique_ptr<PlotMagnifier> magnifier;
   std::unique_ptr<PlotPanner> panner;
   std::unique_ptr<PlotZoomer> zoomer;
+
+  std::unique_ptr<PlotLegend> legend;
+  std::unique_ptr<CurveTracker> tracker;
+  std::vector<std::unique_ptr<PlotMarker>> markers;
 
   std::vector<PlotCurveBase*> curves;
 
@@ -73,6 +81,12 @@ void Plot::init() {
   impl_->magnifier = std::make_unique<PlotMagnifier>(impl_->plot_area);
   impl_->panner = std::make_unique<PlotPanner>(impl_->plot_area);
   impl_->zoomer = std::make_unique<PlotZoomer>(impl_->plot_area);
+
+  // Create legend and tracker (hidden by default)
+  impl_->legend = std::make_unique<PlotLegend>();
+  impl_->legend->setVisible(false);
+  impl_->tracker = std::make_unique<CurveTracker>(impl_->plot_area);
+  impl_->tracker->setEnabled(false);
 }
 
 void Plot::render(int canvas_width, int canvas_height) {
@@ -118,17 +132,50 @@ void Plot::render(int canvas_width, int canvas_height) {
   }
   impl_->line_renderer.draw(canvas_width, canvas_height);
 
-  // 5. Render zoom rectangle if selecting
+  // 5. Render markers (clipped - in data space)
+  if (!impl_->markers.empty()) {
+    impl_->line_renderer.beginBatch();
+    impl_->marker_renderer.beginBatch();
+    for (const auto& m : impl_->markers) {
+      if (m && m->isVisible()) {
+        m->render(impl_->line_renderer, impl_->marker_renderer, area, canvas_width, canvas_height);
+      }
+    }
+    impl_->line_renderer.draw(canvas_width, canvas_height);
+    impl_->marker_renderer.draw(canvas_width, canvas_height);
+  }
+
+  // 6. Render tracker (clipped)
+  if (impl_->tracker && impl_->tracker->isEnabled() && impl_->tracker->isActive()) {
+    impl_->line_renderer.beginBatch();
+    impl_->marker_renderer.beginBatch();
+    impl_->tracker->render(impl_->line_renderer, &impl_->text_renderer, &impl_->marker_renderer,
+                           canvas_width, canvas_height);
+    impl_->line_renderer.draw(canvas_width, canvas_height);
+    impl_->marker_renderer.draw(canvas_width, canvas_height);
+  }
+
+  // 7. Render zoom rectangle if selecting
   if (impl_->rect_zoom_enabled && impl_->zoomer) {
     impl_->line_renderer.beginBatch();
     impl_->zoomer->render(impl_->line_renderer, canvas_width, canvas_height);
     impl_->line_renderer.draw(canvas_width, canvas_height);
   }
 
-  // 6. Clear scissor
+  // 8. Clear scissor
   sg_apply_scissor_rect(0, 0, canvas_width, canvas_height, true);
 
-  // 7. Flush text
+  // 9. Render legend (unclipped overlay)
+  if (impl_->legend && impl_->legend->isVisible()) {
+    impl_->line_renderer.beginBatch();
+    impl_->marker_renderer.beginBatch();
+    impl_->legend->render(impl_->line_renderer, impl_->marker_renderer, impl_->text_renderer, area,
+                          canvas_width, canvas_height);
+    impl_->line_renderer.draw(canvas_width, canvas_height);
+    impl_->marker_renderer.draw(canvas_width, canvas_height);
+  }
+
+  // 10. Flush text
   impl_->text_renderer.flush(canvas_width, canvas_height);
 }
 
@@ -249,6 +296,12 @@ PlotZoomer& Plot::zoomer() {
 }
 
 bool Plot::onScroll(const ScrollEvent& event) {
+  // Legend gets first priority for scroll (font size adjustment)
+  if (impl_->legend && impl_->legend->isVisible()) {
+    if (impl_->legend->onScroll(event)) {
+      return true;
+    }
+  }
   if (impl_->zoom_enabled && impl_->magnifier) {
     return impl_->magnifier->onScroll(event);
   }
@@ -256,6 +309,12 @@ bool Plot::onScroll(const ScrollEvent& event) {
 }
 
 bool Plot::onMouseButton(const MouseButtonEvent& event) {
+  // Legend gets first priority (click/drag)
+  if (impl_->legend && impl_->legend->isVisible()) {
+    if (impl_->legend->onMouseButton(event)) {
+      return true;
+    }
+  }
   if (impl_->rect_zoom_enabled && impl_->zoomer) {
     if (impl_->zoomer->onMouseButton(event)) {
       return true;
@@ -270,6 +329,16 @@ bool Plot::onMouseButton(const MouseButtonEvent& event) {
 }
 
 bool Plot::onMouseMove(const MouseMoveEvent& event) {
+  // Legend gets first priority (drag)
+  if (impl_->legend && impl_->legend->isVisible()) {
+    if (impl_->legend->onMouseMove(event)) {
+      return true;
+    }
+  }
+  // Tracker doesn't consume events — it just updates position
+  if (impl_->tracker && impl_->tracker->isEnabled()) {
+    impl_->tracker->onMouseMove(event);
+  }
   if (impl_->rect_zoom_enabled && impl_->zoomer) {
     if (impl_->zoomer->onMouseMove(event)) {
       return true;
@@ -311,6 +380,87 @@ void Plot::setRectZoomEnabled(bool enabled) {
 }
 bool Plot::isRectZoomEnabled() const {
   return impl_->rect_zoom_enabled;
+}
+
+// --- Renderer Access ---
+
+LineRenderer& Plot::lineRenderer() {
+  return impl_->line_renderer;
+}
+MarkerRenderer& Plot::markerRenderer() {
+  return impl_->marker_renderer;
+}
+TextRenderer& Plot::textRenderer() {
+  return impl_->text_renderer;
+}
+
+// --- Legend ---
+
+void Plot::setLegendVisible(bool visible) {
+  if (impl_->legend) {
+    impl_->legend->setVisible(visible);
+  }
+}
+
+bool Plot::isLegendVisible() const {
+  return impl_->legend && impl_->legend->isVisible();
+}
+
+void Plot::setLegendPosition(LegendPosition pos) {
+  if (impl_->legend) {
+    impl_->legend->setPosition(pos);
+  }
+}
+
+PlotLegend& Plot::legend() {
+  return *impl_->legend;
+}
+
+// --- Markers ---
+
+PlotMarker& Plot::addMarker(MarkerType type, Point2D position) {
+  impl_->markers.push_back(std::make_unique<PlotMarker>(type, position));
+  return *impl_->markers.back();
+}
+
+void Plot::removeMarker(size_t index) {
+  assert(index < impl_->markers.size() && "Marker index out of bounds");
+  impl_->markers.erase(impl_->markers.begin() + static_cast<ptrdiff_t>(index));
+}
+
+void Plot::clearMarkers() {
+  impl_->markers.clear();
+}
+
+size_t Plot::markerCount() const {
+  return impl_->markers.size();
+}
+
+PlotMarker& Plot::marker(size_t index) {
+  assert(index < impl_->markers.size() && "Marker index out of bounds");
+  return *impl_->markers[index];
+}
+
+// --- Tracker ---
+
+void Plot::setTrackerEnabled(bool enabled) {
+  if (impl_->tracker) {
+    impl_->tracker->setEnabled(enabled);
+  }
+}
+
+bool Plot::isTrackerEnabled() const {
+  return impl_->tracker && impl_->tracker->isEnabled();
+}
+
+void Plot::setTrackerMode(TrackerMode mode) {
+  if (impl_->tracker) {
+    impl_->tracker->setMode(mode);
+  }
+}
+
+CurveTracker& Plot::tracker() {
+  return *impl_->tracker;
 }
 
 }  // namespace splot

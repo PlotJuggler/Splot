@@ -11,6 +11,7 @@
 #include "splot/color.h"
 #include "splot/input_handler.h"
 #include "splot/margins.h"
+#include "splot/point.h"
 #include "splot/range.h"
 
 #include <memory>
@@ -25,6 +26,15 @@ class PlotCurveBase;
 class PlotMagnifier;
 class PlotPanner;
 class PlotZoomer;
+class LineRenderer;
+class MarkerRenderer;
+class TextRenderer;
+class PlotLegend;
+class CurveTracker;
+class PlotMarker;
+enum class LegendPosition;
+enum class MarkerType;
+enum class TrackerMode;
 
 /**
  * @brief High-level composable plot scene
@@ -157,6 +167,97 @@ public:
   [[nodiscard]] PlotMagnifier& magnifier();
   [[nodiscard]] PlotPanner& panner();
   [[nodiscard]] PlotZoomer& zoomer();
+
+  // --- Renderer Access ---
+
+  /**
+   * @brief Access the line renderer (for custom rendering extensions)
+   */
+  [[nodiscard]] LineRenderer& lineRenderer();
+  [[nodiscard]] MarkerRenderer& markerRenderer();
+  [[nodiscard]] TextRenderer& textRenderer();
+
+  // --- Legend ---
+
+  /**
+   * @brief Show/hide the legend overlay
+   */
+  void setLegendVisible(bool visible);
+  [[nodiscard]] bool isLegendVisible() const;
+
+  /**
+   * @brief Set legend position (TopLeft, TopRight, BottomLeft, BottomRight, Floating)
+   */
+  void setLegendPosition(LegendPosition pos);
+
+  /**
+   * @brief Access the legend for detailed configuration
+   *
+   * Use to add/remove items, set callbacks, customize style.
+   * @code
+   * plot.legend().addItem("Temperature", Color::red());
+   * plot.setLegendVisible(true);
+   * @endcode
+   */
+  [[nodiscard]] PlotLegend& legend();
+
+  // --- Markers (Annotations) ---
+
+  /**
+   * @brief Add a marker to the plot
+   * @param type Marker type (POINT, HLINE, VLINE)
+   * @param position Data coordinate position
+   * @return Reference to the created marker for further configuration
+   */
+  PlotMarker& addMarker(MarkerType type, Point2D position);
+
+  /**
+   * @brief Remove a marker by index
+   */
+  void removeMarker(size_t index);
+
+  /**
+   * @brief Remove all markers
+   */
+  void clearMarkers();
+
+  /**
+   * @brief Get number of markers
+   */
+  [[nodiscard]] size_t markerCount() const;
+
+  /**
+   * @brief Access marker by index
+   */
+  [[nodiscard]] PlotMarker& marker(size_t index);
+
+  // --- Curve Tracker ---
+
+  /**
+   * @brief Enable/disable the cursor tracker
+   *
+   * When enabled, a vertical crosshair follows the cursor and displays
+   * interpolated values for tracked curves.
+   */
+  void setTrackerEnabled(bool enabled);
+  [[nodiscard]] bool isTrackerEnabled() const;
+
+  /**
+   * @brief Set tracker display mode
+   */
+  void setTrackerMode(TrackerMode mode);
+
+  /**
+   * @brief Access the tracker for detailed configuration
+   *
+   * Use to add tracked curves, set line style, etc.
+   * @code
+   * plot.tracker().addCurve({.name = "Signal", .color = Color::blue(),
+   *     .value_at = [&](double x) { return interpolate(x); }});
+   * plot.setTrackerEnabled(true);
+   * @endcode
+   */
+  [[nodiscard]] CurveTracker& tracker();
 
   // --- Interaction (InputHandler interface) ---
 
