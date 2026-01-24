@@ -173,7 +173,7 @@ void Plot::autoScale(double padding) {
       continue;
     }
 
-    RectF bounds = curve->seriesData()->bounds();
+    RectF bounds = curve->bounds();
     if (!bounds.isValid()) {
       continue;
     }

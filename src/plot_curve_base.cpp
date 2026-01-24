@@ -156,6 +156,13 @@ bool PlotCurveBase::hasData() const {
   return impl_->data_source != nullptr && impl_->data_source->size() > 0;
 }
 
+RectF PlotCurveBase::bounds() const {
+  if (!hasData()) {
+    return {};
+  }
+  return impl_->data_source->bounds();
+}
+
 void PlotCurveBase::render(const PlotArea& area, LineRenderer& line_renderer,
                            MarkerRenderer& marker_renderer) {
   if (!impl_->attrs.visible || !hasData()) {

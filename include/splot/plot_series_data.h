@@ -78,11 +78,25 @@ public:
   VectorSeriesData();
 
   /**
-   * @brief Set data (moves ownership)
+   * @brief Construct with data from vectors
+   * @param x X values
+   * @param y Y values (must be same size as x)
+   */
+  VectorSeriesData(const std::vector<double>& x, const std::vector<double>& y);
+
+  /**
+   * @brief Set data (moves ownership of deques)
    * @param x X values
    * @param y Y values (must be same size as x)
    */
   void setData(std::deque<double>&& x, std::deque<double>&& y);
+
+  /**
+   * @brief Set data from vectors (copies into internal storage)
+   * @param x X values
+   * @param y Y values (must be same size as x)
+   */
+  void setData(const std::vector<double>& x, const std::vector<double>& y);
 
   /**
    * @brief Append a single point

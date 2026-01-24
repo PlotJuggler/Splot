@@ -13,6 +13,23 @@ namespace splot {
 
 VectorSeriesData::VectorSeriesData() = default;
 
+VectorSeriesData::VectorSeriesData(const std::vector<double>& x, const std::vector<double>& y)
+  : x_(x.begin(), x.end()), y_(y.begin(), y.end()) {
+  assert(x.size() == y.size() && "X and Y vectors must have the same size");
+  bounds_dirty_ = true;
+  ++version_;
+  recomputeMonotonicity();
+}
+
+void VectorSeriesData::setData(const std::vector<double>& x, const std::vector<double>& y) {
+  assert(x.size() == y.size() && "X and Y vectors must have the same size");
+  x_.assign(x.begin(), x.end());
+  y_.assign(y.begin(), y.end());
+  bounds_dirty_ = true;
+  ++version_;
+  recomputeMonotonicity();
+}
+
 void VectorSeriesData::setData(std::deque<double>&& x, std::deque<double>&& y) {
   assert(x.size() == y.size() && "X and Y vectors must have the same size");
   x_ = std::move(x);

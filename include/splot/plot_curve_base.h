@@ -12,6 +12,7 @@
 #include "splot/color.h"
 #include "splot/curve_attributes.h"
 #include "splot/curve_style.h"
+#include "splot/rect.h"
 
 #include <memory>
 
@@ -78,6 +79,12 @@ public:
 
   [[nodiscard]] const PlotSeriesData* seriesData() const;
   [[nodiscard]] bool hasData() const;
+
+  /**
+   * @brief Get data bounds (convenience for seriesData()->bounds())
+   * @return Data bounds, or empty RectF if no data
+   */
+  [[nodiscard]] RectF bounds() const;
 
   // --- Rendering ---
 
