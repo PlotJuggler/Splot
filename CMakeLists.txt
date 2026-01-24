@@ -16,6 +16,7 @@ set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
 
 # Options
 option(SPLOT_BUILD_EXAMPLES "Build examples" ON)
+option(SPLOT_BUILD_TUTORIALS "Build tutorials" ON)
 option(SPLOT_BUILD_BENCHMARKS "Build benchmarks" ON)
 option(SPLOT_BUILD_TESTS "Build tests" ON)
 # Qt6 option moved after dependencies section (auto-detected)
@@ -224,6 +225,10 @@ target_compile_definitions(splot PUBLIC ${SOKOL_BACKEND_DEFINE})
 # Subdirectories
 if(SPLOT_BUILD_EXAMPLES)
     add_subdirectory(examples)
+endif()
+
+if(SPLOT_BUILD_TUTORIALS)
+    add_subdirectory(tutorials)
 endif()
 
 if(SPLOT_BUILD_BENCHMARKS)
