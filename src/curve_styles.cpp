@@ -173,7 +173,7 @@ public:
     const int fb_width = plot_area.width();
     const int fb_height = plot_area.height();
 
-    const uint32_t max_markers = MarkerRenderer::maxMarkers();
+    const size_t max_markers = MarkerRenderer::maxMarkers();
     const size_t step = (count > max_markers) ? ((count + max_markers - 1) / max_markers) : 1;
 
     for (size_t i = 0; i < count; i += step) {
