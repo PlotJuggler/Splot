@@ -40,7 +40,7 @@ void init() {
   auto data = std::make_unique<splot::VectorSeriesData>();
   constexpr size_t N = 100;
   for (size_t i = 0; i < N; ++i) {
-    double t = static_cast<double>(i) / static_cast<double>(N - 1) * 2.0 * M_PI;
+    double t = static_cast<double>(i) / static_cast<double>(N - 1) * 6.283185307;
     data->pushBack(t, std::sin(t));
   }
 
