@@ -68,6 +68,10 @@ Unified public API types: `size_t` for counts/indices (`segmentCount()`, `marker
 
 Documented that all data classes (PlotSeriesData, VectorSeriesData, StreamingBuffer) are NOT thread-safe. Users must externally synchronize if feeding data from background threads. Fixed misleading "Thread-safe" comment in StreamingBuffer.
 
+### ~~11. Marker type mismatches caught by assert~~ (done)
+
+Added runtime assertions to `setShape()`, `setSize()` (require POINT type) and `setLineStyle()`, `setLineWidth()` (require HLINE/VLINE type). Fires in debug builds when applying inapplicable properties. Header already documents which properties apply to which types.
+
 ---
 
 ## High Priority
@@ -77,16 +81,3 @@ Documented that all data classes (PlotSeriesData, VectorSeriesData, StreamingBuf
 The examples jump from raw triangle rendering (01) to manual line rendering (03) to complex multi-subplot curves (06). There's no example showing the minimal `Plot` + `PlotCurve` + `VectorSeriesData` workflow.
 
 **Status:** Being addressed by the tutorial series (see `docs/TUTORIALS_PLAN.md`). Example 23 exists but is not the first example users encounter.
-
----
-
-## Low Priority
-
-### 11. Marker type mismatches silently ignored
-
-Calling `setShape()` on an `HLINE` marker compiles and runs but has no effect. Properties that don't apply to a marker type are silently ignored.
-
-**Fix options:**
-- Runtime warning/assert when setting inapplicable properties
-- Type-safe variant: separate `PointMarker` / `HLineMarker` / `VLineMarker` classes that only expose relevant setters
-- Document which properties apply to which marker types

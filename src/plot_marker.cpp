@@ -10,6 +10,7 @@
 #include "splot/plot_area.h"
 
 #include <algorithm>
+#include <cassert>
 #include <cmath>
 
 namespace splot {
@@ -130,6 +131,7 @@ Point2D PlotMarker::position() const {
 }
 
 void PlotMarker::setShape(MarkerShape shape) {
+  assert(impl_->type == MarkerType::POINT && "setShape() only applies to POINT markers");
   impl_->shape = shape;
 }
 
@@ -138,6 +140,7 @@ MarkerShape PlotMarker::shape() const {
 }
 
 void PlotMarker::setSize(float size) {
+  assert(impl_->type == MarkerType::POINT && "setSize() only applies to POINT markers");
   impl_->marker_size = size;
 }
 
@@ -146,6 +149,7 @@ float PlotMarker::size() const {
 }
 
 void PlotMarker::setLineStyle(LineStyle style) {
+  assert(impl_->type != MarkerType::POINT && "setLineStyle() only applies to HLINE/VLINE markers");
   impl_->line_style = style;
 }
 
@@ -154,6 +158,7 @@ LineStyle PlotMarker::lineStyle() const {
 }
 
 void PlotMarker::setLineWidth(float width) {
+  assert(impl_->type != MarkerType::POINT && "setLineWidth() only applies to HLINE/VLINE markers");
   impl_->line_width = width;
 }
 
