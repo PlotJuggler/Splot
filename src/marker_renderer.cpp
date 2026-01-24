@@ -586,10 +586,10 @@ struct MarkerRenderer::Impl {
   std::vector<uint16_t> indices;
 
   float antialias = 1.5F;
-  uint32_t marker_count = 0;
+  size_t marker_count = 0;
   bool initialized = false;
 
-  static constexpr uint32_t MAX_MARKERS = 65536 / 4;  // 4 vertices per marker
+  static constexpr size_t MAX_MARKERS = 65536 / 4;  // 4 vertices per marker
 
   void init();
   void shutdown();
@@ -815,7 +815,7 @@ void MarkerRenderer::draw(int canvas_width, int canvas_height) {
   sg_draw(0, static_cast<int>(impl_->indices.size()), 1);
 }
 
-uint32_t MarkerRenderer::markerCount() const {
+size_t MarkerRenderer::markerCount() const {
   return impl_->marker_count;
 }
 

@@ -137,7 +137,7 @@ public:
    * @param color Line color
    * @param width Line width in pixels
    */
-  void addLineStrip(const float* points, uint32_t point_count, const Color& color, float width);
+  void addLineStrip(const float* points, size_t point_count, const Color& color, float width);
 
   /**
    * @brief Draw all batched segments
@@ -153,7 +153,7 @@ public:
   /**
    * @brief Get the number of segments in the current batch
    */
-  uint32_t segmentCount() const;
+  size_t segmentCount() const;
 
 private:
   struct Impl;

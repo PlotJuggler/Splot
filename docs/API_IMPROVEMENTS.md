@@ -60,6 +60,10 @@ Added to PlotCurveBase:
 
 `Plot::setBackgroundColor()` now draws a filled background behind the grid and curves in the plot area. Default is transparent (no background drawn). Window background remains controlled by `Renderer::setClearColor()`.
 
+### ~~8. Mixed integer types for sizes~~ (done)
+
+Unified public API types: `size_t` for counts/indices (`segmentCount()`, `markerCount()`, `maxMarkers()`, `addLineStrip` point_count), `int` for pixel coordinates (canvas_width/height). Internal GPU buffer code uses `uint32_t` where needed, with casts confined to renderer internals.
+
 ---
 
 ## High Priority
@@ -73,12 +77,6 @@ The examples jump from raw triangle rendering (01) to manual line rendering (03)
 ---
 
 ## Medium Priority
-
-### 8. Mixed integer types for sizes
-
-`size_t` in `PlotSeriesData`, `uint32_t` in `LineRenderer`, `int` in `PlotAxis` tick count. Implicit conversions between these can hide bugs (truncation, sign issues).
-
-**Fix:** Audit and unify to a consistent type policy. Use `size_t` for counts/indices, `int` for pixel coordinates, and minimize implicit conversions at API boundaries.
 
 ### 9. Thread-safety undocumented
 

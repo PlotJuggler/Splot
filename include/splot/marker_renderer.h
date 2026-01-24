@@ -120,7 +120,7 @@ public:
   /**
    * @brief Get the number of markers in the current batch
    */
-  [[nodiscard]] uint32_t markerCount() const;
+  [[nodiscard]] size_t markerCount() const;
 
   /**
    * @brief Get the maximum number of markers per batch
@@ -128,7 +128,7 @@ public:
    * Markers beyond this limit are silently dropped to prevent buffer overflow.
    * For large datasets, implement decimation to stay within this limit.
    */
-  [[nodiscard]] static constexpr uint32_t maxMarkers() {
+  [[nodiscard]] static constexpr size_t maxMarkers() {
     return 16384;
   }
 

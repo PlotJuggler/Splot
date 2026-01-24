@@ -600,9 +600,9 @@ struct LineVertex {
 
 // GPU buffer size per draw call (4 vertices + 6 indices per segment).
 // Data exceeding this is automatically split into multiple draw calls.
-static constexpr uint32_t MAX_SEGMENTS = 100000;
-static constexpr uint32_t MAX_VERTICES = MAX_SEGMENTS * 4;
-static constexpr uint32_t MAX_INDICES = MAX_SEGMENTS * 6;
+static constexpr size_t MAX_SEGMENTS = 100000;
+static constexpr size_t MAX_VERTICES = MAX_SEGMENTS * 4;
+static constexpr size_t MAX_INDICES = MAX_SEGMENTS * 6;
 
 struct LineRenderer::Impl {
   bool initialized = false;
@@ -618,7 +618,7 @@ struct LineRenderer::Impl {
 
   // Staging buffer (indices are generated in draw() for chunked rendering)
   std::vector<LineVertex> stagedVertices;
-  uint32_t segmentCount = 0;
+  size_t segmentCount = 0;
 
   void createPipeline() {
     sg_shader_desc shd_desc{};
@@ -786,13 +786,13 @@ void LineRenderer::addSegment(Point2F start, Point2F end, const Color& color, fl
                             width);
 }
 
-void LineRenderer::addLineStrip(const float* points, uint32_t point_count, const Color& color,
+void LineRenderer::addLineStrip(const float* points, size_t point_count, const Color& color,
                                 float width) {
   if (point_count < 2) {
     return;
   }
 
-  for (uint32_t i = 0; i < point_count - 1; ++i) {
+  for (size_t i = 0; i < point_count - 1; ++i) {
     float x0 = points[i * 2];
     float y0 = points[i * 2 + 1];
     float x1 = points[(i + 1) * 2];
@@ -814,13 +814,13 @@ void LineRenderer::draw(int canvas_width, int canvas_height) {
   sg_range params_range{ params, sizeof(params) };
 
   // Process in chunks of MAX_SEGMENTS to fit the GPU buffer
-  uint32_t total_segments = impl_->segmentCount;
-  uint32_t offset = 0;
+  size_t total_segments = impl_->segmentCount;
+  size_t offset = 0;
 
   while (offset < total_segments) {
-    uint32_t chunk_segments = std::min(MAX_SEGMENTS, total_segments - offset);
-    uint32_t chunk_vertices = chunk_segments * 4;
-    uint32_t chunk_indices = chunk_segments * 6;
+    size_t chunk_segments = std::min(MAX_SEGMENTS, total_segments - offset);
+    uint32_t chunk_vertices = static_cast<uint32_t>(chunk_segments * 4);
+    uint32_t chunk_indices = static_cast<uint32_t>(chunk_segments * 6);
 
     // Upload vertex chunk
     sg_range vrange{};
@@ -862,7 +862,7 @@ void LineRenderer::draw(int canvas_width, int canvas_height) {
   impl_->segmentCount = 0;
 }
 
-uint32_t LineRenderer::segmentCount() const {
+size_t LineRenderer::segmentCount() const {
   return impl_->segmentCount;
 }
 
