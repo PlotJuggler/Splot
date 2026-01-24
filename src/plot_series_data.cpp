@@ -18,6 +18,7 @@ void VectorSeriesData::setData(std::deque<double>&& x, std::deque<double>&& y) {
   x_ = std::move(x);
   y_ = std::move(y);
   bounds_dirty_ = true;
+  ++version_;
   recomputeMonotonicity();
 }
 
@@ -29,6 +30,7 @@ void VectorSeriesData::pushBack(double x, double y) {
 
   x_.push_back(x);
   y_.push_back(y);
+  ++version_;
 
   // Incremental bounds update: new points can only extend the bounds
   if (!bounds_dirty_) {
@@ -99,6 +101,7 @@ void VectorSeriesData::pushBatch(const std::vector<Point2D>& points) {
     x_.push_back(pt.x);
     y_.push_back(pt.y);
   }
+  ++version_;
 
   // Update bounds incrementally
   if (!bounds_dirty_) {
@@ -115,6 +118,7 @@ void VectorSeriesData::pushBatch(const std::vector<Point2D>& points) {
 
 void VectorSeriesData::popFront(size_t count) {
   assert(count <= x_.size() && "Cannot pop more elements than available");
+  ++version_;
 
   for (size_t i = 0; i < count; ++i) {
     if (x_.size() >= 2 && x_[0] > x_[1]) {
@@ -140,6 +144,7 @@ void VectorSeriesData::clear() {
   y_.clear();
   bounds_dirty_ = true;
   monotonic_violations_ = 0;
+  ++version_;
 }
 
 bool VectorSeriesData::isXMonotonic() const {

@@ -5,6 +5,8 @@
 
 #include <splot/plot_area.h>
 
+#include <algorithm>
+
 namespace splot {
 
 PlotArea::PlotArea() {
@@ -25,11 +27,11 @@ void PlotArea::setMargins(const Margins& margins) {
 }
 
 int PlotArea::width() const {
-  return canvas_width_ - margins_.left - margins_.right;
+  return std::max(0, canvas_width_ - margins_.left - margins_.right);
 }
 
 int PlotArea::height() const {
-  return canvas_height_ - margins_.top - margins_.bottom;
+  return std::max(0, canvas_height_ - margins_.top - margins_.bottom);
 }
 
 void PlotArea::setXRange(RangeD x_range) {

@@ -5,6 +5,9 @@
 
 #include <splot/scale_map.h>
 
+#include <cmath>
+#include <limits>
+
 namespace splot {
 
 ScaleMap::ScaleMap() = default;
@@ -31,6 +34,17 @@ void ScaleMap::setInverted(bool inverted) {
 }
 
 double ScaleMap::transform(double data) const {
+  // Guard against NaN and Infinity
+  if (std::isnan(data)) {
+    return (pixel_min_ + pixel_max_) / 2.0;
+  }
+  if (std::isinf(data)) {
+    if (inverted_) {
+      return data > 0.0 ? pixel_min_ : pixel_max_;
+    }
+    return data > 0.0 ? pixel_max_ : pixel_min_;
+  }
+
   // Handle zero data range
   double data_range = data_max_ - data_min_;
   if (data_range == 0.0) {
@@ -50,6 +64,17 @@ double ScaleMap::transform(double data) const {
 }
 
 double ScaleMap::invTransform(double pixel) const {
+  // Guard against NaN and Infinity
+  if (std::isnan(pixel)) {
+    return (data_min_ + data_max_) / 2.0;
+  }
+  if (std::isinf(pixel)) {
+    if (inverted_) {
+      return pixel > 0.0 ? data_min_ : data_max_;
+    }
+    return pixel > 0.0 ? data_max_ : data_min_;
+  }
+
   // Handle zero pixel range
   double pixel_range = pixel_max_ - pixel_min_;
   if (pixel_range == 0.0) {

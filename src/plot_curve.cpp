@@ -30,23 +30,14 @@ struct PlotCurve::Impl {
   bool cache_dirty = true;
   bool decimation_enabled = true;
 
-  // Cache validity tracking: detect external data mutations
-  size_t cache_size = 0;
-  float cache_x_first = 0.0F;
-  float cache_x_last = 0.0F;
+  // Cache validity tracking via version counter
+  uint64_t cache_version = 0;
 
   void ensureCache() {
     if (!cache_dirty) {
-      // Check if data has been mutated externally
-      const size_t count = data->size();
-      if (count != cache_size) {
+      // Detect external data mutations via version counter
+      if (data->version() != cache_version) {
         cache_dirty = true;
-      } else if (count > 0) {
-        float x_first = static_cast<float>(data->sample(0).x);
-        float x_last = static_cast<float>(data->sample(count - 1).x);
-        if (x_first != cache_x_first || x_last != cache_x_last) {
-          cache_dirty = true;
-        }
       }
     }
 
@@ -64,12 +55,7 @@ struct PlotCurve::Impl {
       y_cache[i] = static_cast<float>(pt.y);
     }
 
-    cache_size = count;
-    if (count > 0) {
-      cache_x_first = x_cache[0];
-      cache_x_last = x_cache[count - 1];
-    }
-
+    cache_version = data->version();
     cache_dirty = false;
   }
 
@@ -77,9 +63,15 @@ struct PlotCurve::Impl {
     if (!decimation_enabled) {
       return false;
     }
+    if (!data->isXMonotonic()) {
+      return false;
+    }
     const size_t point_count = data->size();
-    const size_t plot_width = static_cast<size_t>(area.width());
-    return point_count > (plot_width * 2);
+    const int plot_width = area.width();
+    if (plot_width <= 0) {
+      return false;
+    }
+    return point_count > (static_cast<size_t>(plot_width) * 2);
   }
 };
 
@@ -171,7 +163,8 @@ void PlotCurve::render(const PlotArea& area, LineRenderer& line_renderer,
 
     RangeF x_range(static_cast<float>(area.xScaleMap().dataRange().min),
                    static_cast<float>(area.xScaleMap().dataRange().max));
-    const size_t pixel_count = static_cast<size_t>(area.width());
+    const size_t pixel_count =
+        static_cast<size_t>(area.width());  // safe: shouldDecimate checked > 0
 
     m4_lines = computeM4Lines(impl_->x_cache.data(), impl_->y_cache.data(), impl_->x_cache.size(),
                               pixel_count, x_range);

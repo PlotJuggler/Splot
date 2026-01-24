@@ -22,12 +22,24 @@ std::vector<M4Line> computeM4Lines(const float* x, const float* y, size_t count,
     return result;
   }
 
+  // Quick monotonicity check: x[0] must be <= x[count-1] for binary search
+  if (count > 1 && x[0] > x[count - 1]) {
+    return result;
+  }
+
   // Find visible range via binary search
   size_t start_idx = static_cast<size_t>(std::lower_bound(x, x + count, x_range.min) - x);
   size_t end_idx = static_cast<size_t>(std::upper_bound(x, x + count, x_range.max) - x);
 
   if (start_idx >= end_idx) {
     return result;
+  }
+
+  // Verify monotonicity in the visible range (required for correct grouping)
+  for (size_t i = start_idx + 1; i < end_idx; ++i) {
+    if (x[i] < x[i - 1]) {
+      return result;
+    }
   }
 
   // No benefit from decimation if fewer visible points than pixels

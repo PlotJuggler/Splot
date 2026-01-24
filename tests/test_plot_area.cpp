@@ -294,3 +294,41 @@ TEST(PlotArea, ResizeUpdatesScaleMaps) {
   EXPECT_DOUBLE_EQ(xMap.dataRange().min, 0.0);
   EXPECT_DOUBLE_EQ(xMap.dataRange().max, 100.0);
 }
+
+// =============================================================================
+// Robustness: Margins Exceeding Canvas Size
+// =============================================================================
+
+TEST(PlotArea, MarginsExceedCanvasWidth) {
+  PlotArea area;
+  area.setCanvasSize(100, 600);
+  area.setMargins(Margins{ 60, 60, 0, 0 });  // total horizontal margins = 120 > 100
+
+  // width() must never be negative (would wrap to huge value as size_t)
+  EXPECT_GE(area.width(), 0);
+}
+
+TEST(PlotArea, MarginsExceedCanvasHeight) {
+  PlotArea area;
+  area.setCanvasSize(800, 50);
+  area.setMargins(Margins{ 0, 0, 30, 30 });  // total vertical margins = 60 > 50
+
+  EXPECT_GE(area.height(), 0);
+}
+
+TEST(PlotArea, MarginsEqualCanvas) {
+  PlotArea area;
+  area.setCanvasSize(100, 100);
+  area.setMargins(Margins{ 50, 50, 50, 50 });  // exactly fills canvas
+
+  EXPECT_EQ(area.width(), 0);
+  EXPECT_EQ(area.height(), 0);
+}
+
+TEST(PlotArea, ZeroCanvasSize) {
+  PlotArea area;
+  area.setCanvasSize(0, 0);
+
+  EXPECT_GE(area.width(), 0);
+  EXPECT_GE(area.height(), 0);
+}

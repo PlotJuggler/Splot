@@ -44,7 +44,10 @@ public:
     if (count == 0) {
       return;
     }
-    size_t last = first + count;
+    // Saturate to prevent unsigned overflow
+    size_t last = (count > std::numeric_limits<size_t>::max() - first) ?
+                      std::numeric_limits<size_t>::max() :
+                      first + count;
     dirty_first_ = std::min(dirty_first_, first);
     dirty_last_ = std::max(dirty_last_, last);
   }

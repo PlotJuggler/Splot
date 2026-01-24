@@ -300,3 +300,52 @@ TEST(ScaleMap, SetBoundsSimultaneously) {
   EXPECT_DOUBLE_EQ(map.pixelRange().min, 0.0);
   EXPECT_DOUBLE_EQ(map.pixelRange().max, 800.0);
 }
+
+// =============================================================================
+// NaN / Infinity Robustness
+// =============================================================================
+
+TEST(ScaleMap, TransformNaN) {
+  ScaleMap map;
+  map.setRanges(RangeD{ 0.0, 100.0 }, RangeD{ 0.0, 1000.0 });
+
+  double result = map.transform(std::numeric_limits<double>::quiet_NaN());
+  EXPECT_FALSE(std::isnan(result)) << "transform(NaN) must not return NaN";
+  EXPECT_FALSE(std::isinf(result)) << "transform(NaN) must not return Inf";
+}
+
+TEST(ScaleMap, TransformPositiveInfinity) {
+  ScaleMap map;
+  map.setRanges(RangeD{ 0.0, 100.0 }, RangeD{ 0.0, 1000.0 });
+
+  double result = map.transform(std::numeric_limits<double>::infinity());
+  EXPECT_FALSE(std::isnan(result)) << "transform(+Inf) must not return NaN";
+  EXPECT_FALSE(std::isinf(result)) << "transform(+Inf) must not return Inf";
+}
+
+TEST(ScaleMap, TransformNegativeInfinity) {
+  ScaleMap map;
+  map.setRanges(RangeD{ 0.0, 100.0 }, RangeD{ 0.0, 1000.0 });
+
+  double result = map.transform(-std::numeric_limits<double>::infinity());
+  EXPECT_FALSE(std::isnan(result)) << "transform(-Inf) must not return NaN";
+  EXPECT_FALSE(std::isinf(result)) << "transform(-Inf) must not return Inf";
+}
+
+TEST(ScaleMap, InvTransformNaN) {
+  ScaleMap map;
+  map.setRanges(RangeD{ 0.0, 100.0 }, RangeD{ 0.0, 1000.0 });
+
+  double result = map.invTransform(std::numeric_limits<double>::quiet_NaN());
+  EXPECT_FALSE(std::isnan(result)) << "invTransform(NaN) must not return NaN";
+  EXPECT_FALSE(std::isinf(result)) << "invTransform(NaN) must not return Inf";
+}
+
+TEST(ScaleMap, InvTransformInfinity) {
+  ScaleMap map;
+  map.setRanges(RangeD{ 0.0, 100.0 }, RangeD{ 0.0, 1000.0 });
+
+  double result = map.invTransform(std::numeric_limits<double>::infinity());
+  EXPECT_FALSE(std::isnan(result)) << "invTransform(+Inf) must not return NaN";
+  EXPECT_FALSE(std::isinf(result)) << "invTransform(+Inf) must not return Inf";
+}

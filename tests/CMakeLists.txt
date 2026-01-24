@@ -67,6 +67,11 @@ add_executable(test_point test_point.cpp)
 target_link_libraries(test_point PRIVATE GTest::gtest_main splot)
 gtest_discover_tests(test_point)
 
+# DirtyRange tests
+add_executable(test_dirty_range test_dirty_range.cpp)
+target_link_libraries(test_dirty_range PRIVATE GTest::gtest_main splot)
+gtest_discover_tests(test_dirty_range)
+
 # On macOS, sokol_impl_stub.cpp needs to be compiled as Objective-C++ for Metal backend
 if(APPLE)
     set_source_files_properties(sokol_impl_stub.cpp PROPERTIES LANGUAGE OBJCXX)

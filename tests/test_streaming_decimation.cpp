@@ -220,3 +220,63 @@ TEST(StreamingDecimationTest, PlotCurveCacheStaleAfterAppend) {
       << "Stale cache (" << stale_segments << " segments) vs fresh cache (" << fresh_segments
       << " segments). Cache wasn't invalidated after appending new data.";
 }
+
+TEST(StreamingDecimationTest, PlotCurveCacheStaleAfterSetDataSameEnds) {
+  // The cache only checks first/last X values and count.
+  // If setData() replaces data with same count, same first/last X,
+  // but completely different middle values, the cache must still invalidate.
+
+  auto data = std::make_unique<splot::VectorSeriesData>();
+  std::deque<double> x_orig, y_orig;
+  for (size_t i = 0; i < 2000; ++i) {
+    x_orig.push_back(static_cast<double>(i));
+    y_orig.push_back(std::sin(static_cast<double>(i) * 0.01));
+  }
+  data->setData(std::deque<double>(x_orig), std::deque<double>(y_orig));
+
+  splot::VectorSeriesData* raw_data = data.get();
+  auto curve = std::make_unique<splot::PlotCurve>(std::move(data));
+  curve->setLineWidth(2.0F);
+
+  splot::PlotArea area;
+  area.setCanvasSize(600, 400);
+  area.setMargins(splot::Margins{ 50, 50, 50, 50 });
+  area.setXRange(splot::RangeD(0.0, 1999.0));
+  area.setYRange(splot::RangeD(-100.0, 100.0));
+
+  splot::LineRenderer line_renderer;
+  splot::MarkerRenderer marker_renderer;
+  line_renderer.init();
+  marker_renderer.init();
+
+  // First render to build cache
+  line_renderer.beginBatch();
+  curve->render(area, line_renderer, marker_renderer);
+  uint32_t initial_segments = line_renderer.segmentCount();
+  EXPECT_GT(initial_segments, 0u);
+
+  // Replace data: same count, same first X (0) and last X (1999),
+  // but completely different Y values (100x amplitude)
+  std::deque<double> y_new;
+  for (size_t i = 0; i < 2000; ++i) {
+    y_new.push_back(std::sin(static_cast<double>(i) * 0.1) * 100.0);
+  }
+  raw_data->setData(std::deque<double>(x_orig), std::move(y_new));
+
+  // Render with potentially stale cache
+  line_renderer.beginBatch();
+  curve->render(area, line_renderer, marker_renderer);
+  uint32_t after_replace_segments = line_renderer.segmentCount();
+
+  // Explicitly invalidate and re-render
+  curve->invalidate();
+  line_renderer.beginBatch();
+  curve->render(area, line_renderer, marker_renderer);
+  uint32_t fresh_segments = line_renderer.segmentCount();
+
+  // If cache was properly invalidated, after_replace should equal fresh.
+  // If stale, after_replace uses old Y values (amplitude ~1) while fresh
+  // uses new Y values (amplitude ~100), producing different M4 lines.
+  EXPECT_EQ(after_replace_segments, fresh_segments)
+      << "Cache not invalidated after setData with same first/last X but different Y values";
+}

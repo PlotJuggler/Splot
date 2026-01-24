@@ -11,6 +11,7 @@
 #pragma once
 
 #include <cstddef>
+#include <cstdint>
 #include <memory>
 #include <deque>
 #include <vector>
@@ -52,6 +53,15 @@ public:
   [[nodiscard]] virtual RectF bounds() const = 0;
 
   [[nodiscard]] virtual bool isXMonotonic() const = 0;
+
+  /**
+   * @brief Mutation version counter
+   *
+   * Incremented on every data modification. Used by PlotCurve to detect
+   * when its float cache needs rebuilding, even when size and first/last
+   * X values happen to remain the same.
+   */
+  [[nodiscard]] virtual uint64_t version() const = 0;
 };
 
 /**
@@ -102,6 +112,9 @@ public:
   [[nodiscard]] size_t size() const override;
   [[nodiscard]] Point2D sample(size_t index) const override;
   [[nodiscard]] RectF bounds() const override;
+  [[nodiscard]] uint64_t version() const override {
+    return version_;
+  }
 
 private:
   std::deque<double> x_;
@@ -113,6 +126,9 @@ private:
 
   // Monotonicity tracking: count of positions where x[i] < x[i-1]
   size_t monotonic_violations_ = 0;
+
+  // Mutation version counter: incremented on every data change
+  uint64_t version_ = 0;
 
   void updateBounds() const;
   void recomputeMonotonicity();

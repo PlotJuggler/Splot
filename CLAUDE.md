@@ -62,10 +62,22 @@ When the user says "commit", **always run the pre-commit workflow first** (same 
 ### Testing Rules
 
 - **Never add workarounds in tests** - fix the library instead
-- **Bug fixes require a failing test first** (write test, verify fail, fix, verify pass)
 - **TDD**: write benchmark/test before implementation
 - Visual regression: SSIM comparison against reference images (see `docs/TESTING.md`)
 - Decimation visual test reference is ground truth - never regenerate unless test data changes
+
+### Bug Fix Process (Mandatory)
+
+Any request to "fix a bug", "fix the issue", or similar **must** follow this exact sequence:
+
+1. **Write a failing unit test** that exposes the bug (the test must FAIL before the fix)
+2. **Verify the test fails** by building and running it
+3. **Apply the minimal fix** to the library code
+4. **Verify the SAME test passes** (unchanged from step 1, unless the fix requires an API change)
+5. **Run the full test suite** (`ctest`) to ensure no regressions
+
+For **visual/rendering bugs**, use `/screenshot-debugging` to compare before/after screenshots.
+Tests written in step 1 become permanent regression tests.
 
 ### WASM Verification
 

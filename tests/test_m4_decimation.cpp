@@ -254,3 +254,41 @@ TEST(M4Decimation, MinMaxBounds) {
     EXPECT_LE(lines[i].min, lines[i].max) << "min > max at column " << i;
   }
 }
+
+// =============================================================================
+// Robustness: Non-Monotonic Data
+// =============================================================================
+
+TEST(M4Decimation, NonMonotonicDataReturnsEmpty) {
+  // Non-monotonic X data: binary search precondition is violated
+  // Function must return empty (safe fallback) rather than produce garbage
+  std::vector<float> x = { 0, 5, 2, 8, 1, 9, 3, 7, 4, 6 };
+  std::vector<float> y = { 1, 2, 3, 4, 5, 6, 7, 8, 9, 10 };
+
+  auto lines = computeM4Lines(x.data(), y.data(), x.size(), 2, RangeF(0.0F, 9.0F));
+  EXPECT_TRUE(lines.empty()) << "Non-monotonic data must return empty (safe fallback)";
+}
+
+TEST(M4Decimation, ReverseOrderDataReturnsEmpty) {
+  // Completely reversed X data
+  std::vector<float> x = { 9, 8, 7, 6, 5, 4, 3, 2, 1, 0 };
+  std::vector<float> y = { 0, 1, 2, 3, 4, 5, 6, 7, 8, 9 };
+
+  auto lines = computeM4Lines(x.data(), y.data(), x.size(), 2, RangeF(0.0F, 9.0F));
+  EXPECT_TRUE(lines.empty()) << "Reverse-ordered data must return empty";
+}
+
+TEST(M4Decimation, AlmostMonotonicWithOneViolation) {
+  // One violation in the middle
+  std::vector<float> x(1000);
+  std::vector<float> y(1000);
+  for (size_t i = 0; i < 1000; ++i) {
+    x[i] = static_cast<float>(i);
+    y[i] = static_cast<float>(i);
+  }
+  // Single violation
+  x[500] = 400.0F;
+
+  auto lines = computeM4Lines(x.data(), y.data(), x.size(), 10, RangeF(0.0F, 999.0F));
+  EXPECT_TRUE(lines.empty()) << "Data with monotonicity violation must return empty";
+}
