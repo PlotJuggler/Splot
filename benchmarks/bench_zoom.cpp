@@ -7,7 +7,7 @@
  * - Zoom operation throughput
  * - Different zoom modes performance
  *
- * Target from IMPLEMENTATION_PLAN.md M3.1:
+ * Target:
  * - Zoom latency < 20ms (for 50 Hz responsiveness)
  */
 

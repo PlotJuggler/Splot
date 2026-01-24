@@ -30,7 +30,7 @@
 
 ## Requirements Checklist
 
-From `PLOT_REQUIREMENTS.md`:
+From `docs/requirements.md`:
 
 - [ ] Language: C++17/20
 - [ ] Build: CMake

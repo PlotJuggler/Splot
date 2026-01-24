@@ -7,7 +7,7 @@
  * - PlotArea dataToPixel/pixelToData performance
  * - Batch transform throughput
  *
- * Target from IMPLEMENTATION_PLAN.md:
+ * Target:
  * - 10M transforms/second
  */
 

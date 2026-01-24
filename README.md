@@ -18,8 +18,6 @@ A high-performance 2D plotting library for real-time visualization of millions o
 
 🚧 **Under Development** - This library is being developed to replace Qwt in [PlotJuggler](https://github.com/facontidavide/PlotJuggler).
 
-Current milestone: M1.2 - Basic Rendering Pipeline
-
 ## Quick Start
 
 ### Prerequisites (Ubuntu)
@@ -50,8 +48,8 @@ Press `Escape` to close.
 ## Documentation
 
 - [BUILD.md](BUILD.md) - Detailed build instructions for all platforms
-- [IMPLEMENTATION_PLAN.md](IMPLEMENTATION_PLAN.md) - Development roadmap
-- [RESEARCH.md](RESEARCH.md) - Technical background and architecture decisions
+- [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) - System design and component relationships
+- [docs/research.md](docs/research.md) - Technical background and architecture decisions
 
 ## Architecture
 
@@ -75,4 +73,4 @@ Splot uses [Sokol](https://github.com/floooh/sokol) as the graphics abstraction 
 
 ## Contributing
 
-This project is in early development. See [IMPLEMENTATION_PLAN.md](IMPLEMENTATION_PLAN.md) for the current roadmap.
+See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for system design and [docs/requirements.md](docs/requirements.md) for feature requirements.
