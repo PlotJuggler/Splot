@@ -12,9 +12,11 @@
 #include "splot/color.h"
 #include "splot/curve_attributes.h"
 #include "splot/curve_style.h"
+#include "splot/point.h"
 #include "splot/rect.h"
 
 #include <memory>
+#include <optional>
 
 namespace splot {
 
@@ -85,6 +87,28 @@ public:
    * @return Data bounds, or empty RectF if no data
    */
   [[nodiscard]] RectF bounds() const;
+
+  /**
+   * @brief Get interpolated Y value at a given X
+   *
+   * For X-monotonic data, uses binary search + linear interpolation.
+   * For non-monotonic data, finds the closest X via linear scan.
+   *
+   * @param x X coordinate to query
+   * @return Interpolated Y value, or nullopt if no data
+   */
+  [[nodiscard]] std::optional<double> valueAt(double x) const;
+
+  /**
+   * @brief Get the data point nearest to a given X
+   *
+   * Returns the actual data point (no interpolation) with the
+   * smallest |sample.x - x| distance.
+   *
+   * @param x X coordinate to query
+   * @return Nearest data point, or nullopt if no data
+   */
+  [[nodiscard]] std::optional<Point2D> nearestPoint(double x) const;
 
   // --- Rendering ---
 

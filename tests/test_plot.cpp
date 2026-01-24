@@ -466,3 +466,115 @@ TEST(PlotTest, TrackerMouseMoveUpdatesPosition) {
   // Tracker should now be active (cursor inside plot area)
   EXPECT_TRUE(plot.tracker().isActive());
 }
+
+// --- valueAt / nearestPoint ---
+
+TEST(PlotCurveTest, ValueAtEmptyReturnsNullopt) {
+  splot::PlotCurve<> curve;
+  EXPECT_FALSE(curve.valueAt(1.0).has_value());
+}
+
+TEST(PlotCurveTest, ValueAtSinglePoint) {
+  splot::PlotCurve<> curve;
+  curve.data().pushBack(5.0, 42.0);
+  auto val = curve.valueAt(5.0);
+  ASSERT_TRUE(val.has_value());
+  EXPECT_DOUBLE_EQ(*val, 42.0);
+}
+
+TEST(PlotCurveTest, ValueAtInterpolatesMonotonic) {
+  splot::PlotCurve<> curve;
+  curve.data().pushBack(0.0, 0.0);
+  curve.data().pushBack(1.0, 10.0);
+  curve.data().pushBack(2.0, 20.0);
+
+  // Midpoint interpolation
+  auto val = curve.valueAt(0.5);
+  ASSERT_TRUE(val.has_value());
+  EXPECT_DOUBLE_EQ(*val, 5.0);
+
+  val = curve.valueAt(1.5);
+  ASSERT_TRUE(val.has_value());
+  EXPECT_DOUBLE_EQ(*val, 15.0);
+}
+
+TEST(PlotCurveTest, ValueAtClampsToEnds) {
+  splot::PlotCurve<> curve;
+  curve.data().pushBack(1.0, 100.0);
+  curve.data().pushBack(2.0, 200.0);
+  curve.data().pushBack(3.0, 300.0);
+
+  // Before first point
+  auto val = curve.valueAt(0.0);
+  ASSERT_TRUE(val.has_value());
+  EXPECT_DOUBLE_EQ(*val, 100.0);
+
+  // After last point
+  val = curve.valueAt(10.0);
+  ASSERT_TRUE(val.has_value());
+  EXPECT_DOUBLE_EQ(*val, 300.0);
+}
+
+TEST(PlotCurveTest, ValueAtExactPoints) {
+  splot::PlotCurve<> curve;
+  curve.data().pushBack(0.0, 0.0);
+  curve.data().pushBack(1.0, 10.0);
+  curve.data().pushBack(2.0, 20.0);
+
+  EXPECT_DOUBLE_EQ(*curve.valueAt(0.0), 0.0);
+  EXPECT_DOUBLE_EQ(*curve.valueAt(1.0), 10.0);
+  EXPECT_DOUBLE_EQ(*curve.valueAt(2.0), 20.0);
+}
+
+TEST(PlotCurveTest, ValueAtNonMonotonic) {
+  splot::PlotCurve<> curve;
+  // Non-monotonic X: 0, 2, 1, 3
+  curve.data().pushBack(0.0, 10.0);
+  curve.data().pushBack(2.0, 20.0);
+  curve.data().pushBack(1.0, 30.0);
+  curve.data().pushBack(3.0, 40.0);
+
+  // Should find the closest X point (linear scan)
+  auto val = curve.valueAt(0.9);  // closest to x=1.0 (index 2)
+  ASSERT_TRUE(val.has_value());
+  EXPECT_DOUBLE_EQ(*val, 30.0);
+}
+
+TEST(PlotCurveTest, NearestPointEmptyReturnsNullopt) {
+  splot::PlotCurve<> curve;
+  EXPECT_FALSE(curve.nearestPoint(1.0).has_value());
+}
+
+TEST(PlotCurveTest, NearestPointMonotonic) {
+  splot::PlotCurve<> curve;
+  curve.data().pushBack(0.0, 0.0);
+  curve.data().pushBack(1.0, 10.0);
+  curve.data().pushBack(2.0, 20.0);
+  curve.data().pushBack(3.0, 30.0);
+
+  // Closest to x=1.3 should be point (1.0, 10.0)
+  auto pt = curve.nearestPoint(1.3);
+  ASSERT_TRUE(pt.has_value());
+  EXPECT_DOUBLE_EQ(pt->x, 1.0);
+  EXPECT_DOUBLE_EQ(pt->y, 10.0);
+
+  // Closest to x=1.7 should be point (2.0, 20.0)
+  pt = curve.nearestPoint(1.7);
+  ASSERT_TRUE(pt.has_value());
+  EXPECT_DOUBLE_EQ(pt->x, 2.0);
+  EXPECT_DOUBLE_EQ(pt->y, 20.0);
+}
+
+TEST(PlotCurveTest, NearestPointClampsToEnds) {
+  splot::PlotCurve<> curve;
+  curve.data().pushBack(1.0, 100.0);
+  curve.data().pushBack(2.0, 200.0);
+
+  auto pt = curve.nearestPoint(-10.0);
+  ASSERT_TRUE(pt.has_value());
+  EXPECT_DOUBLE_EQ(pt->x, 1.0);
+
+  pt = curve.nearestPoint(100.0);
+  ASSERT_TRUE(pt.has_value());
+  EXPECT_DOUBLE_EQ(pt->x, 2.0);
+}

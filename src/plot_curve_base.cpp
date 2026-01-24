@@ -13,6 +13,7 @@
 #include "splot/plot_area.h"
 #include "splot/plot_series_data.h"
 
+#include <cmath>
 #include <vector>
 
 namespace splot {
@@ -161,6 +162,112 @@ RectF PlotCurveBase::bounds() const {
     return {};
   }
   return impl_->data_source->bounds();
+}
+
+std::optional<double> PlotCurveBase::valueAt(double x) const {
+  if (!hasData()) {
+    return std::nullopt;
+  }
+
+  const auto* data = impl_->data_source;
+  const size_t n = data->size();
+
+  if (n == 1) {
+    return data->sample(0).y;
+  }
+
+  if (data->isXMonotonic()) {
+    // Binary search for the interval containing x
+    size_t lo = 0;
+    size_t hi = n - 1;
+
+    // Clamp to data range
+    if (x <= data->sample(lo).x) {
+      return data->sample(lo).y;
+    }
+    if (x >= data->sample(hi).x) {
+      return data->sample(hi).y;
+    }
+
+    while (hi - lo > 1) {
+      size_t mid = lo + (hi - lo) / 2;
+      if (data->sample(mid).x <= x) {
+        lo = mid;
+      } else {
+        hi = mid;
+      }
+    }
+
+    // Linear interpolation between lo and hi
+    Point2D p0 = data->sample(lo);
+    Point2D p1 = data->sample(hi);
+    double dx = p1.x - p0.x;
+    if (dx == 0.0) {
+      return p0.y;
+    }
+    double t = (x - p0.x) / dx;
+    return p0.y + t * (p1.y - p0.y);
+  }
+
+  // Non-monotonic: find closest x via linear scan
+  size_t best_idx = 0;
+  double best_dist = std::abs(data->sample(0).x - x);
+  for (size_t i = 1; i < n; ++i) {
+    double dist = std::abs(data->sample(i).x - x);
+    if (dist < best_dist) {
+      best_dist = dist;
+      best_idx = i;
+    }
+  }
+  return data->sample(best_idx).y;
+}
+
+std::optional<Point2D> PlotCurveBase::nearestPoint(double x) const {
+  if (!hasData()) {
+    return std::nullopt;
+  }
+
+  const auto* data = impl_->data_source;
+  const size_t n = data->size();
+
+  if (data->isXMonotonic()) {
+    // Binary search for nearest point
+    size_t lo = 0;
+    size_t hi = n - 1;
+
+    if (x <= data->sample(lo).x) {
+      return data->sample(lo);
+    }
+    if (x >= data->sample(hi).x) {
+      return data->sample(hi);
+    }
+
+    while (hi - lo > 1) {
+      size_t mid = lo + (hi - lo) / 2;
+      if (data->sample(mid).x <= x) {
+        lo = mid;
+      } else {
+        hi = mid;
+      }
+    }
+
+    // Return whichever of lo/hi is closer
+    double dist_lo = std::abs(data->sample(lo).x - x);
+    double dist_hi = std::abs(data->sample(hi).x - x);
+    return (dist_lo <= dist_hi) ? data->sample(lo) : data->sample(hi);
+  }
+
+  // Non-monotonic: linear scan
+  size_t best_idx = 0;
+  double best_dist = std::abs(data->sample(0).x - x);
+  for (size_t i = 1; i < n; ++i) {
+    double dist = std::abs(data->sample(i).x - x);
+    if (dist < best_dist) {
+      best_dist = dist;
+      best_idx = i;
+    }
+  }
+  return data->sample(best_idx);
 }
 
 void PlotCurveBase::render(const PlotArea& area, LineRenderer& line_renderer,

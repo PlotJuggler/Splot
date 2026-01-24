@@ -50,6 +50,12 @@ plot.tracker(); // CurveTracker&
 Render order: axes → grid → curves → markers → tracker → zoom rect → legend → text.
 Input priority: legend → tracker → zoomer → panner → magnifier.
 
+### ~~6. PlotCurve has no `valueAt(x)` method~~ (done)
+
+Added to PlotCurveBase:
+- `std::optional<double> valueAt(double x)` — binary search + linear interpolation for monotonic data, linear scan for non-monotonic
+- `std::optional<Point2D> nearestPoint(double x)` — returns closest data point (no interpolation)
+
 ---
 
 ## High Priority
@@ -63,16 +69,6 @@ The examples jump from raw triangle rendering (01) to manual line rendering (03)
 ---
 
 ## Medium Priority
-
-### 6. PlotCurve has no `valueAt(x)` method
-
-Example 17 (curve tracker) implements its own binary search to find the Y value at a given X. This should be a `PlotCurveBase` method since it has access to the data and knows whether X values are monotonically increasing.
-
-**Suggested API:**
-```cpp
-std::optional<double> curve.valueAt(double x) const;
-std::optional<Point2D> curve.nearestPoint(double x) const;
-```
 
 ### 7. Plot::setBackgroundColor is dead code
 
