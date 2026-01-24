@@ -69,7 +69,7 @@ constexpr size_t POINTS_PER_FRAME = static_cast<size_t>(SCROLL_SPEED / X_STEP); 
 
 // High-level Plot API objects
 splot::Plot g_plot;
-std::unique_ptr<splot::PlotCurve> g_curve;
+std::unique_ptr<splot::PlotCurve<>> g_curve;
 bool g_plot_initialized = false;
 
 // Line color matching both Qwt and Splot (blue)
@@ -217,7 +217,7 @@ private:
     next_x_ = static_cast<double>(num_points_) * X_STEP;
 
     g_series_data = data.get();
-    g_curve = std::make_unique<splot::PlotCurve>(std::move(data));
+    g_curve = std::make_unique<splot::PlotCurve<>>(std::move(data));
     g_curve->setColor(LINE_R, LINE_G, LINE_B);
     g_curve->setLineWidth(LINE_WIDTH);
     g_curve->setDecimationEnabled(g_decimation_enabled);

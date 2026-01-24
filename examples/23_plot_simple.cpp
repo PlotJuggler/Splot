@@ -52,9 +52,9 @@ splot::Renderer g_renderer;
 splot::Plot g_plot;
 
 // Curves (externally owned, attached to plot)
-std::unique_ptr<splot::PlotCurve> g_curve1;
-std::unique_ptr<splot::PlotCurve> g_curve2;
-std::unique_ptr<splot::PlotCurve> g_curve3;
+std::unique_ptr<splot::PlotCurve<>> g_curve1;
+std::unique_ptr<splot::PlotCurve<>> g_curve2;
+std::unique_ptr<splot::PlotCurve<>> g_curve3;
 
 void generateData() {
   constexpr size_t N = 10000;
@@ -70,15 +70,15 @@ void generateData() {
     data3->pushBack(t, std::sin(t * 2.0) * 0.5 + std::cos(t * 0.5) * 0.3);
   }
 
-  g_curve1 = std::make_unique<splot::PlotCurve>(std::move(data1));
+  g_curve1 = std::make_unique<splot::PlotCurve<>>(std::move(data1));
   g_curve1->setColor(0.2F, 0.6F, 0.9F);
   g_curve1->setLineWidth(2.0F);
 
-  g_curve2 = std::make_unique<splot::PlotCurve>(std::move(data2));
+  g_curve2 = std::make_unique<splot::PlotCurve<>>(std::move(data2));
   g_curve2->setColor(0.9F, 0.3F, 0.3F);
   g_curve2->setLineWidth(2.0F);
 
-  g_curve3 = std::make_unique<splot::PlotCurve>(std::move(data3));
+  g_curve3 = std::make_unique<splot::PlotCurve<>>(std::move(data3));
   g_curve3->setColor(0.3F, 0.8F, 0.3F);
   g_curve3->setLineWidth(2.0F);
 }

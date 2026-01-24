@@ -67,7 +67,7 @@ struct AppState {
   splot::MarkerRenderer markerRenderer;
   splot::PlotArea plotArea;
   splot::PlotExporter exporter;
-  std::unique_ptr<splot::PlotCurve> curve;
+  std::unique_ptr<splot::PlotCurve<>> curve;
 
   // Current settings
   uint32_t pointCount = DEFAULT_POINT_COUNT;
@@ -147,7 +147,7 @@ void generateData(uint32_t count) {
   std::deque<double> xd(xData.begin(), xData.end());
   std::deque<double> yd(yData.begin(), yData.end());
   data->setData(std::move(xd), std::move(yd));
-  state.curve = std::make_unique<splot::PlotCurve>(std::move(data));
+  state.curve = std::make_unique<splot::PlotCurve<>>(std::move(data));
   state.curve->setStyle(state.currentStyle);
   state.curve->setColor(0.2F, 0.6F, 1.0F);
   state.curve->setLineWidth(1.5F);

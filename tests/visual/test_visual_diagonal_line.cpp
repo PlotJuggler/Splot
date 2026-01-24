@@ -90,7 +90,7 @@ struct TestState {
   splot::Plot plot;
   splot::PlotExporter exporter;
 
-  std::unique_ptr<splot::PlotCurve> curve;
+  std::unique_ptr<splot::PlotCurve<>> curve;
 
   std::string output_path;
   int export_width = kDefaultSize;
@@ -189,7 +189,7 @@ void init() {
     data->pushBack(static_cast<double>(i), static_cast<double>(i));
   }
 
-  g_state.curve = std::make_unique<splot::PlotCurve>(std::move(data));
+  g_state.curve = std::make_unique<splot::PlotCurve<>>(std::move(data));
   g_state.curve->setColor(0.0F, 0.0F, 0.0F);
   g_state.curve->setLineWidth(2.0F);
   g_state.curve->setDecimationEnabled(!g_state.raw_mode);

@@ -21,7 +21,7 @@ namespace splot {
 class PlotArea;
 class PlotAxis;
 class PlotGrid;
-class PlotCurve;
+class PlotCurveBase;
 class PlotMagnifier;
 class PlotPanner;
 class PlotZoomer;
@@ -38,7 +38,7 @@ class PlotZoomer;
  * splot::Plot plot;
  * plot.init();  // After GL context is ready
  *
- * splot::PlotCurve curve(std::move(data));
+ * splot::PlotCurve curve;  // uses VectorSeriesData by default
  * plot.attachCurve(&curve);
  * plot.render(width, height);  // Renders everything
  * @endcode
@@ -79,13 +79,13 @@ public:
    * @brief Attach a curve to this plot (non-owning)
    * @param curve Pointer to externally-owned curve (must outlive attachment)
    */
-  void attachCurve(PlotCurve* curve);
+  void attachCurve(PlotCurveBase* curve);
 
   /**
    * @brief Detach a curve from this plot
    * @param curve Pointer to previously attached curve
    */
-  void detachCurve(PlotCurve* curve);
+  void detachCurve(PlotCurveBase* curve);
 
   /**
    * @brief Detach all curves

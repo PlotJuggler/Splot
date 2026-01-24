@@ -106,7 +106,7 @@ TEST(StreamingDecimationTest, PlotCurveCacheStaleAfterStreamingPartialOverlap) {
   double initial_xmax = static_cast<double>(NUM_POINTS - 1) * X_STEP;  // ~9.999
 
   splot::VectorSeriesData* raw_data = data.get();
-  auto curve = std::make_unique<splot::PlotCurve>(std::move(data));
+  auto curve = std::make_unique<splot::PlotCurve<>>(std::move(data));
   curve->setLineWidth(2.0F);
 
   // Plot width = 600 - 100 = 500px. 10000 points > 500*2 → decimation triggers.
@@ -174,7 +174,7 @@ TEST(StreamingDecimationTest, PlotCurveCacheStaleAfterAppend) {
   double initial_xmax = static_cast<double>(NUM_POINTS - 1) * X_STEP;
 
   splot::VectorSeriesData* raw_data = data.get();
-  auto curve = std::make_unique<splot::PlotCurve>(std::move(data));
+  auto curve = std::make_unique<splot::PlotCurve<>>(std::move(data));
   curve->setLineWidth(2.0F);
 
   splot::PlotArea area;
@@ -235,7 +235,7 @@ TEST(StreamingDecimationTest, PlotCurveCacheStaleAfterSetDataSameEnds) {
   data->setData(std::deque<double>(x_orig), std::deque<double>(y_orig));
 
   splot::VectorSeriesData* raw_data = data.get();
-  auto curve = std::make_unique<splot::PlotCurve>(std::move(data));
+  auto curve = std::make_unique<splot::PlotCurve<>>(std::move(data));
   curve->setLineWidth(2.0F);
 
   splot::PlotArea area;

@@ -15,8 +15,8 @@
 namespace {
 
 // Helper: create a simple curve with known bounds
-std::unique_ptr<splot::PlotCurve> makeCurve(double x_min, double x_max, double y_min, double y_max,
-                                            size_t n = 100) {
+std::unique_ptr<splot::PlotCurve<>> makeCurve(double x_min, double x_max, double y_min,
+                                              double y_max, size_t n = 100) {
   auto data = std::make_unique<splot::VectorSeriesData>();
   for (size_t i = 0; i < n; ++i) {
     double t = static_cast<double>(i) / static_cast<double>(n - 1);
@@ -24,7 +24,7 @@ std::unique_ptr<splot::PlotCurve> makeCurve(double x_min, double x_max, double y
     double y = y_min + t * (y_max - y_min);
     data->pushBack(x, y);
   }
-  return std::make_unique<splot::PlotCurve>(std::move(data));
+  return std::make_unique<splot::PlotCurve<>>(std::move(data));
 }
 
 }  // namespace

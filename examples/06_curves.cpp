@@ -50,7 +50,7 @@ splot::MarkerRenderer marker_renderer;
 
 // 6 plot areas (one per style) and 6 curves
 std::array<splot::PlotArea, 6> plot_areas;
-std::array<std::unique_ptr<splot::PlotCurve>, 6> curves;
+std::array<std::unique_ptr<splot::PlotCurve<>>, 6> curves;
 
 // Style names for labels
 const char* style_names[6] = {
@@ -103,7 +103,7 @@ void generateData() {
     std::deque<double> xd(x_data.begin(), x_data.end());
     std::deque<double> yd(y_data.begin(), y_data.end());
     data->setData(std::move(xd), std::move(yd));
-    curves[i] = std::make_unique<splot::PlotCurve>(std::move(data));
+    curves[i] = std::make_unique<splot::PlotCurve<>>(std::move(data));
 
     curves[i]->setStyle(styles[i]);
     curves[i]->setColor(colors[i][0], colors[i][1], colors[i][2]);

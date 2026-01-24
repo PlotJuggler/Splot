@@ -5,7 +5,7 @@
 #include "splot/margins.h"
 #include "splot/plot_area.h"
 #include "splot/plot_axis.h"
-#include "splot/plot_curve.h"
+#include "splot/plot_curve_base.h"
 #include "splot/plot_grid.h"
 #include "splot/plot_magnifier.h"
 #include "splot/plot_panner.h"
@@ -35,7 +35,7 @@ struct Plot::Impl {
   std::unique_ptr<PlotPanner> panner;
   std::unique_ptr<PlotZoomer> zoomer;
 
-  std::vector<PlotCurve*> curves;
+  std::vector<PlotCurveBase*> curves;
 
   Color background_color = Color::rgb(1.0F, 1.0F, 1.0F);
   bool auto_scale_enabled = true;
@@ -132,14 +132,14 @@ void Plot::render(int canvas_width, int canvas_height) {
   impl_->text_renderer.flush(canvas_width, canvas_height);
 }
 
-void Plot::attachCurve(PlotCurve* curve) {
+void Plot::attachCurve(PlotCurveBase* curve) {
   if (curve != nullptr) {
     impl_->curves.push_back(curve);
     impl_->needs_auto_scale = true;
   }
 }
 
-void Plot::detachCurve(PlotCurve* curve) {
+void Plot::detachCurve(PlotCurveBase* curve) {
   auto& curves = impl_->curves;
   curves.erase(std::remove(curves.begin(), curves.end(), curve), curves.end());
 }
@@ -169,14 +169,11 @@ void Plot::autoScale(double padding) {
   RectF combined;
   bool first = true;
   for (const auto* curve : impl_->curves) {
-    if (!curve->isVisible()) {
-      continue;
-    }
-    if (curve->data().size() == 0) {
+    if (!curve->isVisible() || !curve->hasData()) {
       continue;
     }
 
-    RectF bounds = curve->data().bounds();
+    RectF bounds = curve->seriesData()->bounds();
     if (!bounds.isValid()) {
       continue;
     }

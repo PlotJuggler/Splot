@@ -180,7 +180,7 @@ set(SPLOT_SOURCES
     src/scale_engine.cpp
     src/plot_area.cpp
     src/plot_series_data.cpp
-    src/plot_curve.cpp
+    src/plot_curve_base.cpp
     src/curve_styles.cpp
     src/screenshot.cpp
     src/plot_magnifier.cpp

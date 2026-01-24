@@ -1,176 +1,84 @@
 /**
  * @file plot_curve.h
- * @brief High-level API for rendering data curves
+ * @brief Template PlotCurve with typed data ownership
  *
- * PlotCurve is the main user-facing class for displaying data series.
- * It combines data (PlotSeriesData), on-the-fly M4 decimation,
- * and rendering (CurveStyle) into a simple API.
+ * PlotCurve<DataT> inherits from PlotCurveBase and adds typed ownership
+ * of the data source. The default template parameter is VectorSeriesData,
+ * so most users just write `PlotCurve<>` or `PlotCurve curve;`.
  */
 
 #pragma once
 
-#include "splot/color.h"
-#include "splot/curve_attributes.h"
-#include "splot/curve_style.h"
+#include "splot/plot_curve_base.h"
+#include "splot/plot_series_data.h"
 
+#include <cassert>
 #include <memory>
 
 namespace splot {
 
-// Forward declarations
-class PlotSeriesData;
-class PlotArea;
-class LineRenderer;
-class MarkerRenderer;
-
 /**
- * @brief High-level curve rendering class
+ * @brief High-level curve class with typed data access
  *
- * PlotCurve provides a simple Qt-like API for rendering data curves.
- * It handles:
- * - Data storage (via PlotSeriesData interface)
- * - On-the-fly M4 decimation (computes first/min/max/last per pixel column)
- * - Style-based rendering (Lines, Dots, Steps, etc.)
- * - Visual attributes (color, width, visibility)
+ * @tparam DataT Concrete PlotSeriesData type (default: VectorSeriesData)
  *
  * Example usage:
  * @code
- * auto data = std::make_unique<VectorSeriesData>(x_values, y_values);
- * PlotCurve curve(std::move(data));
- * curve.setStyle(CurveStyleType::Lines);
- * curve.setColor(0.2F, 0.6F, 1.0F);
- * curve.setLineWidth(2.0F);
- * curve.render(plotArea, lineRenderer, markerRenderer);
+ * PlotCurve curve;  // uses VectorSeriesData by default
+ * curve.data().pushBack(1.0, 2.0);
+ * curve.setColor(Color::rgb(0.2F, 0.6F, 1.0F));
+ * plot.attachCurve(&curve);
  * @endcode
  */
-class PlotCurve {
+template <typename DataT = VectorSeriesData>
+class PlotCurve : public PlotCurveBase {
 public:
   /**
-   * @brief Construct a curve from data
-   * @param data Data series (ownership transferred)
+   * @brief Default constructor — creates an empty DataT
    */
-  explicit PlotCurve(std::unique_ptr<PlotSeriesData> data);
-
-  ~PlotCurve();
-
-  // Non-copyable, movable
-  PlotCurve(const PlotCurve&) = delete;
-  PlotCurve& operator=(const PlotCurve&) = delete;
-  PlotCurve(PlotCurve&&) noexcept;
-  PlotCurve& operator=(PlotCurve&&) noexcept;
+  PlotCurve() : data_(std::make_unique<DataT>()) {
+    setDataSource(data_.get());
+  }
 
   /**
-   * @brief Set the curve rendering style
-   * @param type Style type (Lines, Dots, Steps, etc.)
+   * @brief Construct with existing data (takes ownership)
+   * @param data Data source (must not be null)
    */
-  void setStyle(CurveStyleType type);
+  explicit PlotCurve(std::unique_ptr<DataT> data) : data_(std::move(data)) {
+    assert(data_ != nullptr && "Data cannot be null");
+    setDataSource(data_.get());
+  }
 
   /**
-   * @brief Get the current curve style
+   * @brief Typed mutable access to the data source
    */
-  [[nodiscard]] CurveStyleType style() const;
+  [[nodiscard]] DataT& data() {
+    return *data_;
+  }
 
   /**
-   * @brief Set the curve color
-   * @param color Color value
+   * @brief Typed const access to the data source
    */
-  void setColor(const Color& color);
+  [[nodiscard]] const DataT& data() const {
+    return *data_;
+  }
 
   /**
-   * @brief Set the curve color (RGB)
+   * @brief Replace the data source
+   * @param new_data New data (takes ownership, must not be null)
    */
-  void setColor(float r, float g, float b);
-
-  /**
-   * @brief Set the curve color (RGBA)
-   */
-  void setColor(float r, float g, float b, float a);
-
-  /**
-   * @brief Get the curve color
-   */
-  [[nodiscard]] Color color() const;
-
-  /**
-   * @brief Set the line width in pixels
-   * @param width Line width (typically 1-10)
-   */
-  void setLineWidth(float width);
-
-  /**
-   * @brief Set the marker size in pixels
-   * @param size Marker size (typically 4-20)
-   */
-  void setMarkerSize(float size);
-
-  /**
-   * @brief Set the marker shape
-   * @param shape Shape type
-   */
-  void setMarkerShape(MarkerShape shape);
-
-  /**
-   * @brief Set curve visibility
-   * @param visible True to show, false to hide
-   */
-  void setVisible(bool visible);
-
-  /**
-   * @brief Get curve visibility
-   */
-  [[nodiscard]] bool isVisible() const;
-
-  /**
-   * @brief Enable or disable M4 decimation for large datasets
-   *
-   * When enabled (default), the curve automatically applies M4 decimation
-   * if the data has more than 2x the pixel width in points. When disabled,
-   * all points are rendered at full resolution regardless of count.
-   *
-   * @param enabled True to enable decimation, false to render raw
-   */
-  void setDecimationEnabled(bool enabled);
-
-  /**
-   * @brief Check if decimation is enabled
-   */
-  [[nodiscard]] bool isDecimationEnabled() const;
-
-  /**
-   * @brief Set the baseline for SticksStyle
-   * @param baseline Y value for baseline (typically 0.0)
-   */
-  void setBaseline(double baseline);
-
-  /**
-   * @brief Get the underlying data series
-   */
-  [[nodiscard]] const PlotSeriesData& data() const;
-
-  /**
-   * @brief Render the curve
-   *
-   * This is the main rendering method. It:
-   * 1. Caches float arrays from data if needed
-   * 2. Computes M4 decimation on-the-fly if enabled and data is dense
-   * 3. Delegates to the curve style for actual rendering
-   *
-   * @param area Coordinate transformation context
-   * @param line_renderer Line renderer for segments/strips
-   * @param marker_renderer Marker renderer for dots
-   */
-  void render(const PlotArea& area, LineRenderer& line_renderer, MarkerRenderer& marker_renderer);
-
-  /**
-   * @brief Mark data as changed (forces cache rebuild)
-   *
-   * Call this after modifying the underlying data series.
-   */
-  void invalidate();
+  void setData(std::unique_ptr<DataT> new_data) {
+    assert(new_data != nullptr && "Data cannot be null");
+    data_ = std::move(new_data);
+    setDataSource(data_.get());
+  }
 
 private:
-  struct Impl;
-  std::unique_ptr<Impl> impl_;
+  std::unique_ptr<DataT> data_;
 };
+
+// Deduction guide: PlotCurve(std::unique_ptr<T>) deduces PlotCurve<T>
+template <typename DataT>
+PlotCurve(std::unique_ptr<DataT>) -> PlotCurve<DataT>;
 
 }  // namespace splot
