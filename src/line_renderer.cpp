@@ -54,8 +54,8 @@ void main() {
     vec2 p1_px = (a_p1 * 0.5 + 0.5) * resolution;
 
     // Line vector and length
-    vec2 line = p1_px - p0_px;
-    float len = length(line);
+    vec2 seg = p1_px - p0_px;
+    float len = length(seg);
 
     // Handle zero-length lines (render as point)
     vec2 dir, perp;
@@ -64,7 +64,7 @@ void main() {
         dir = vec2(1.0, 0.0);
         perp = vec2(0.0, 1.0);
     } else {
-        dir = line / len;
+        dir = seg / len;
         perp = vec2(-dir.y, dir.x);
     }
 
@@ -191,8 +191,8 @@ void main() {
     vec2 p0_px = (a_p0 * 0.5 + 0.5) * resolution;
     vec2 p1_px = (a_p1 * 0.5 + 0.5) * resolution;
 
-    vec2 line = p1_px - p0_px;
-    float len = length(line);
+    vec2 seg = p1_px - p0_px;
+    float len = length(seg);
 
     vec2 dir, perp;
     if (len < 0.001) {
@@ -200,7 +200,7 @@ void main() {
         dir = vec2(1.0, 0.0);
         perp = vec2(0.0, 1.0);
     } else {
-        dir = line / len;
+        dir = seg / len;
         perp = vec2(-dir.y, dir.x);
     }
 
@@ -332,8 +332,8 @@ vertex vs_out _main(vs_in in [[stage_in]], constant vs_params& params [[buffer(0
     float2 p0_px = (in.p0 * 0.5 + 0.5) * resolution;
     float2 p1_px = (in.p1 * 0.5 + 0.5) * resolution;
 
-    float2 line = p1_px - p0_px;
-    float len = length(line);
+    float2 seg = p1_px - p0_px;
+    float len = length(seg);
 
     float2 dir, perp;
     if (len < 0.001) {
@@ -341,7 +341,7 @@ vertex vs_out _main(vs_in in [[stage_in]], constant vs_params& params [[buffer(0
         dir = float2(1.0, 0.0);
         perp = float2(0.0, 1.0);
     } else {
-        dir = line / len;
+        dir = seg / len;
         perp = float2(-dir.y, dir.x);
     }
 
@@ -475,8 +475,8 @@ vs_out main(vs_in inp) {
     float2 p0_px = (inp.p0 * 0.5 + 0.5) * resolution;
     float2 p1_px = (inp.p1 * 0.5 + 0.5) * resolution;
 
-    float2 line = p1_px - p0_px;
-    float len = length(line);
+    float2 seg = p1_px - p0_px;
+    float len = length(seg);
 
     float2 dir, perp;
     if (len < 0.001) {
@@ -484,7 +484,7 @@ vs_out main(vs_in inp) {
         dir = float2(1.0, 0.0);
         perp = float2(0.0, 1.0);
     } else {
-        dir = line / len;
+        dir = seg / len;
         perp = float2(-dir.y, dir.x);
     }
 
