@@ -9,5 +9,5 @@
     "width": 1920,
     "height": 1080
   },
-  "ssim_threshold": 0.99
+  "ssim_threshold": 0.999
 }

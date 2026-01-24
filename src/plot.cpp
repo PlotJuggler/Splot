@@ -53,6 +53,8 @@ Plot& Plot::operator=(Plot&&) noexcept = default;
 
 void Plot::init() {
   impl_->line_renderer.init();
+  // Round caps prevent visible gaps between sub-pixel line segments on diagonals
+  impl_->line_renderer.setLineCap(LineCap::Round);
   impl_->marker_renderer.init();
   impl_->text_renderer.init();
 

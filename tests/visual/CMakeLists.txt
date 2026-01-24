@@ -91,4 +91,17 @@ add_visual_test(legend)
 add_visual_test(text)
 add_visual_test(decimation)
 add_visual_test(decimation_identity)
+add_visual_test(diagonal_line)
 add_visual_test(large_batch)
+
+# Analytical diagonal line tests (self-validating, no reference image needed)
+add_test(NAME diagonal_line_raw
+    COMMAND test_visual_diagonal_line
+        --output ${CMAKE_BINARY_DIR}/tests/visual/visual_output/diagonal_line_raw.png
+        --raw
+    WORKING_DIRECTORY ${CMAKE_BINARY_DIR})
+
+add_test(NAME diagonal_line_decimated
+    COMMAND test_visual_diagonal_line
+        --output ${CMAKE_BINARY_DIR}/tests/visual/visual_output/diagonal_line_decimated.png
+    WORKING_DIRECTORY ${CMAKE_BINARY_DIR})
