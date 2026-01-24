@@ -60,6 +60,8 @@ std::vector<M4Line> computeM4Lines(const float* x, const float* y, size_t count,
     float last_y = y[i];
     float x_first = x[i];
     float x_last = x[i];
+    float x_min = x[i];
+    float x_max = x[i];
 
     ++i;
 
@@ -67,9 +69,11 @@ std::vector<M4Line> computeM4Lines(const float* x, const float* y, size_t count,
     while (i < end_idx && toPixel(x[i]) == current_pixel) {
       if (y[i] < min_y) {
         min_y = y[i];
+        x_min = x[i];
       }
       if (y[i] > max_y) {
         max_y = y[i];
+        x_max = x[i];
       }
       last_y = y[i];
       x_last = x[i];
@@ -79,6 +83,8 @@ std::vector<M4Line> computeM4Lines(const float* x, const float* y, size_t count,
     M4Line line{};
     line.x_first = x_first;
     line.x_last = x_last;
+    line.x_min = x_min;
+    line.x_max = x_max;
     line.first = first_y;
     line.min = min_y;
     line.max = max_y;

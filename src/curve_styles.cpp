@@ -98,6 +98,10 @@ private:
           pixelToNdcX(plot_area.dataToPixelX(static_cast<double>(line.x_first)), fb_width);
       const float ndc_x_last =
           pixelToNdcX(plot_area.dataToPixelX(static_cast<double>(line.x_last)), fb_width);
+      const float ndc_x_min =
+          pixelToNdcX(plot_area.dataToPixelX(static_cast<double>(line.x_min)), fb_width);
+      const float ndc_x_max =
+          pixelToNdcX(plot_area.dataToPixelX(static_cast<double>(line.x_max)), fb_width);
       const float ndc_first =
           pixelToNdcY(plot_area.dataToPixelY(static_cast<double>(line.first)), fb_height);
       const float ndc_min =
@@ -107,13 +111,17 @@ private:
       const float ndc_last =
           pixelToNdcY(plot_area.dataToPixelY(static_cast<double>(line.last)), fb_height);
 
-      // Trend-aware ordering
-      float ndc_second, ndc_third;
-      if (line.last >= line.first) {
+      // Order intermediate points (min, max) by their X position
+      float ndc_x_second, ndc_second, ndc_x_third, ndc_third;
+      if (line.x_min <= line.x_max) {
+        ndc_x_second = ndc_x_min;
         ndc_second = ndc_min;
+        ndc_x_third = ndc_x_max;
         ndc_third = ndc_max;
       } else {
+        ndc_x_second = ndc_x_max;
         ndc_second = ndc_max;
+        ndc_x_third = ndc_x_min;
         ndc_third = ndc_min;
       }
 
@@ -121,20 +129,20 @@ private:
       m4_ndc_points_.push_back(ndc_x_first);
       m4_ndc_points_.push_back(ndc_first);
 
-      // Second (min or max) if different from first
-      if (ndc_second != ndc_first) {
-        m4_ndc_points_.push_back(ndc_x_first);
+      // Second (min or max, whichever has smaller X) if different from first
+      if (ndc_second != ndc_first || ndc_x_second != ndc_x_first) {
+        m4_ndc_points_.push_back(ndc_x_second);
         m4_ndc_points_.push_back(ndc_second);
       }
 
-      // Third (max or min) if different from second
-      if (ndc_third != ndc_second) {
-        m4_ndc_points_.push_back(ndc_x_first);
+      // Third (the other of min/max) if different from second
+      if (ndc_third != ndc_second || ndc_x_third != ndc_x_second) {
+        m4_ndc_points_.push_back(ndc_x_third);
         m4_ndc_points_.push_back(ndc_third);
       }
 
-      // Last point at x_last position (handles inter-column connection naturally)
-      if (ndc_last != ndc_third || ndc_x_last != ndc_x_first) {
+      // Last point at x_last position
+      if (ndc_last != ndc_third || ndc_x_last != ndc_x_third) {
         m4_ndc_points_.push_back(ndc_x_last);
         m4_ndc_points_.push_back(ndc_last);
       }

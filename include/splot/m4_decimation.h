@@ -25,6 +25,8 @@ namespace splot {
 struct M4Line {
   float x_first;  // X coordinate of first point in pixel column
   float x_last;   // X coordinate of last point in pixel column
+  float x_min;    // X coordinate where minimum Y occurred
+  float x_max;    // X coordinate where maximum Y occurred
   float first;    // First Y value entering this column
   float min;      // Minimum Y value in this column
   float max;      // Maximum Y value in this column
