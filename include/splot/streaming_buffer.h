@@ -40,7 +40,7 @@ enum class BufferType {
  * - CPU-side staging buffer with dirty tracking
  * - Geometric growth (power-of-two) to minimize reallocations
  * - Only uploads dirty ranges to GPU
- * - Thread-safe CPU modifications (GPU sync on flush)
+ * - Not thread-safe: all access must be from a single thread (typically the render thread)
  *
  * Usage:
  *   StreamingBuffer<Vertex> buffer(BufferType::VERTEX);

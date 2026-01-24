@@ -64,6 +64,10 @@ Added to PlotCurveBase:
 
 Unified public API types: `size_t` for counts/indices (`segmentCount()`, `markerCount()`, `maxMarkers()`, `addLineStrip` point_count), `int` for pixel coordinates (canvas_width/height). Internal GPU buffer code uses `uint32_t` where needed, with casts confined to renderer internals.
 
+### ~~9. Thread-safety documented~~ (done)
+
+Documented that all data classes (PlotSeriesData, VectorSeriesData, StreamingBuffer) are NOT thread-safe. Users must externally synchronize if feeding data from background threads. Fixed misleading "Thread-safe" comment in StreamingBuffer.
+
 ---
 
 ## High Priority
@@ -73,16 +77,6 @@ Unified public API types: `size_t` for counts/indices (`segmentCount()`, `marker
 The examples jump from raw triangle rendering (01) to manual line rendering (03) to complex multi-subplot curves (06). There's no example showing the minimal `Plot` + `PlotCurve` + `VectorSeriesData` workflow.
 
 **Status:** Being addressed by the tutorial series (see `docs/TUTORIALS_PLAN.md`). Example 23 exists but is not the first example users encounter.
-
----
-
-## Medium Priority
-
-### 9. Thread-safety undocumented
-
-The streaming use-case (`pushBack` while rendering) has no documented thread-safety guarantees. Users doing real-time data feeds need to know whether they need external synchronization.
-
-**Fix:** Document thread-safety guarantees (or lack thereof) for `VectorSeriesData` mutation methods. If single-threaded only, state it explicitly. If concurrent access is a goal, consider a lock-free ring buffer or double-buffering approach.
 
 ---
 

@@ -25,6 +25,14 @@ namespace splot {
  *
  * Implementations must provide indexed access to X and Y values,
  * as well as precomputed bounds for efficient auto-scaling.
+ *
+ * @par Thread Safety
+ * Not thread-safe. All access (reads and writes) must be externally
+ * synchronized if the data source is shared between threads.
+ * In particular, calling mutation methods (pushBack, setData, etc.)
+ * concurrently with render() or sample() is undefined behavior.
+ * Typical pattern: mutex-guard data updates, or update data only
+ * from the render thread (e.g., in the frame callback).
  */
 class PlotSeriesData {
 public:
@@ -65,10 +73,16 @@ public:
 };
 
 /**
- * @brief Concrete implementation that owns X/Y data in vectors
+ * @brief Concrete implementation that owns X/Y data in deques
  *
  * This is the simplest and most common implementation. It stores
- * data in std::vector<double> and computes bounds on demand.
+ * data in std::deque<double> and maintains incremental bounds.
+ *
+ * @par Thread Safety
+ * Not thread-safe. If feeding data from a background thread
+ * (e.g., network/sensor input), guard all mutations with a mutex
+ * or queue updates to the render thread. The version() counter
+ * is not atomic — concurrent reads/writes are undefined behavior.
  */
 class VectorSeriesData : public PlotSeriesData {
 public:
