@@ -146,7 +146,11 @@ public:
   void setYRange(RangeD range);
 
   /**
-   * @brief Set background clear color
+   * @brief Set the plot area background color
+   *
+   * Draws a filled background behind the grid and curves.
+   * Default is transparent (no background drawn).
+   * The window background is controlled separately by Renderer::setClearColor().
    */
   void setBackgroundColor(const Color& color);
 

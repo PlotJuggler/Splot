@@ -45,7 +45,7 @@ struct Plot::Impl {
 
   std::vector<PlotCurveBase*> curves;
 
-  Color background_color = Color::rgb(1.0F, 1.0F, 1.0F);
+  Color background_color = Color::rgba(0.0F, 0.0F, 0.0F, 0.0F);  // transparent = no background
   bool auto_scale_enabled = true;
   bool zoom_enabled = true;
   bool pan_enabled = true;
@@ -115,6 +115,23 @@ void Plot::render(int canvas_width, int canvas_height) {
 
   // 2. Apply scissor clipping to plot area
   sg_apply_scissor_rect(area.left(), area.top(), area.width(), area.height(), true);
+
+  // 2b. Draw plot area background (if non-transparent)
+  if (impl_->background_color.a > 0.0F) {
+    impl_->line_renderer.beginBatch();
+    // Draw a horizontal line spanning the plot area with width = area height
+    float left_px = static_cast<float>(area.left());
+    float right_px = left_px + static_cast<float>(area.width());
+    float center_y_px = static_cast<float>(area.top()) + static_cast<float>(area.height()) * 0.5F;
+    float w = static_cast<float>(canvas_width);
+    float h = static_cast<float>(canvas_height);
+    float ndc_y = 1.0F - (center_y_px / h) * 2.0F;
+    Point2F left_ndc((left_px / w) * 2.0F - 1.0F, ndc_y);
+    Point2F right_ndc((right_px / w) * 2.0F - 1.0F, ndc_y);
+    impl_->line_renderer.addSegment(left_ndc, right_ndc, impl_->background_color,
+                                    static_cast<float>(area.height()));
+    impl_->line_renderer.draw(canvas_width, canvas_height);
+  }
 
   // 3. Render grid (clipped)
   impl_->line_renderer.beginBatch();

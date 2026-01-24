@@ -56,6 +56,10 @@ Added to PlotCurveBase:
 - `std::optional<double> valueAt(double x)` — binary search + linear interpolation for monotonic data, linear scan for non-monotonic
 - `std::optional<Point2D> nearestPoint(double x)` — returns closest data point (no interpolation)
 
+### ~~7. Plot::setBackgroundColor implemented~~ (done)
+
+`Plot::setBackgroundColor()` now draws a filled background behind the grid and curves in the plot area. Default is transparent (no background drawn). Window background remains controlled by `Renderer::setClearColor()`.
+
 ---
 
 ## High Priority
@@ -69,15 +73,6 @@ The examples jump from raw triangle rendering (01) to manual line rendering (03)
 ---
 
 ## Medium Priority
-
-### 7. Plot::setBackgroundColor is dead code
-
-`Plot::setBackgroundColor()` stores a color in `impl_->background_color` but `render()` never uses it. The actual window background is controlled by `Renderer::setClearColor()` which is called before `Plot::render()`. One visual test calls it with no effect.
-
-**Options:**
-- Remove the method (breaking if anyone relies on it)
-- Have `Plot::render()` draw a filled background quad in the plot area (requires a fill primitive or marker-based approach)
-- Document that window background is the Renderer's responsibility, rename to `setPlotAreaBackground()` if we add plot-area-specific fill
 
 ### 8. Mixed integer types for sizes
 
