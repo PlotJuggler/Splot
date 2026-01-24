@@ -30,7 +30,26 @@ struct PlotCurve::Impl {
   bool cache_dirty = true;
   bool decimation_enabled = true;
 
+  // Cache validity tracking: detect external data mutations
+  size_t cache_size = 0;
+  float cache_x_first = 0.0F;
+  float cache_x_last = 0.0F;
+
   void ensureCache() {
+    if (!cache_dirty) {
+      // Check if data has been mutated externally
+      const size_t count = data->size();
+      if (count != cache_size) {
+        cache_dirty = true;
+      } else if (count > 0) {
+        float x_first = static_cast<float>(data->sample(0).x);
+        float x_last = static_cast<float>(data->sample(count - 1).x);
+        if (x_first != cache_x_first || x_last != cache_x_last) {
+          cache_dirty = true;
+        }
+      }
+    }
+
     if (!cache_dirty) {
       return;
     }
@@ -43,6 +62,12 @@ struct PlotCurve::Impl {
       const Point2D pt = data->sample(i);
       x_cache[i] = static_cast<float>(pt.x);
       y_cache[i] = static_cast<float>(pt.y);
+    }
+
+    cache_size = count;
+    if (count > 0) {
+      cache_x_first = x_cache[0];
+      cache_x_last = x_cache[count - 1];
     }
 
     cache_dirty = false;

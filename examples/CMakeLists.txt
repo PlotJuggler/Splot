@@ -97,3 +97,6 @@ add_splot_example(21_million_points)
 
 # Example 22: Decimation pixel-perfect test
 add_splot_example(22_decimation_test)
+
+# Example 23: High-level Plot API demo
+add_splot_example(23_plot_simple)

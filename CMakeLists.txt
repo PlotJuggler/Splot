@@ -198,6 +198,7 @@ set(SPLOT_SOURCES
     src/plot_marker.cpp
     src/plot_text.cpp
     src/plot_exporter.cpp
+    src/plot.cpp
     src/streaming_buffer.cpp
 )
 

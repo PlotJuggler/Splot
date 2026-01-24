@@ -96,5 +96,17 @@ target_link_libraries(test_plot_exporter PRIVATE GTest::gtest_main splot ${SOKOL
 target_include_directories(test_plot_exporter PRIVATE ${sokol_SOURCE_DIR})
 gtest_discover_tests(test_plot_exporter)
 
+# Plot tests (requires Sokol implementation stub for linking)
+add_executable(test_plot test_plot.cpp sokol_impl_stub.cpp)
+target_link_libraries(test_plot PRIVATE GTest::gtest_main splot ${SOKOL_PLATFORM_LIBS})
+target_include_directories(test_plot PRIVATE ${sokol_SOURCE_DIR})
+gtest_discover_tests(test_plot)
+
+# Streaming decimation tests (PlotCurve cache invalidation)
+add_executable(test_streaming_decimation test_streaming_decimation.cpp sokol_impl_stub.cpp)
+target_link_libraries(test_streaming_decimation PRIVATE GTest::gtest_main splot ${SOKOL_PLATFORM_LIBS})
+target_include_directories(test_streaming_decimation PRIVATE ${sokol_SOURCE_DIR})
+gtest_discover_tests(test_streaming_decimation)
+
 # Visual regression tests (in separate subdirectory)
 add_subdirectory(visual)
