@@ -2,6 +2,7 @@
 #pragma once
 
 #include <QFont>
+#include <QPointF>
 #include <QRectF>
 #include <QSizeF>
 #include <QString>
@@ -10,6 +11,8 @@
 #include <vector>
 
 #include "splot/axis/scale_div.h"
+
+class QPainter;
 
 namespace splot {
 
@@ -29,9 +32,13 @@ public:
 
   [[nodiscard]] QSizeF size(const QString& label) const;
 
+  /// Draws a label whose rectangle, of size(label), starts at `top_left`, in the painter's pen.
+  void draw(QPainter& painter, const QPointF& top_left, const QString& label) const;
+
 private:
   QFont font_;
-  double unused_height_;  ///< What the font's line height adds above the capitals and below.
+  double above_capitals_;  ///< Part of the font's line height that size() leaves out.
+  double below_baseline_;  ///< The other part.
 };
 
 enum class AxisSide { LEFT, BOTTOM };
@@ -40,6 +47,7 @@ enum class AxisSide { LEFT, BOTTOM };
 struct AxisMetrics {
   AxisSide side = AxisSide::BOTTOM;
   ScaleDiv div;
+  std::vector<QString> labels;      ///< One per div.major, for painting: the layout ignores them.
   std::vector<QSizeF> label_sizes;  ///< One per div.major. Missing ones count as empty labels.
   int thickness = 0;                ///< Width of a left axis, height of a bottom axis.
 };

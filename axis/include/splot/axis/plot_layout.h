@@ -30,6 +30,10 @@ struct PlotGeometry {
   QRect y_axis;
   ScaleMap x_map;  ///< Relative to the top left corner of the canvas, as y_map.
   ScaleMap y_map;
+  /// Where the ticks are, relative to the top left corner of x_axis: on the grid lines of x_map,
+  /// except that ticks never share less than 10 pixels, whatever the canvas has.
+  ScaleMap x_axis_map;
+  ScaleMap y_axis_map;
 };
 
 /// Places the canvas, the bottom X axis and the left Y axis in a rectangle, where a QwtPlot 6.3
@@ -59,6 +63,10 @@ public:
   /// this as often. The side of an axis is that of the argument, whatever its `side` says.
   void setAxes(const AxisMetrics& x, const AxisMetrics& y);
 
+  /// Both axes are visible at first. A hidden one takes no room and keeps its rectangle; its map
+  /// then spans the canvas.
+  void setAxisVisible(AxisSide side, bool visible);
+
   /// One pass. Returns true when another one is needed. QwtPlot makes one pass per resize event,
   /// per replot() and per turn of the event loop, so it can show the passes in between.
   bool update();
@@ -78,6 +86,7 @@ private:
 
   struct Axis {
     AxisMetrics metrics;
+    bool visible = true;
     QRect rect = QRect(0, 0, 100, 30);
     BorderDist border;
     BorderDist min_border;
@@ -86,6 +95,7 @@ private:
 
   [[nodiscard]] static BorderDist borderHint(const Axis& axis);
   static void updateMap(Axis& axis);
+  [[nodiscard]] static int thickness(const Axis& axis);
   void refreshBorder(Axis& axis);
   /// False when they are the ones it has.
   bool setMetrics(Axis& axis, AxisMetrics metrics);

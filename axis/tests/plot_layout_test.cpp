@@ -153,5 +153,38 @@ TEST(PlotLayout, NonFiniteInputLeavesNoBorder) {
   expectSame(layOut(bad_bound), expected);
 }
 
+TEST(PlotLayout, TicksAreOnTheGridLines) {
+  PlotLayout layout;
+  for (int width = 150; width < 900; width += 7) {
+    layout.setRect({ 0, 0, width, 300 });
+    layout.setAxes(axis(AxisSide::BOTTOM, 0.0, width, 60.0), yAxis());
+    layout.settle();
+    const PlotGeometry g = layout.geometry();
+    ASSERT_GE(g.canvas.width(), 12);
+    EXPECT_EQ(g.x_axis_map.p1() + g.x_axis.x(), g.x_map.p1() + g.canvas.x()) << width;
+    EXPECT_EQ(g.x_axis_map.p2() + g.x_axis.x(), g.x_map.p2() + g.canvas.x()) << width;
+    EXPECT_EQ(g.y_axis_map.p1() + g.y_axis.y(), g.y_map.p1() + g.canvas.y()) << width;
+    EXPECT_EQ(g.y_axis_map.p2() + g.y_axis.y(), g.y_map.p2() + g.canvas.y()) << width;
+  }
+}
+
+TEST(PlotLayout, AHiddenAxisTakesNoRoom) {
+  PlotLayout layout;
+  layout.setRect({ 0, 0, 640, 300 });
+  layout.setAxes(axis(AxisSide::BOTTOM, 0.0, 10.0, 60.0), yAxis());
+  layout.settle();
+  const PlotGeometry shown = layout.geometry();
+  layout.setAxisVisible(AxisSide::BOTTOM, false);
+  layout.settle();
+  const PlotGeometry hidden = layout.geometry();
+  EXPECT_GT(hidden.canvas.height(), shown.canvas.height());
+  EXPECT_EQ(hidden.x_axis, shown.x_axis);
+  EXPECT_EQ(hidden.x_map.p1(), 1.0);  // inside the frame
+  EXPECT_EQ(hidden.x_map.p2(), hidden.canvas.width() - 2.0);
+  layout.setAxisVisible(AxisSide::BOTTOM, true);
+  layout.settle();
+  expectSame(layout.geometry(), shown);
+}
+
 }  // namespace
 }  // namespace splot

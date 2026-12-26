@@ -16,6 +16,11 @@ struct ScaleDiv {
 
   /// Swap the bounds and reverse the ticks.
   void invert();
+
+  [[nodiscard]] bool operator==(const ScaleDiv& other) const {
+    return lower == other.lower && upper == other.upper && minor == other.minor &&
+           medium == other.medium && major == other.major;
+  }
 };
 
 }  // namespace splot

@@ -46,7 +46,8 @@ LabelFont::LabelFont(const QFont& font) : font_(font) {
   const int blank = blankRowsAboveCapital(font);
   const int capital_height = blank < 0 ? ascent : ascent - blank + 1;
   const QFontMetricsF metrics(font);
-  unused_height_ = metrics.ascent() - capital_height + metrics.descent();
+  above_capitals_ = metrics.ascent() - capital_height;
+  below_baseline_ = metrics.descent();
 }
 
 QSizeF LabelFont::size(const QString& label) const {
@@ -55,7 +56,21 @@ QSizeF LabelFont::size(const QString& label) const {
   }
   const QSizeF box =
       QFontMetricsF(font_).boundingRect(QRectF(0.0, 0.0, UNLIMITED, UNLIMITED), 0, label).size();
-  return { box.width(), box.height() - unused_height_ };
+  return { box.width(), box.height() - (above_capitals_ + below_baseline_) };
+}
+
+void LabelFont::draw(QPainter& painter, const QPointF& top_left, const QString& label) const {
+  if (label.isEmpty()) {
+    return;
+  }
+  const QSize whole = size(label).toSize();  // cuts off up to half a pixel
+  painter.save();
+  painter.setFont(font_);
+  painter.translate(top_left);
+  painter.drawText(QRectF(0.0, -above_capitals_, whole.width(),
+                          whole.height() + above_capitals_ + below_baseline_),
+                   0, label);
+  painter.restore();
 }
 
 AxisMetrics measureAxis(AxisSide side, const ScaleDiv& div, const LabelFont& font,
@@ -67,7 +82,8 @@ AxisMetrics measureAxis(AxisSide side, const ScaleDiv& div, const LabelFont& fon
   const double high = std::max(div.lower, div.upper);
   double extent = 0.0;
   for (const double tick : div.major) {
-    const QSizeF size = font.size(label(tick));
+    axis.labels.push_back(label(tick));
+    const QSizeF size = font.size(axis.labels.back());
     axis.label_sizes.push_back(size);
     if (tick >= low && tick <= high) {  // the others are not drawn
       extent = std::max(extent, side == AxisSide::LEFT ? size.width() : size.height());

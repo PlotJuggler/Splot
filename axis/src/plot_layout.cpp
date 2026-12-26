@@ -19,9 +19,8 @@ constexpr double MIN_SCALE_LENGTH = 10.0;
 constexpr int MAX_PASSES = 50;
 
 bool sameMetrics(const AxisMetrics& a, const AxisMetrics& b) {
-  return a.side == b.side && a.div.lower == b.div.lower && a.div.upper == b.div.upper &&
-         a.div.minor == b.div.minor && a.div.medium == b.div.medium && a.div.major == b.div.major &&
-         a.label_sizes == b.label_sizes && a.thickness == b.thickness;
+  return a.side == b.side && a.div == b.div && a.label_sizes == b.label_sizes &&
+         a.thickness == b.thickness;
 }
 
 /// 0 for NaN and below; the limit is far beyond any screen.
@@ -76,6 +75,19 @@ void PlotLayout::setAxes(const AxisMetrics& x, const AxisMetrics& y) {
   }
 }
 
+void PlotLayout::setAxisVisible(AxisSide side, bool visible) {
+  Axis& axis = side == AxisSide::LEFT ? y_ : x_;
+  if (axis.visible != visible) {
+    axis.visible = visible;
+    dirty_ = true;
+    settled_ = false;
+  }
+}
+
+int PlotLayout::thickness(const Axis& axis) {
+  return axis.visible ? axis.metrics.thickness : 0;
+}
+
 PlotGeometry PlotLayout::geometry() const {
   PlotGeometry result;
   result.canvas = canvas_;
@@ -89,6 +101,24 @@ PlotGeometry PlotLayout::geometry() const {
   const double height = y_.rect.height() - y_.border.start - y_.border.end;
   result.y_map.setScaleInterval(y_.metrics.div.lower, y_.metrics.div.upper);
   result.y_map.setPaintInterval(top + height, top);
+  // The working map can be one pass behind the border; the ticks belong on the grid lines.
+  result.x_axis_map = x_.map;
+  if (std::abs(width) >= MIN_SCALE_LENGTH) {
+    result.x_axis_map.setPaintInterval(x_.border.start, x_.border.start + width);
+  }
+  result.y_axis_map = y_.map;
+  if (std::abs(height) >= MIN_SCALE_LENGTH) {
+    result.y_axis_map.setPaintInterval(y_.border.start + height, y_.border.start);
+  }
+  // Without an axis to follow, the scale ends on the outermost pixels inside the frame.
+  const int inset =
+      options_.canvas_frame + (options_.align_canvas_to_scales ? 0 : UNALIGNED_CANVAS_MARGIN);
+  if (!x_.visible) {
+    result.x_map.setPaintInterval(inset, canvas_.width() - 1 - inset);
+  }
+  if (!y_.visible) {
+    result.y_map.setPaintInterval(canvas_.height() - 1 - inset, inset);
+  }
   return result;
 }
 
@@ -198,10 +228,11 @@ bool PlotLayout::update() {
   dirty_ = false;
   reserveLabelOverhang();
 
-  QRectF canvas = innerRect(QRectF(rect_), y_.metrics.thickness, x_.metrics.thickness);
-  QRectF x_rect(canvas.left(), canvas.bottom(), canvas.width(), x_.metrics.thickness);
-  QRectF y_rect(canvas.left() - y_.metrics.thickness, canvas.top(), y_.metrics.thickness,
-                canvas.height());
+  const int bottom_size = thickness(x_);
+  const int left_size = thickness(y_);
+  QRectF canvas = innerRect(QRectF(rect_), left_size, bottom_size);
+  QRectF x_rect(canvas.left(), canvas.bottom(), canvas.width(), bottom_size);
+  QRectF y_rect(canvas.left() - left_size, canvas.top(), left_size, canvas.height());
 
   // The end labels of an axis may hang over into the corner beside the other axis. Where the corner
   // is too small, or there is none (top and right), an aligned canvas gives up the missing room.
@@ -257,8 +288,12 @@ bool PlotLayout::update() {
     x_rect.setTop(canvas.bottom());
   }
 
-  setAxisRect(y_, y_rect.toRect());
-  setAxisRect(x_, x_rect.toRect());
+  if (y_.visible) {
+    setAxisRect(y_, y_rect.toRect());
+  }
+  if (x_.visible) {
+    setAxisRect(x_, x_rect.toRect());
+  }
   canvas_ = canvas.toRect();
   // Two wide borders can take more than there is. A QwtPlot shows an empty canvas then, and its
   // axes keep their negative length: QWidget bounds the size of the canvas, not of a plain child.
