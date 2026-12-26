@@ -2,6 +2,7 @@
 #include "splot/painter/scene_painter.h"
 
 #include <QLoggingCategory>
+#include <QPaintDevice>
 #include <QPainter>
 
 #include <array>
@@ -28,8 +29,18 @@ double effectiveWidth(const QPen& pen) {
   return std::max(1.0, pen.widthF());
 }
 
-double distance(const QPointF& a, const QPointF& b) {
-  return std::hypot(a.x() - b.x(), a.y() - b.y());
+/// The length of a dash pattern, in its own unit.
+double dashPeriod(const QPen& pen) {
+  const QList<qreal> pattern = pen.dashPattern();
+  return std::accumulate(pattern.begin(), pattern.end(), 0.0);
+}
+
+/// A pen with a custom pattern without length has no dashes to draw: it becomes a solid one.
+QPen drawable(QPen pen) {
+  if (pen.style() == Qt::CustomDashLine && !(dashPeriod(pen) > 0.0)) {
+    pen.setStyle(Qt::SolidLine);
+  }
+  return pen;
 }
 
 bool isDashed(const QPen& pen) {
@@ -42,17 +53,38 @@ QRectF strokeBounds(const QRectF& rect, const QPen& pen) {
   return rect.adjusted(-width, -width, width, width);
 }
 
-/// Sets the painter's pen so that its dashes start `offset` pixels into the pattern.
-void setDashPhase(QPainter& painter, const QPen& pen, double offset) {
-  QPen shifted = pen;
-  if (offset > 0.0) {
-    const QList<qreal> pattern = pen.dashPattern();
-    const double period = std::accumulate(pattern.begin(), pattern.end(), 0.0);
-    const double unit = pen.widthF() > 0.0 ? pen.widthF() : 1.0;
-    shifted.setDashOffset(pen.dashOffset() + std::fmod(offset / unit, period));
+/// How a dash pattern advances along a path, for a painter that is not scaled.
+class DashMeter {
+public:
+  DashMeter(const QPainter& painter, const QPen& pen) : pen_(pen) {
+    const double ratio = painter.device()->devicePixelRatio();
+    const double device_width = pen.widthF() * (pen.isCosmetic() ? 1.0 : ratio);
+    thin_ = device_width <= 1.0;
+    unit_ = std::max(1.0, device_width) / ratio;
+    period_ = dashPeriod(pen);
   }
-  painter.setPen(shifted);
-}
+
+  /// In logical pixels. Qt counts the dashes of a line up to one device pixel wide in pixels drawn,
+  /// not by length. For an aliased one this is a few pixels off after many corners.
+  double length(const QPointF& from, const QPointF& to) const {
+    const QPointF delta = to - from;
+    return thin_ ? std::max(std::abs(delta.x()), std::abs(delta.y())) :
+                   std::hypot(delta.x(), delta.y());
+  }
+
+  /// Sets the painter's pen so that its dashes start `length` into the pattern.
+  void setPhase(QPainter& painter, double length) const {
+    QPen shifted = pen_;
+    shifted.setDashOffset(pen_.dashOffset() + std::fmod(length / unit_, period_));
+    painter.setPen(shifted);
+  }
+
+private:
+  const QPen pen_;
+  bool thin_ = false;
+  double unit_ = 1.0;  ///< Of the pattern, in logical pixels.
+  double period_ = 0.0;
+};
 
 /// Draws a solid path in short pieces: Qt's raster engine strokes a long antialiased polyline much
 /// slower. The length is Qwt's, because neighbour pieces blend twice where they meet.
@@ -115,12 +147,13 @@ private:
   Left left_;
 };
 
-/// Draws the visible parts of a dashed path. The dashes are counted from the start of the path, so
-/// that they stay on the curve while the view moves.
+/// Draws the visible parts of a dashed path. Its pattern starts at the first point that is drawn,
+/// so the dashes move along the curve when the view moves. The pieces after it continue the
+/// pattern, also behind a part that is not visible.
 class DashedStroke {
 public:
   DashedStroke(QPainter& painter, const QPen& pen, const QRectF& bounds)
-    : painter_(painter), pen_(pen), bounds_(bounds) {
+    : painter_(painter), dashes_(painter, pen), bounds_(bounds) {
   }
 
   void add(const QPointF& point) {
@@ -133,22 +166,27 @@ public:
 
   void finish() {
     flush();
-    active_ = false;
+    active_ = started_ = false;
     length_ = 0.0;
   }
 
 private:
   void addSegment(const QPointF& from, const QPointF& to) {
     const auto visible = clipSegment(bounds_, { from, to });
+    if (!visible && !started_) {
+      return;
+    }
+    const QPointF begin = started_ ? from : visible->from;
+    started_ = true;
     if (visible) {
       if (count_ == 0U || visible->from != from) {
         flush();
-        start_ = length_ + distance(from, visible->from);
+        start_ = length_ + dashes_.length(begin, visible->from);
         points_[count_++] = visible->from;
       }
       points_[count_++] = visible->to;
     }
-    length_ += distance(from, to);
+    length_ += dashes_.length(begin, to);
     if (!visible || visible->to != to) {
       flush();
     } else if (count_ == points_.size()) {
@@ -160,19 +198,20 @@ private:
 
   void flush() {
     if (count_ > 1U) {
-      setDashPhase(painter_, pen_, start_);
+      dashes_.setPhase(painter_, start_);
       painter_.drawPolyline(points_.data(), static_cast<int>(count_));
     }
     count_ = 0;
   }
 
   QPainter& painter_;
-  const QPen& pen_;
+  const DashMeter dashes_;
   const QRectF bounds_;
   bool active_ = false;
+  bool started_ = false;  ///< A part of the path was visible.
   QPointF previous_;
-  double length_ = 0.0;  ///< Of the path up to previous_.
-  double start_ = 0.0;   ///< Of the path up to points_[0].
+  double length_ = 0.0;  ///< Of the path from its first visible point to previous_.
+  double start_ = 0.0;   ///< The same to points_[0].
   std::array<QPointF, 64> points_;
   std::size_t count_ = 0;
 };
@@ -226,6 +265,7 @@ public:
   CurvePainter(QPainter& painter, const Scene& scene, const SceneCurve& curve)
     : painter_(painter)
     , curve_(curve)
+    , pen_(drawable(curve.pen))
     , series_(*curve.series)
     , contents_(scene.contents)
     , bounds_(strokeBounds(scene.contents, curve.pen))
@@ -240,8 +280,8 @@ public:
   }
 
   void paint() {
-    if (curve_.pen.style() != Qt::NoPen) {
-      painter_.setPen(curve_.pen);
+    if (pen_.style() != Qt::NoPen) {
+      painter_.setPen(pen_);
       switch (curve_.style) {
         case SceneCurve::Style::Lines:
           drawPath(false);
@@ -257,8 +297,7 @@ public:
           break;
         case SceneCurve::Style::Dots:
           // Aliased dots of an opaque colour are rounded first: Qwt filters them as symbols.
-          drawDots(curve_.pen.widthF(),
-                   curve_.antialiased || curve_.pen.color().alpha() != 255);
+          drawDots(pen_.widthF(), curve_.antialiased || pen_.color().alpha() != 255);
           break;
         case SceneCurve::Style::None:
         case SceneCurve::Style::Unsupported:
@@ -267,7 +306,7 @@ public:
     }
     if (curve_.symbol.style != SceneSymbol::Style::None) {
       painter_.setRenderHint(QPainter::Antialiasing, curve_.antialiased);  // sticks turn it off
-      const SymbolStamp stamp(curve_.symbol, curve_.pen.color(), painter_);
+      const SymbolStamp stamp(curve_.symbol, pen_.color(), painter_);
       forEachPixel(false, [&](const QPointF& pixel) { stamp.draw(painter_, pixel); });
     }
   }
@@ -311,47 +350,47 @@ private:
 
   /// A square cap: a round one costs arc geometry per dot, a flat one draws nothing.
   void drawDots(double width, bool test_before_rounding) {
-    painter_.setPen(QPen(curve_.pen.color(), width, Qt::SolidLine, Qt::SquareCap));
+    painter_.setPen(QPen(pen_.color(), width, Qt::SolidLine, Qt::SquareCap));
     DotBatch dots(painter_);
     forEachPixel(test_before_rounding, [&](const QPointF& pixel) { dots.add(pixel); });
     dots.flush();
   }
 
   void drawPath(bool steps) {
-    if (isDashed(curve_.pen)) {
-      DashedStroke stroke(painter_, curve_.pen, bounds_);
-      reducePath(steps, all_, stroke);  // the dashes are counted from the first sample
+    if (isDashed(pen_)) {
+      DashedStroke stroke(painter_, pen_, bounds_);
+      reducePath(steps, stroke);
     } else {
       ClippedStroke stroke(painter_, bounds_);
-      reducePath(steps, visible_, stroke);
+      reducePath(steps, stroke);
     }
   }
 
   template <class Stroke>
-  void reducePath(bool steps, IndexRange range, Stroke& stroke) {
+  void reducePath(bool steps, Stroke& stroke) {
     // Rows first where the curve runs along X: a flat stretch becomes one segment.
     if (sorted_) {
       RunMerger<Qt::Vertical, Stroke> columns(stroke);
       RunMerger<Qt::Horizontal, decltype(columns)> rows(columns);
-      feedPath(steps, range, rows);
+      feedPath(steps, rows);
     } else {
       RunMerger<Qt::Horizontal, Stroke> rows(stroke);
       RunMerger<Qt::Vertical, decltype(rows)> columns(rows);
-      feedPath(steps, range, columns);
+      feedPath(steps, columns);
     }
   }
 
   template <class First>
-  void feedPath(bool steps, IndexRange range, First& first) {
+  void feedPath(bool steps, First& first) {
     if (!steps) {
       forEachSample(
-          range, [&](const QPointF& position) { first.add(roundToPixel(position)); },
+          visible_, [&](const QPointF& position) { first.add(roundToPixel(position)); },
           [&] { first.finish(); });
     } else {
       const bool rise_first = (curve_.orientation == Qt::Vertical) != curve_.steps_inverted;
       std::optional<QPointF> previous;
       forEachSample(
-          range,
+          visible_,
           [&](const QPointF& position) {
             const QPointF pixel = roundToPixel(position);
             if (previous) {
@@ -390,7 +429,7 @@ private:
         }
       }
     };
-    // A horizontal stick can cross the canvas from a sample beside it.
+    // All samples for horizontal sticks: the stick of a sample beside the canvas can cross it.
     forEachSample(
         vertical ? visible_ : all_,
         [&](const QPointF& position) {
@@ -416,14 +455,16 @@ private:
     if (!visible) {
       return;
     }
-    if (isDashed(curve_.pen)) {
-      setDashPhase(painter_, curve_.pen, distance(from, visible->from));
+    if (isDashed(pen_)) {
+      const DashMeter dashes(painter_, pen_);
+      dashes.setPhase(painter_, dashes.length(from, visible->from));
     }
     painter_.drawLine(visible->from, visible->to);
   }
 
   QPainter& painter_;
   const SceneCurve& curve_;
+  const QPen pen_;
   const SeriesData& series_;
   const QRectF contents_;
   const QRectF bounds_;  ///< The contents and the reach of the pen.
@@ -477,7 +518,7 @@ void paintItem(QPainter& painter, const Scene& scene, const SceneGrid& grid) {
   };
   const auto set_pen = [&painter](QPen pen) {
     pen.setCapStyle(Qt::FlatCap);
-    painter.setPen(pen);
+    painter.setPen(drawable(pen));
   };
   set_pen(grid.minor_pen);
   if (grid.x_major && grid.x_minor) {
@@ -502,7 +543,7 @@ void paintItem(QPainter& painter, const Scene& scene, const SceneMarker& marker)
   const QPointF position(scene.x_map.transform(marker.position.x()),
                          scene.y_map.transform(marker.position.y()));
   const double reach = effectiveWidth(marker.line_pen);
-  painter.setPen(marker.line_pen);
+  painter.setPen(drawable(marker.line_pen));
   if (marker.line_style == LineStyle::HLine || marker.line_style == LineStyle::Cross) {
     drawAcross(painter, scene.contents, Qt::Horizontal, position.y(), reach);
   }

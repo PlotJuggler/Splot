@@ -411,6 +411,93 @@ TEST(PaintScene, SymbolShapes) {
   }
 }
 
+/// A zigzag on whole pixels, which no reduction changes; samples 130 to 139 are above the canvas.
+std::vector<QPointF> zigzag() {
+  std::vector<QPointF> samples;
+  for (int i = 0; i < 300; ++i) {
+    samples.emplace_back(3 * i + 3, 20 + 6 * (i * 37 % 11) - (i / 10 == 13 ? 500 : 0));
+  }
+  return samples;
+}
+
+struct DashCase {
+  double width;
+  bool cosmetic;
+  int ratio;
+};
+
+// The painter draws a dashed path in pieces of 64 points. QPainter draws the whole path at once, on
+// an image that holds all of it: its dashes are not exact behind a part that it clips away.
+TEST(PaintScene, PiecesContinueTheDashes) {
+  const std::vector<QPointF> samples = zigzag();
+  constexpr int ABOVE = 600;
+  const QSize size(910, SIZE);
+  for (const DashCase& dashes :
+       { DashCase{ 1.4, false, 1 }, DashCase{ 2.8, false, 1 }, DashCase{ 1.0, false, 1 },
+         DashCase{ 1.4, false, 2 }, DashCase{ 1.4, true, 2 }, DashCase{ 3.0, true, 2 } }) {
+    for (const bool antialiased : { false, true }) {
+      if (dashes.width <= 1.0 && !antialiased) {
+        continue;  // known to be a few pixels off
+      }
+      SceneCurve curve = makeCurve(Style::Lines, samples);
+      curve.antialiased = antialiased;
+      curve.pen = QPen(Qt::black, dashes.width, Qt::DashLine, Qt::FlatCap);
+      curve.pen.setCosmetic(dashes.cosmetic);
+      Scene scene = emptyScene();
+      scene.contents = QRectF(QPointF(), size);
+      scene.items.emplace_back(curve);
+      const auto draw = [&](const QSize& image_size, const auto& function) {
+        QImage image(image_size * dashes.ratio, QImage::Format_ARGB32_Premultiplied);
+        image.setDevicePixelRatio(dashes.ratio);
+        image.fill(Qt::white);
+        QPainter painter(&image);
+        function(painter);
+        return image;
+      };
+      const QImage pieces = draw(size, [&](QPainter& painter) { paintScene(painter, scene); });
+      const QImage tall = draw(size + QSize(0, ABOVE), [&](QPainter& painter) {
+        painter.translate(0, ABOVE);
+        painter.setRenderHint(QPainter::Antialiasing, antialiased);
+        painter.setPen(curve.pen);
+        painter.drawPolyline(samples.data(), static_cast<int>(samples.size()));
+      });
+      const QImage whole = tall.copy(QRect(QPoint(0, ABOVE * dashes.ratio), size * dashes.ratio));
+      int different = 0;
+      for (int y = 0; y < whole.height(); ++y) {
+        for (int x = 0; x < whole.width(); ++x) {
+          different += std::abs(qGray(whole.pixel(x, y)) - qGray(pieces.pixel(x, y))) > 64 ? 1 : 0;
+        }
+      }
+      EXPECT_LE(different, 1) << "width " << dashes.width << ", ratio " << dashes.ratio;
+    }
+  }
+}
+
+// Samples beside the canvas do not move the dashes.
+TEST(PaintScene, DashesStartAtTheFirstVisiblePoint) {
+  SceneCurve curve = makeCurve(Style::Lines, { { -7, 50 }, { 90, 50 } });
+  curve.pen = QPen(Qt::black, 2.0, Qt::DashLine);
+  const QImage image = render(curve);
+  for (const std::vector<QPointF>& samples :
+       { std::vector<QPointF>{ { -1e7, 50 }, { -5003, 20 }, { -7, 50 }, { 90, 50 } },
+         std::vector<QPointF>{ { -1e7, 50 }, { 90, 50 } } }) {
+    curve.series = std::make_shared<VectorSeries>(samples);
+    EXPECT_EQ(render(curve), image);
+  }
+}
+
+TEST(PaintScene, CustomDashesWithoutLengthAreASolidLine) {
+  for (const Style style : { Style::Lines, Style::Steps, Style::Sticks }) {
+    SceneCurve curve = makeCurve(style, { { -50, 10 }, { 40, 50 }, { 90, 20 } });
+    const QImage solid = render(curve);
+    curve.pen.setStyle(Qt::CustomDashLine);
+    ASSERT_TRUE(curve.pen.dashPattern().isEmpty());
+    EXPECT_EQ(render(curve), solid);
+    curve.pen.setDashPattern({ 0.0, 0.0 });
+    EXPECT_EQ(render(curve), solid);
+  }
+}
+
 }  // namespace
 }  // namespace splot
 

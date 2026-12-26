@@ -16,8 +16,9 @@
 // - Dots, symbols: Qwt paints samples of one pixel on top of each other, which darkens their
 //   antialiased edges. Equivalent: one sample per pixel.
 // - Dashed curves: Qwt starts the dashes anew every 6 segments and where the curve enters the
-//   canvas; Splot counts them from the first sample, as PlotJuggler's GPU canvas. The dashes are
-//   elsewhere, so PLAIN is only reported. Equivalent: a wider canvas and one piece.
+//   canvas; Splot starts them once, at the first visible point. The dashes are elsewhere, so
+//   PLAIN is only reported. Equivalent: a wider canvas, one piece, and a dash offset that puts
+//   the start of the pattern at the first visible point.
 // - Diamond, triangles, Hexagon, Star: Splot draws them from their geometry and not as Qwt does. The
 //   corners are up to a pixel elsewhere, the hexagon is always a regular one, and Qwt cuts the
 //   tips off at the border of the pixmap it caches when the pen is wide. EXACT is only reported.
@@ -31,6 +32,7 @@
 
 #include <iomanip>
 #include <iostream>
+#include <numeric>
 #include <set>
 #include <string>
 #include <string_view>
@@ -165,6 +167,43 @@ bool isDashed(const SceneCurve& curve) {
   return curve.pen.style() != Qt::SolidLine;
 }
 
+/// The dash offset that starts the pattern where the path through the samples, each on a whole
+/// pixel, comes into reach of the pen on the canvas.
+double dashOffsetFromCanvas(const Scene& scene, const QPen& pen, const Samples& samples) {
+  const double reach = std::max(1.0, pen.widthF());
+  const QRectF rect = scene.contents.adjusted(-reach, -reach, reach, reach);
+  const auto pixel = [&](const QPointF& sample) {
+    const QPointF position = toCanvas(scene, sample);
+    return QPointF(std::round(position.x()), std::round(position.y()));
+  };
+  double length = 0.0;
+  for (std::size_t i = 1; i < samples.size(); ++i) {
+    const QPointF from = pixel(samples[i - 1]);
+    const QPointF delta = pixel(samples[i]) - from;
+    // The part [enter, leave] of the segment is inside.
+    double enter = 0.0;
+    double leave = 1.0;
+    const auto cut = [&](double start, double step, double low, double high) {
+      if (step == 0.0) {
+        leave = start < low || start > high ? -1.0 : leave;
+      } else {
+        enter = std::max(enter, std::min((low - start) / step, (high - start) / step));
+        leave = std::min(leave, std::max((low - start) / step, (high - start) / step));
+      }
+    };
+    cut(from.x(), delta.x(), rect.left(), rect.right());
+    cut(from.y(), delta.y(), rect.top(), rect.bottom());
+    const double segment = std::hypot(delta.x(), delta.y());
+    if (enter <= leave) {
+      const QList<qreal> pattern = pen.dashPattern();
+      const double period = std::accumulate(pattern.begin(), pattern.end(), 0.0);
+      return period - std::fmod((length + enter * segment) / pen.widthF(), period);
+    }
+    length += segment;
+  }
+  return 0.0;
+}
+
 /// The same picture, described so that Qwt draws it without the differences listed above.
 Scene equivalent(const Scene& scene) {
   Scene result = scene;
@@ -177,6 +216,9 @@ Scene equivalent(const Scene& scene) {
     }
     const auto& samples = dynamic_cast<const VectorSeries&>(*source->series).samples();
     const auto add = [&](SceneCurve curve, Samples changed) {
+      if (isDashed(curve) && curve.style == Style::Lines) {
+        curve.pen.setDashOffset(dashOffsetFromCanvas(scene, curve.pen, changed));
+      }
       curve.series = std::make_shared<VectorSeries>(std::move(changed));
       result.items.emplace_back(std::move(curve));
     };
