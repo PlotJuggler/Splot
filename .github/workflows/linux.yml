@@ -27,10 +27,11 @@ jobs:
             libxcursor-dev \
             xvfb \
             mesa-utils \
-            qtbase5-dev
+            qtbase5-dev \
+            qt6-base-dev
 
       - name: Configure CMake
-        run: cmake -B build -DCMAKE_BUILD_TYPE=Release -DSPLOT_WARNINGS_AS_ERRORS=ON
+        run: cmake -B build -DCMAKE_BUILD_TYPE=Release -DSPLOT_WARNINGS_AS_ERRORS=ON -DSPLOT_REQUIRE_AXIS=ON
 
       - name: Build
         run: cmake --build build -j$(nproc)
