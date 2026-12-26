@@ -1,0 +1,695 @@
+// SPDX-License-Identifier: Apache-2.0
+// paintScene() against Qwt 6.3.0 set up as in PlotJuggler, on random plots. Each plot is compared
+// twice:
+//
+// 1. EXACT: every pixel must be equal, or within Limits::exact_worst. Qwt draws the plot from an
+//    equivalent description, made by equivalent(), that keeps out of the comparison the things
+//    listed below, in which Qwt overdraws or depends on the border of the canvas.
+// 2. PLAIN: Qwt draws the plot as it is. No ink of one image may be further than STRAY_DISTANCE
+//    from ink of the other, and the share of ink pixels that visibly differ has a limit per
+//    family. This rule is coarse: a small marker is less than the limit of some families.
+//
+// ACCEPTED DIFFERENCES to the plain canvas:
+// - Steps: Qwt does not reduce them, and strokes a polyline in pieces of 6 segments that blend
+//   twice where they meet. Splot has fewer pieces. Equivalent: Lines through the corners, which
+//   Qwt reduces as Splot does.
+// - Dots, symbols: Qwt paints samples of one pixel on top of each other, which darkens their
+//   antialiased edges. Equivalent: one sample per pixel.
+// - Dashed curves: Qwt starts the dashes anew every 6 segments and where the curve enters the
+//   canvas; Splot counts them from the first sample, as PlotJuggler's GPU canvas. The dashes are
+//   elsewhere, so PLAIN is only reported. Equivalent: a wider canvas and one piece.
+// - Diamonds and triangles with a wide pen: Qwt cuts their tips off at the border of the pixmap
+//   it caches. Equivalent: drawn without the pixmap.
+// - Beyond the int range PlotJuggler lets Qwt draw steps, sticks and dots unrounded: sticks become
+//   one or two pixels wide by chance. It takes the baseline for an X value too, so this can be a
+//   stick curve with no far sample. Equivalent: rounded, with far samples moved nearer.
+#include <QApplication>
+#include <QDir>
+
+#include <gtest/gtest.h>
+
+#include <iomanip>
+#include <iostream>
+#include <set>
+#include <string>
+
+#include "qwt_reference_plot.h"
+#include "qwt_test_support.h"
+#include "splot/painter/scene_painter.h"
+#include "vector_series.h"
+
+namespace splot {
+namespace {
+
+using Style = SceneCurve::Style;
+using Samples = std::vector<QPointF>;
+
+constexpr int CASES = 40;
+constexpr int STRAY_DISTANCE = 3;  ///< In pixels: the cap of the widest pen reaches 2.1.
+constexpr int VISIBLE = 32;  ///< Of 255: a smaller difference of a channel is not counted in PLAIN.
+
+struct Difference {
+  int worst = 0;    ///< Of any channel of any pixel.
+  int visible = 0;  ///< Pixels that differ by more than VISIBLE.
+  int ink = 0;      ///< Pixels that one of the images has painted.
+  int stray = 0;    ///< Ink with no ink of the other image within STRAY_DISTANCE.
+
+  double share() const {
+    return ink > 0 ? static_cast<double>(visible) / ink : 0.0;
+  }
+};
+
+int channelDifference(QRgb a, QRgb b) {
+  return std::max({ std::abs(qRed(a) - qRed(b)), std::abs(qGreen(a) - qGreen(b)),
+                    std::abs(qBlue(a) - qBlue(b)) });
+}
+
+Difference compare(const Scene& scene, const QImage& a, const QImage& b) {
+  Difference result;
+  const QRect rect = scene.contents.toRect();
+  // Near the border the ink of the other image may be just off the canvas.
+  const QRect inner =
+      rect.adjusted(STRAY_DISTANCE, STRAY_DISTANCE, -STRAY_DISTANCE, -STRAY_DISTANCE);
+  const QRgb background = scene.background.rgb();
+  const auto has_ink = [&](const QImage& image, int x, int y) {
+    return channelDifference(image.pixel(x, y), background) > VISIBLE;
+  };
+  const auto is_stray = [&](const QImage& image, const QImage& other, int x, int y) {
+    if (!inner.contains(x, y) || !has_ink(image, x, y)) {
+      return false;
+    }
+    for (int near_y = std::max(rect.top(), y - STRAY_DISTANCE);
+         near_y <= std::min(rect.bottom(), y + STRAY_DISTANCE); ++near_y) {
+      for (int near_x = std::max(rect.left(), x - STRAY_DISTANCE);
+           near_x <= std::min(rect.right(), x + STRAY_DISTANCE); ++near_x) {
+        if (other.pixel(near_x, near_y) != background) {
+          return false;
+        }
+      }
+    }
+    return true;
+  };
+  for (int y = rect.top(); y <= rect.bottom(); ++y) {
+    for (int x = rect.left(); x <= rect.right(); ++x) {
+      const int difference = channelDifference(a.pixel(x, y), b.pixel(x, y));
+      result.worst = std::max(result.worst, difference);
+      result.visible += difference > VISIBLE ? 1 : 0;
+      result.ink += a.pixel(x, y) != background || b.pixel(x, y) != background ? 1 : 0;
+      result.stray += difference > 0 && (is_stray(a, b, x, y) || is_stray(b, a, x, y)) ? 1 : 0;
+    }
+  }
+  return result;
+}
+
+QPointF toCanvas(const Scene& scene, const QPointF& sample) {
+  return { scene.x_map.transform(sample.x()), scene.y_map.transform(sample.y()) };
+}
+
+/// One sample per pixel of the canvas. For Dots Qwt tests the position before rounding it.
+Samples onePerPixel(const Scene& scene, const Samples& samples, bool dots) {
+  Samples result;
+  std::set<std::pair<int, int>> pixels;
+  for (const QPointF& sample : samples) {
+    const QPointF position = toCanvas(scene, sample);
+    if (!scene.contents.adjusted(-1, -1, 1, 1).contains(position)) {
+      continue;
+    }
+    const QPoint pixel(qRound(position.x()), qRound(position.y()));
+    if ((dots ? scene.contents.contains(position) : scene.contents.toRect().contains(pixel)) &&
+        pixels.emplace(pixel.x(), pixel.y()).second) {
+      result.push_back(sample);
+    }
+  }
+  return result;
+}
+
+bool isFinite(const QPointF& point) {
+  return std::isfinite(point.x()) && std::isfinite(point.y());
+}
+
+Samples stepCorners(const SceneCurve& curve, const Samples& samples) {
+  const bool rise_first = (curve.orientation == Qt::Vertical) != curve.steps_inverted;
+  Samples result;
+  for (std::size_t i = 0; i < samples.size(); ++i) {
+    if (i > 0 && isFinite(samples[i - 1]) && isFinite(samples[i])) {
+      result.push_back(rise_first ? QPointF(samples[i - 1].x(), samples[i].y()) :
+                                    QPointF(samples[i].x(), samples[i - 1].y()));
+    }
+    result.push_back(samples[i]);
+  }
+  return result;
+}
+
+/// The value, or one that is a million pixels off the canvas if it is further away.
+double keepInReach(const ScaleMap& map, double value) {
+  const double low = std::min(map.p1(), map.p2()) - 1e6;
+  const double high = std::max(map.p1(), map.p2()) + 1e6 + 1.0;
+  const double pixel = map.transform(value);
+  return pixel < low || pixel > high ? map.invTransform(std::clamp(pixel, low, high)) : value;
+}
+
+/// For horizontal and vertical lines only: a slope would change.
+Samples cutToReach(const Scene& scene, Samples samples) {
+  for (QPointF& sample : samples) {
+    if (isFinite(sample)) {
+      sample = { keepInReach(scene.x_map, sample.x()), keepInReach(scene.y_map, sample.y()) };
+    }
+  }
+  return samples;
+}
+
+bool isDashed(const SceneCurve& curve) {
+  return curve.pen.style() != Qt::SolidLine;
+}
+
+/// The same picture, described so that Qwt draws it without the differences listed above.
+Scene equivalent(const Scene& scene) {
+  Scene result = scene;
+  result.items.clear();
+  for (const SceneItem& item : scene.items) {
+    const auto* source = std::get_if<SceneCurve>(&item);
+    if (source == nullptr) {
+      result.items.push_back(item);
+      continue;
+    }
+    const auto& samples = dynamic_cast<const VectorSeries&>(*source->series).samples();
+    const auto add = [&](SceneCurve curve, Samples changed) {
+      curve.series = std::make_shared<VectorSeries>(std::move(changed));
+      result.items.emplace_back(std::move(curve));
+    };
+    SceneCurve line = *source;
+    line.symbol = {};
+    if (line.style == Style::Steps) {
+      line.style = Style::Lines;
+      add(line, stepCorners(*source, cutToReach(scene, samples)));
+    } else if (line.style == Style::Dots) {
+      add(line, onePerPixel(scene, samples, true));
+    } else if (line.style == Style::Sticks) {
+      line.baseline =
+          keepInReach(line.orientation == Qt::Vertical ? scene.y_map : scene.x_map, line.baseline);
+      add(line, cutToReach(scene, samples));
+    } else {
+      add(line, samples);
+    }
+    if (source->symbol.style != SceneSymbol::Style::None) {
+      SceneCurve symbols = *source;
+      symbols.style = Style::None;
+      add(symbols, onePerPixel(scene, samples, false));
+    }
+  }
+  return result;
+}
+
+bool needsWideCanvas(const Scene& scene) {
+  return std::any_of(scene.items.begin(), scene.items.end(), [](const SceneItem& item) {
+    const auto* curve = std::get_if<SceneCurve>(&item);
+    return curve != nullptr && isDashed(*curve) && curve->style != Style::Sticks;
+  });
+}
+
+bool isPointed(SceneSymbol::Style style) {
+  return style >= SceneSymbol::Style::Diamond && style <= SceneSymbol::Style::RightTriangle;
+}
+
+bool hasWidePointedSymbol(const Scene& scene) {
+  const auto cropped = [](const SceneSymbol& symbol) {
+    return isPointed(symbol.style) && symbol.pen.widthF() > 1.0;
+  };
+  return std::any_of(scene.items.begin(), scene.items.end(), [&](const SceneItem& item) {
+    const auto* curve = std::get_if<SceneCurve>(&item);
+    const auto* marker = std::get_if<SceneMarker>(&item);
+    return (curve != nullptr && cropped(curve->symbol)) ||
+           (marker != nullptr && cropped(marker->symbol));
+  });
+}
+
+bool hasLines(const Scene& scene) {
+  return std::any_of(scene.items.begin(), scene.items.end(), [](const SceneItem& item) {
+    const auto* curve = std::get_if<SceneCurve>(&item);
+    return curve != nullptr && curve->style == Style::Lines;
+  });
+}
+
+QImage renderSplot(const Scene& scene, const QSize& size) {
+  QImage image(size, QImage::Format_ARGB32_Premultiplied);
+  image.fill(scene.background);
+  QPainter painter(&image);
+  paintScene(painter, scene);
+  return image;
+}
+
+struct Comparison {
+  Difference exact;
+  Difference plain;
+  QImage splot;
+  QImage qwt_equivalent;
+  QImage qwt;
+};
+
+/// `fault` changes the scene that Splot draws.
+Comparison compareWithQwt(Scene& scene, const QSize& size,
+                          const std::function<void(Scene&)>& fault = {}) {
+  ReferencePlot plot(scene, size);
+  Scene other = equivalent(scene);
+  // Neither Splot nor PlotJuggler rounds Lines beyond the int range first.
+  ReferencePlot equivalent_plot(other, size, { !hasWidePointedSymbol(other), !hasLines(scene) });
+  Comparison result;
+  result.qwt = plot.render();
+  result.qwt_equivalent =
+      needsWideCanvas(other) ? equivalent_plot.renderWide() : equivalent_plot.render();
+  Scene drawn = scene;
+  if (fault) {
+    fault(drawn);
+  }
+  result.splot = renderSplot(drawn, plot.canvasSize());
+  result.exact = compare(scene, result.splot, result.qwt_equivalent);
+  result.plain = compare(scene, result.splot, result.qwt);
+  return result;
+}
+
+// ---------------------------------------------------------------------------- random plots
+
+QColor randomColor(Random& random) {
+  constexpr std::array COLORS{ "#1f77b4", "#d62728", "#1ac938", "#ff7f0e",
+                               "#f14cc1", "#9467bd", "#17becf", "#bcbd22" };
+  return QColor(COLORS[static_cast<std::size_t>(random.integer(0, COLORS.size() - 1))]);
+}
+
+/// PlotJuggler's line widths, 1.4 times 1, 1.5, 2 and 3.
+double randomWidth(Random& random) {
+  constexpr std::array WIDTHS{ 1.4, 2.1, 2.8, 4.2 };
+  return WIDTHS[static_cast<std::size_t>(random.integer(0, WIDTHS.size() - 1))];
+}
+
+double dotWidth(double line_width) {
+  return line_width * 1.5 + 1.0;
+}
+
+Scene randomView(Random& random) {
+  Scene scene;
+  scene.background = random.chance(0.5) ? QColor(30, 30, 34) : QColor(Qt::white);
+  const double x = random.chance(0.3) ? 1.7e9 : random.uniform(-10, 10);
+  scene.x_map.setScaleInterval(x, x + random.logUniform(0.01, 1000));
+  const double y = random.uniform(-10, 10);
+  scene.y_map.setScaleInterval(y, y + random.logUniform(0.01, 1000));
+  return scene;
+}
+
+QSize randomSize(Random& random) {
+  return { random.integer(150, 900), random.integer(120, 600) };
+}
+
+/// From fractions of the view to scale units.
+Samples toScale(const Scene& scene, Samples samples) {
+  for (QPointF& sample : samples) {
+    sample = { scene.x_map.s1() + sample.x() * (scene.x_map.s2() - scene.x_map.s1()),
+               scene.y_map.s1() + sample.y() * (scene.y_map.s2() - scene.y_map.s1()) };
+  }
+  return samples;
+}
+
+/// A time series over [begin, end] of the view, which it leaves up and down when `jump` is large.
+Samples randomWalk(Random& random, int count, double begin, double end, double jump) {
+  Samples samples;
+  double y = 0.5;
+  for (int i = 0; i < count; ++i) {
+    y += random.uniform(-jump, jump);
+    if (random.chance(0.1)) {
+      y = 0.5 + 0.5 * (y - 0.5);
+    }
+    samples.emplace_back(begin + (end - begin) * (i + random.uniform(0, 0.9)) / count, y);
+  }
+  return samples;
+}
+
+enum class View { All, Zoomed };
+
+Samples randomSeries(Random& random, const Scene& scene, int count, View view) {
+  return toScale(scene, view == View::All ? randomWalk(random, count, 0.02, 0.98, 0.05) :
+                                            randomWalk(random, count, -random.uniform(0, 3),
+                                                       1 + random.uniform(0, 3), 0.3));
+}
+
+SceneCurve randomCurve(Random& random, Style style, Samples samples) {
+  SceneCurve curve;
+  curve.series = std::make_shared<VectorSeries>(std::move(samples));
+  curve.style = style;
+  const double width = randomWidth(random);
+  curve.pen = QPen(randomColor(random), style == Style::Dots ? dotWidth(width) : width);
+  return curve;
+}
+
+SceneGrid randomGrid(Random& random) {
+  SceneGrid grid;
+  grid.x_major = random.chance(0.9);
+  grid.y_major = random.chance(0.9);
+  grid.x_minor = random.chance(0.7);
+  grid.y_minor = random.chance(0.7);
+  grid.major_pen = QPen(QColor(128, 128, 128), random.chance(0.7) ? 0.0 : 2.0, Qt::DashLine);
+  grid.minor_pen = QPen(QColor(128, 128, 128), 0.0, Qt::DotLine);
+  return grid;
+}
+
+SceneSymbol randomSymbol(Random& random, SceneSymbol::Style style, double max_pen) {
+  SceneSymbol symbol;
+  symbol.style = style;
+  symbol.size = { random.integer(1, 16), random.integer(1, 16) };
+  symbol.pen = random.chance(0.2) ? QPen(Qt::NoPen) :
+                                    QPen(randomColor(random), random.uniform(0.0, max_pen));
+  symbol.brush = random.chance(0.2) ? QBrush() : QBrush(randomColor(random));
+  return symbol;
+}
+
+SceneMarker randomMarker(Random& random, const Scene& scene, const SceneSymbol& symbol) {
+  SceneMarker marker;
+  marker.symbol = symbol;
+  marker.line_style = static_cast<SceneMarker::LineStyle>(random.integer(0, 3));
+  marker.line_pen = QPen(randomColor(random), random.integer(0, 3),
+                         static_cast<Qt::PenStyle>(random.integer(Qt::SolidLine, Qt::DotLine)));
+  marker.position =
+      toScale(scene, { { random.uniform(-0.05, 1.05), random.uniform(-0.05, 1.05) } }).front();
+  return marker;
+}
+
+// ---------------------------------------------------------------------------- the comparison
+
+struct Limits {
+  int exact_worst = 0;
+  double plain_share = 0.0;  ///< Above 1: the plain canvas is reported, not judged.
+  int plain_stray = 0;       ///< Pixels; only the tips that Qwt cuts off need one.
+};
+
+constexpr double NOT_JUDGED = 2.0;
+
+void saveImages(const std::string& name, const Comparison& comparison) {
+  const QDir folder(QStringLiteral(FAILED_IMAGE_DIR));
+  folder.mkpath(QStringLiteral("."));
+  const QString base = QString::fromStdString(name);
+  comparison.splot.save(folder.filePath(base + QStringLiteral("_splot.png")));
+  comparison.qwt_equivalent.save(folder.filePath(base + QStringLiteral("_qwt_equivalent.png")));
+  comparison.qwt.save(folder.filePath(base + QStringLiteral("_qwt.png")));
+}
+
+void compareFamily(const std::string& name, const Limits& limits,
+                   const std::function<void(Random&, Scene&)>& fill) {
+  Random random(20261226);
+  int exact = 0;
+  int plain_equal = 0;
+  int drawn = 0;
+  int worst_exact = 0;
+  int worst_stray = 0;
+  double worst_share = 0.0;
+  for (int i = 0; i < CASES; ++i) {
+    Scene scene = randomView(random);
+    fill(random, scene);
+    const Comparison comparison = compareWithQwt(scene, randomSize(random));
+    exact += comparison.exact.worst == 0 ? 1 : 0;
+    plain_equal += comparison.plain.worst == 0 ? 1 : 0;
+    worst_exact = std::max(worst_exact, comparison.exact.worst);
+    worst_stray = std::max(worst_stray, comparison.plain.stray);
+    worst_share = std::max(worst_share, comparison.plain.share());
+    drawn += comparison.exact.ink > 0 ? 1 : 0;
+    const bool plain_judged = limits.plain_share <= 1.0;
+    if (comparison.exact.worst > limits.exact_worst ||
+        (plain_judged && (comparison.plain.share() > limits.plain_share ||
+                          comparison.plain.stray > limits.plain_stray))) {
+      const std::string file = name + "_" + std::to_string(i);
+      saveImages(file, comparison);
+      ADD_FAILURE() << file << ": exact worst " << comparison.exact.worst << ", "
+                    << comparison.exact.visible << " visible; plain share "
+                    << comparison.plain.share() << ", stray " << comparison.plain.stray
+                    << "; images in " FAILED_IMAGE_DIR;
+    }
+  }
+  EXPECT_GT(drawn, CASES * 3 / 4) << name << " compares empty plots";
+  std::cout << "[ COMPARED ] " << std::left << std::setw(24) << name << std::right << " exact "
+            << exact << "/" << CASES << " (worst " << worst_exact << "), plain equal "
+            << plain_equal << "/" << CASES << ", worst share " << std::setprecision(3)
+            << worst_share << ", stray " << worst_stray << '\n';
+}
+
+struct CurveFamily {
+  const char* name;
+  Style style;
+  double plain_share;
+  bool dots = false;
+  bool inverted = false;
+  Qt::Orientation orientation = Qt::Vertical;
+};
+
+TEST(QwtPainter, CurvesOfEveryStyle) {
+  const std::vector<CurveFamily> families{
+    { "lines", Style::Lines, 0.0 },
+    { "lines_and_dots", Style::Lines, 0.0, true },
+    { "dots", Style::Dots, 0.15 },
+    { "sticks", Style::Sticks, 0.45 },
+    { "sticks_horizontal", Style::Sticks, 0.45, false, false, Qt::Horizontal },
+    { "steps", Style::Steps, 0.2 },
+    { "steps_inverted", Style::Steps, 0.2, false, true },
+    { "steps_horizontal", Style::Steps, 0.2, false, false, Qt::Horizontal },
+  };
+  for (const CurveFamily& family : families) {
+    for (const int count : { 30, 500, 20000 }) {
+      for (const View view : { View::All, View::Zoomed }) {
+        const std::string name = std::string(family.name) + "_" + std::to_string(count) +
+                                 (view == View::Zoomed ? "_zoomed" : "");
+        compareFamily(name, { 0, family.plain_share }, [&](Random& random, Scene& scene) {
+          SceneCurve curve =
+              randomCurve(random, family.style, randomSeries(random, scene, count, view));
+          curve.dot_width = family.dots ? dotWidth(curve.pen.widthF()) : 0.0;
+          curve.steps_inverted = family.inverted;
+          curve.orientation = family.orientation;
+          curve.baseline = random.uniform(-10, 10);
+          scene.items.emplace_back(curve);
+        });
+      }
+    }
+  }
+}
+
+TEST(QwtPainter, UnsortedCurves) {
+  compareFamily("xy", {}, [](Random& random, Scene& scene) {
+    Samples samples;
+    const int count = static_cast<int>(random.logUniform(5, 5000));
+    const double a = random.uniform(1, 50);
+    const double b = random.uniform(1, 50);
+    const double radius = random.uniform(0.2, 2);
+    for (int i = 0; i < count; ++i) {
+      samples.emplace_back(0.5 + radius * std::sin(a * i / count),
+                           0.5 + radius * std::cos(b * i / count));
+    }
+    scene.items.emplace_back(randomCurve(random, Style::Lines, toScale(scene, samples)));
+  });
+}
+
+TEST(QwtPainter, TranslucentCurvesOnReversedAxes) {
+  compareFamily("translucent_reversed", {}, [](Random& random, Scene& scene) {
+    scene.x_map.setScaleInterval(scene.x_map.s2(), scene.x_map.s1());
+    scene.y_map.setScaleInterval(scene.y_map.s2(), scene.y_map.s1());
+    const int count = static_cast<int>(random.logUniform(5, 5000));
+    SceneCurve curve =
+        randomCurve(random, Style::Lines, randomSeries(random, scene, count, View::Zoomed));
+    QColor color = curve.pen.color();
+    color.setAlpha(random.integer(40, 200));
+    curve.pen.setColor(color);
+    scene.items.emplace_back(curve);
+  });
+}
+
+TEST(QwtPainter, Gaps) {
+  for (const Style style : { Style::Lines, Style::Steps }) {
+    const bool steps = style == Style::Steps;
+    compareFamily(steps ? "gaps_steps" : "gaps_lines", { 0, steps ? 0.2 : 0.0 },
+                  [style](Random& random, Scene& scene) {
+                    const int count = static_cast<int>(random.logUniform(20, 5000));
+                    Samples samples = toScale(scene, randomWalk(random, count, -0.5, 1.5, 0.1));
+                    for (QPointF& sample : samples) {
+                      if (random.chance(0.05)) {
+                        sample.setY(random.chance(0.5) ? qQNaN() : qInf());
+                      }
+                    }
+                    scene.items.emplace_back(randomCurve(random, style, samples));
+                  });
+  }
+}
+
+// Up to 1e12 canvases away: past the int range, where Qwt's rounding is undefined.
+TEST(QwtPainter, SamplesFarOffTheCanvas) {
+  const std::vector<std::pair<Style, double>> styles{
+    { Style::Lines, 0.0 }, { Style::Steps, 1.0 }, { Style::Sticks, 1.0 }, { Style::Dots, 1.0 }
+  };
+  for (const auto& [style, share] : styles) {
+    compareFamily("far_" + std::to_string(static_cast<int>(style)), { 0, share },
+                  [style = style](Random& random, Scene& scene) {
+                    Samples samples = randomWalk(random, 20, -0.5, 1.5, 0.1);
+                    const auto far_value = [&random] {
+                      return random.uniform(-1, 1) * random.logUniform(1, 1e12);
+                    };
+                    samples.front() = { -random.logUniform(1e6, 1e12), far_value() };
+                    samples.back() = { random.logUniform(1e6, 1e12), far_value() };
+                    samples[7].setY(random.logUniform(1e6, 1e12));
+                    scene.items.emplace_back(randomCurve(random, style, toScale(scene, samples)));
+                  });
+  }
+}
+
+TEST(QwtPainter, DashedCurves) {
+  const auto dashed = [](Style style, int max_count, double begin, double end) {
+    return [=](Random& random, Scene& scene) {
+      const int count = static_cast<int>(random.logUniform(3, max_count));
+      SceneCurve curve =
+          randomCurve(random, style, toScale(scene, randomWalk(random, count, begin, end, 0.05)));
+      curve.pen.setStyle(
+          static_cast<Qt::PenStyle>(random.integer(Qt::DashLine, Qt::DashDotDotLine)));
+      curve.baseline = scene.y_map.s1();
+      scene.items.emplace_back(curve);
+    };
+  };
+  for (const auto& [name, style] :
+       { std::pair("lines", Style::Lines), std::pair("steps", Style::Steps),
+         std::pair("sticks", Style::Sticks) }) {
+    const std::string prefix = std::string("dashed_") + name;
+    compareFamily(prefix, { 2, NOT_JUDGED }, dashed(style, 30, 0.02, 0.98));
+    compareFamily(prefix + "_zoomed", { 2, NOT_JUDGED }, dashed(style, 30, -0.9, 1.9));
+  }
+}
+
+TEST(QwtPainter, Grids) {
+  compareFamily("grid", {}, [](Random& random, Scene& scene) {
+    SceneGrid grid = randomGrid(random);
+    grid.x_major = true;
+    scene.items.emplace_back(grid);
+  });
+}
+
+TEST(QwtPainter, SymbolsOfEveryStyle) {
+  using Symbol = SceneSymbol::Style;
+  for (int i = static_cast<int>(Symbol::Ellipse); i <= static_cast<int>(Symbol::Star); ++i) {
+    const auto style = static_cast<Symbol>(i);
+    for (const double max_pen : { 1.0, 4.0 }) {
+      const bool cropped = isPointed(style) && max_pen > 1.0;
+      const std::string suffix = std::to_string(i) + (max_pen > 1.0 ? "_wide_pen" : "");
+      compareFamily("symbol_" + suffix,
+                    { cropped ? 1 : 0, cropped ? 0.15 : 0.01, cropped ? 200 : 0 },
+                    [&](Random& random, Scene& scene) {
+                      const int count = static_cast<int>(random.logUniform(3, 3000));
+                      SceneCurve curve =
+                          randomCurve(random, random.chance(0.5) ? Style::None : Style::Lines,
+                                      toScale(scene, randomWalk(random, count, -0.1, 1.1, 0.1)));
+                      curve.symbol = randomSymbol(random, style, max_pen);
+                      if (curve.style == Style::None) {
+                        curve.symbol.pen = QPen(randomColor(random), max_pen);
+                      }
+                      scene.items.emplace_back(curve);
+                    });
+      compareFamily("marker_" + suffix, { 0, cropped ? 0.02 : 0.0 },
+                    [&](Random& random, Scene& scene) {
+                      const SceneSymbol symbol = randomSymbol(random, style, max_pen);
+                      for (int marker = 0; marker < 6; ++marker) {
+                        scene.items.emplace_back(randomMarker(random, scene, symbol));
+                      }
+                    });
+    }
+  }
+}
+
+Scene mixedPlot(Random& random, Scene scene) {
+  scene.items.emplace_back(randomGrid(random));
+  constexpr std::array STYLES{ Style::Lines, Style::Steps, Style::Dots };
+  for (int i = 0; i < 4; ++i) {
+    const Style style = STYLES[static_cast<std::size_t>(random.integer(0, STYLES.size() - 1))];
+    const int count = static_cast<int>(random.logUniform(5, 5000));
+    scene.items.emplace_back(
+        randomCurve(random, style, randomSeries(random, scene, count, View::Zoomed)));
+  }
+  ScenePaintedItem label;
+  label.draw = [](QPainter* painter) {
+    painter->setPen(Qt::red);
+    painter->setBrush(QColor(0, 0, 255, 100));
+    painter->drawRoundedRect(QRectF(-5.5, 10.5, 90, 30), 6, 6);
+    painter->drawText(QPointF(12, 30), QStringLiteral("legend"));
+  };
+  scene.items.emplace_back(label);
+  // The tracker's dot and line.
+  SceneMarker marker = randomMarker(random, scene, {});
+  marker.symbol = { SceneSymbol::Style::Ellipse, { 5, 5 }, QPen(Qt::gray), randomColor(random) };
+  scene.items.emplace_back(marker);
+  return scene;
+}
+
+TEST(QwtPainter, WholePlots) {
+  compareFamily("whole_plot", { 0, 0.15 },
+                [](Random& random, Scene& scene) { scene = mixedPlot(random, scene); });
+}
+
+// ---------------------------------------------------------------------------- what is caught
+
+SceneCurve& curveOf(Scene& scene) {
+  return std::get<SceneCurve>(scene.items.at(1));
+}
+
+/// The rules above are worth something only if they fail when the painter is wrong: each fault is
+/// drawn by Splot and must be seen, by the exact rule by a wide margin and by the plain rule as
+/// well.
+TEST(QwtPainter, FaultsAreSeen) {
+  const auto shift = [](ScaleMap& map) { map.setPaintInterval(map.p1() + 1, map.p2() + 1); };
+  const std::vector<std::pair<const char*, std::function<void(Scene&)>>> faults{
+    { "curve missing", [](Scene& scene) { scene.items.erase(scene.items.begin() + 1); } },
+    { "grid missing", [](Scene& scene) { scene.items.erase(scene.items.begin()); } },
+    { "marker missing", [](Scene& scene) { scene.items.pop_back(); } },
+    { "one grid line missing",
+      [](Scene& scene) { scene.x_div.major.erase(scene.x_div.major.begin() + 1); } },
+    { "a pixel to the right", [&](Scene& scene) { shift(scene.x_map); } },
+    { "a pixel down", [&](Scene& scene) { shift(scene.y_map); } },
+    { "colour", [](Scene& scene) { curveOf(scene).pen.setColor(QColor("#d62728")); } },
+    { "width",
+      [](Scene& scene) { curveOf(scene).pen.setWidthF(curveOf(scene).pen.widthF() * 3.0); } },
+    { "marker symbol a pixel larger",
+      [](Scene& scene) { std::get<SceneMarker>(scene.items.back()).symbol.size += QSize(1, 1); } },
+    { "marker symbol colour",
+      [](Scene& scene) { std::get<SceneMarker>(scene.items.back()).symbol.brush = Qt::green; } },
+  };
+  for (const Style style : { Style::Lines, Style::Steps, Style::Sticks, Style::Dots }) {
+    Random random(20261227);
+    Scene scene;
+    scene.background = Qt::white;
+    scene.x_map.setScaleInterval(0, 100);
+    scene.y_map.setScaleInterval(0, 100);
+    SceneGrid grid;
+    grid.major_pen = QPen(QColor(128, 128, 128), 0.0, Qt::DashLine);
+    scene.items.emplace_back(grid);
+    SceneCurve curve =
+        randomCurve(random, style, toScale(scene, randomWalk(random, 40, 0.02, 0.98, 0.1)));
+    curve.pen = QPen(QColor("#1f77b4"), style == Style::Dots ? 3.1 : 1.4);
+    scene.items.emplace_back(curve);
+    SceneMarker marker;
+    marker.position = { 50, 80 };
+    marker.symbol = { SceneSymbol::Style::Ellipse, { 5, 5 }, QPen(Qt::black), Qt::red };
+    scene.items.emplace_back(marker);
+
+    const QSize size(400, 300);
+    const Comparison good = compareWithQwt(scene, size);
+    EXPECT_EQ(good.exact.worst, 0);
+    std::cout << "[ FAULTS   ] style " << static_cast<int>(style) << ": none: plain share "
+              << good.plain.share() << ", visible " << good.plain.visible << '\n';
+    for (const auto& [name, fault] : faults) {
+      const Comparison bad = compareWithQwt(scene, size, fault);
+      std::cout << "[ FAULTS   ]   " << name << ": exact visible " << bad.exact.visible
+                << ", plain share " << bad.plain.share() << ", stray " << bad.plain.stray << '\n';
+      EXPECT_GE(bad.exact.worst, 60) << name;
+      EXPECT_GE(bad.exact.visible, 8) << name;
+      EXPECT_GT(bad.plain.visible, good.plain.visible) << name;
+    }
+  }
+}
+
+}  // namespace
+}  // namespace splot
+
+int main(int argc, char** argv) {
+  // Never a window on the user's display, also when CMake runs this to list the tests.
+  qputenv("QT_QPA_PLATFORM", "offscreen");
+  const QApplication app(argc, argv);
+  testing::InitGoogleTest(&argc, argv);
+  return RUN_ALL_TESTS();
+}

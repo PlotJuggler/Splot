@@ -37,3 +37,41 @@ target_include_directories(test_painter PRIVATE src)
 target_link_libraries(test_painter PRIVATE splot_painter GTest::gtest splot_warnings)
 set_target_properties(test_painter PROPERTIES CXX_STANDARD 17)
 gtest_discover_tests(test_painter TEST_PREFIX "painter.")
+
+# Qwt's plot items, the reference of the differential test. TEST ONLY: Qwt's licence (LGPL-based)
+# must not reach a library target. axis/ fetches Qwt and builds QwtPlot.
+find_package(Qt6 REQUIRED COMPONENTS Concurrent)
+FetchContent_GetProperties(qwt_reference SOURCE_DIR QWT_REFERENCE_DIR)
+set(QWT_ITEM_SOURCES
+    qwt_bezier
+    qwt_curve_fitter
+    qwt_plot_curve
+    qwt_plot_grid
+    qwt_plot_marker
+    qwt_plot_seriesitem
+    qwt_point_mapper
+    qwt_series_data
+    qwt_spline
+    qwt_spline_basis
+    qwt_spline_cubic
+    qwt_spline_curve_fitter
+    qwt_spline_local
+    qwt_spline_parametrization
+    qwt_spline_pleasing
+    qwt_symbol
+)
+list(TRANSFORM QWT_ITEM_SOURCES PREPEND ${QWT_REFERENCE_DIR}/src/)
+list(TRANSFORM QWT_ITEM_SOURCES APPEND .cpp)
+add_library(qwt_reference_items STATIC EXCLUDE_FROM_ALL ${QWT_ITEM_SOURCES})
+target_compile_definitions(qwt_reference_items PRIVATE QWT_NO_SVG)
+target_compile_options(qwt_reference_items PRIVATE $<IF:$<CXX_COMPILER_ID:MSVC>,/w,-w>)
+target_link_libraries(qwt_reference_items PUBLIC qwt_reference_plot Qt6::Concurrent)
+
+add_executable(test_painter_qwt_differential tests/qwt_painter_differential_test.cpp)
+target_include_directories(test_painter_qwt_differential PRIVATE ../axis/tests)
+target_compile_definitions(test_painter_qwt_differential
+    PRIVATE FAILED_IMAGE_DIR="${CMAKE_CURRENT_BINARY_DIR}/failed_images")
+target_link_libraries(test_painter_qwt_differential
+    PRIVATE splot_painter qwt_reference_items GTest::gtest splot_warnings)
+set_target_properties(test_painter_qwt_differential PROPERTIES CXX_STANDARD 17)
+gtest_discover_tests(test_painter_qwt_differential TEST_PREFIX "painter.")
