@@ -250,6 +250,7 @@ if(SPLOT_BUILD_AXIS)
     add_subdirectory(scene)
     add_subdirectory(interaction)
     add_subdirectory(painter)
+    add_subdirectory(plot)
 endif()
 
 # Qt5 support (optional, uses system Qt5)
