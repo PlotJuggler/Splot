@@ -16,6 +16,17 @@ target_include_directories(splot_axis PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include
 target_link_libraries(splot_axis PUBLIC Qt6::Core PRIVATE splot_warnings)
 set_target_properties(splot_axis PROPERTIES CXX_STANDARD 17)
 
+# splot_layout: sizes of the axes from their labels, and the place of canvas and axes in a plot. Adds
+# Qt6 Gui, for the fonts.
+find_package(Qt6 QUIET COMPONENTS Gui)
+if(NOT Qt6Gui_FOUND)
+    message(STATUS "Qt6 Gui not found - splot_layout disabled")
+else()
+    add_library(splot_layout STATIC src/axis_metrics.cpp src/plot_layout.cpp)
+    target_link_libraries(splot_layout PUBLIC splot_axis Qt6::Gui PRIVATE splot_warnings)
+    set_target_properties(splot_layout PROPERTIES CXX_STANDARD 17)
+endif()
+
 if(NOT SPLOT_BUILD_TESTS)
     return()
 endif()
