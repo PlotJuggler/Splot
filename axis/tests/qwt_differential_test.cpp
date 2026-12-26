@@ -37,76 +37,16 @@ struct Case {
   double step = 0.0;
 };
 
-double ulp(double value) {
-  value = std::abs(value);
-  return std::nextafter(value, std::numeric_limits<double>::infinity()) - value;
+bool sameTicks(const std::vector<double>& actual, const QList<double>& expected) {
+  return std::equal(actual.begin(), actual.end(), expected.begin(), expected.end());
 }
 
-/// Largest accepted distance between two ticks: rounding only, far below what a plot can show.
-double tolerance(const Case& c, const QList<double>& major) {
-  double step = std::abs(c.x2 - c.x1);
-  for (qsizetype i = 1; i < major.size(); ++i) {
-    step = std::min(step, std::abs(major[i] - major[i - 1]));
-  }
-  return 1e-12 * step + 2.0 * ulp(std::max(std::abs(c.x1), std::abs(c.x2)));
-}
-
-bool sameTicks(const std::vector<double>& actual, const QList<double>& expected, double tol) {
-  return std::equal(actual.begin(), actual.end(), expected.begin(), expected.end(),
-                    [tol](double a, double b) { return std::abs(a - b) <= tol; });
-}
-
-enum class Match {
-  STRICT,     ///< Every tick within tolerance().
-  QWT_DRIFT,  ///< Strict bounds and major ticks; minor ticks apart by no more than Qwt's own error.
-  NONE,
-};
-
-/// Qwt adds the minor step repeatedly to a major tick, up to max_minor times, and every addition
-/// can round by up to one ULP of the value. Splot multiplies instead.
-bool sameButForDrift(const Case& c, const std::vector<double>& actual,
-                     const QList<double>& expected) {
-  const double low = std::min(c.x1, c.x2);
-  const double high = std::max(c.x1, c.x2);
-  const double drift = (c.max_minor + 2) * ulp(std::max(std::abs(low), std::abs(high)));
-  // Next to the limits where ticks are dropped, the drift also decides whether a tick survives:
-  // only there one side may have a tick without a counterpart.
-  const double eps = 1e-6 * (high - low);
-  const auto may_be_alone = [&](double tick) {
-    return tick <= low - eps + drift || tick >= high + eps - drift;
-  };
-  auto a = actual.begin();
-  auto e = expected.begin();
-  while (a != actual.end() || e != expected.end()) {
-    if (a != actual.end() && e != expected.end() && std::abs(*a - *e) <= drift) {
-      ++a;
-      ++e;
-    } else if (a != actual.end() && may_be_alone(*a)) {
-      ++a;
-    } else if (e != expected.end() && may_be_alone(*e)) {
-      ++e;
-    } else {
-      return false;
-    }
-  }
-  return true;
-}
-
-Match compare(const Case& c, const ScaleDiv& actual, const QwtScaleDiv& expected) {
-  const QList<double> major = expected.ticks(QwtScaleDiv::MajorTick);
-  const QList<double> medium = expected.ticks(QwtScaleDiv::MediumTick);
-  const QList<double> minor = expected.ticks(QwtScaleDiv::MinorTick);
-  const double tol = tolerance(c, major);
-  if (actual.lower != expected.lowerBound() || actual.upper != expected.upperBound() ||
-      !sameTicks(actual.major, major, tol)) {
-    return Match::NONE;
-  }
-  if (sameTicks(actual.medium, medium, tol) && sameTicks(actual.minor, minor, tol)) {
-    return Match::STRICT;
-  }
-  return sameButForDrift(c, actual.medium, medium) && sameButForDrift(c, actual.minor, minor) ?
-             Match::QWT_DRIFT :
-             Match::NONE;
+/// To the last bit: Splot rounds where Qwt does.
+bool same(const ScaleDiv& actual, const QwtScaleDiv& expected) {
+  return actual.lower == expected.lowerBound() && actual.upper == expected.upperBound() &&
+         sameTicks(actual.major, expected.ticks(QwtScaleDiv::MajorTick)) &&
+         sameTicks(actual.medium, expected.ticks(QwtScaleDiv::MediumTick)) &&
+         sameTicks(actual.minor, expected.ticks(QwtScaleDiv::MinorTick));
 }
 
 template <typename Ticks>
@@ -136,32 +76,25 @@ std::string describe(const Case& c, const ScaleDiv& actual, const QwtScaleDiv& e
   return out.str();
 }
 
-/// Counts the cases of one family. Every case without a match fails the test, and the first ones
-/// are printed; the drift cases are reported apart from the strict matches.
+/// Counts the cases of one family. Every case that differs fails the test, and the first ones are
+/// printed.
 class Tally {
 public:
   explicit Tally(const char* family) : family_(family) {
   }
 
   ~Tally() {
-    std::cout << "[ PARITY   ] " << family_ << ": " << strict_ << " of " << total_
-              << " cases match, " << drift_ << " differ by Qwt's drift (widest interval "
-              << widest_drift_ << " ULP), " << failed_ << " differ otherwise\n";
+    std::cout << "[ PARITY   ] " << family_ << ": " << total_ - failed_ << " of " << total_
+              << " cases are equal\n";
     EXPECT_EQ(failed_, 0) << family_;
   }
 
   Tally(const Tally&) = delete;
   Tally& operator=(const Tally&) = delete;
 
-  void add(const Case& c, Match match, const std::function<std::string()>& details) {
+  void add(bool same, const std::function<std::string()>& details) {
     ++total_;
-    if (match == Match::STRICT) {
-      ++strict_;
-    } else if (match == Match::QWT_DRIFT) {
-      ++drift_;
-      const double value = std::max(std::abs(c.x1), std::abs(c.x2));
-      widest_drift_ = std::max(widest_drift_, std::abs(c.x2 - c.x1) / ulp(value));
-    } else if (++failed_ <= 5) {
+    if (!same && ++failed_ <= 5) {
       ADD_FAILURE() << family_ << ": " << details();
     }
   }
@@ -169,10 +102,7 @@ public:
 private:
   const char* family_;
   int total_ = 0;
-  int strict_ = 0;
-  int drift_ = 0;
   int failed_ = 0;
-  double widest_drift_ = 0.0;
 };
 
 Case linearCase(Random& random) {
@@ -216,7 +146,7 @@ void compareLinear(Tally& tally, const Case& c) {
       LinearScaleEngine().divideScale(c.x1, c.x2, c.max_major, c.max_minor, c.step);
   const QwtScaleDiv expected =
       QwtLinearScaleEngine().divideScale(c.x1, c.x2, c.max_major, c.max_minor, c.step);
-  tally.add(c, compare(c, actual, expected), [&] { return describe(c, actual, expected); });
+  tally.add(same(actual, expected), [&] { return describe(c, actual, expected); });
 }
 
 void compareTime(Tally& tally, const Case& c, TimeLabelFormat format) {
@@ -224,7 +154,7 @@ void compareTime(Tally& tally, const Case& c, TimeLabelFormat format) {
       TimeScaleEngine(format).divideScale(c.x1, c.x2, c.max_major, c.max_minor, c.step);
   const QwtScaleDiv expected =
       ReferenceTimeEngine(format).divideScale(c.x1, c.x2, c.max_major, c.max_minor, c.step);
-  tally.add(c, compare(c, actual, expected), [&] { return describe(c, actual, expected); });
+  tally.add(same(actual, expected), [&] { return describe(c, actual, expected); });
 }
 
 TEST(QwtDifferential, LinearDivideScale) {
@@ -279,10 +209,7 @@ TEST(QwtDifferential, LinearAutoScale) {
     double qwt_step = 0.0;
     engine.autoScale(max_steps, x1, x2, step);
     reference.autoScale(max_steps, qwt_x1, qwt_x2, qwt_step);
-    const double tol = tolerance(c, {});
-    const bool same = std::abs(x1 - qwt_x1) <= tol && std::abs(x2 - qwt_x2) <= tol &&
-                      std::abs(step - qwt_step) <= 1e-12 * qwt_step;
-    tally.add(c, same ? Match::STRICT : Match::NONE, [&] {
+    tally.add(x1 == qwt_x1 && x2 == qwt_x2 && step == qwt_step, [&] {
       std::ostringstream out;
       out << describe(c) << std::setprecision(17) << " floating " << floating << ": splot [" << x1
           << ", " << x2 << "] " << step << ", qwt [" << qwt_x1 << ", " << qwt_x2 << "] "
@@ -379,6 +306,68 @@ TEST(QwtDifferential, TimeFarFromTheEpoch) {
     c.x2 = centre + 0.5 * width;
     compareTime(tally, c, TimeLabelFormat::UTC_CLOCK);
   }
+}
+
+// PlotJuggler zooms to 2 ns. Below a millisecond the ticks lie on whole milliseconds, if any.
+TEST(QwtDifferential, TimeBelowAMillisecond) {
+  Random random(11);
+  Tally tally("time, windows of 1 us to 1 ms");
+  int with_ticks = 0;
+  for (int i = 0; i < 1500; ++i) {
+    const double width = random.logUniform(1e-6, 1e-3);
+    double anchor = random.uniform(1.5e9, 1.8e9);
+    if (random.chance(0.7)) {
+      anchor = std::round(anchor * 1000.0) / 1000.0;
+    }
+    Case c;
+    c.x1 = anchor - width * random.uniform(0.0, 1.0);
+    c.x2 = c.x1 + width;
+    if (random.chance(0.2)) {
+      std::swap(c.x1, c.x2);
+    }
+    const auto format =
+        random.chance(0.5) ? TimeLabelFormat::UTC_CLOCK : TimeLabelFormat::LOCAL_CLOCK;
+    with_ticks += TimeScaleEngine(format)
+                          .divideScale(c.x1, c.x2, DEFAULT_MAX_MAJOR, DEFAULT_MAX_MINOR)
+                          .major.empty() ?
+                      0 :
+                      1;
+    compareTime(tally, c, format);
+  }
+  std::cout << "[ TICKS    ] " << with_ticks << " of 1500 windows have major ticks\n";
+  EXPECT_GT(with_ticks, 500);
+}
+
+TEST(QwtDifferential, Labels) {
+  Random random(12);
+  int compared = 0;
+  for (const QLocale& locale : { QLocale::c(), QLocale(QLocale::German, QLocale::Germany) }) {
+    QLocale::setDefault(locale);
+    for (int i = 0; i < 1500; ++i) {
+      const auto format = static_cast<TimeLabelFormat>(random.integer(0, 2));
+      Case c = random.chance(0.5) ? timeCase(random, anyEpoch(random)) : linearCase(random);
+      if (random.chance(0.3)) {
+        c.x1 = random.uniform(1.5e9, 1.8e9);
+        c.x2 = c.x1 + random.logUniform(1e-6, 1e3);
+      }
+      const ScaleDiv div =
+          TimeScaleEngine(format).divideScale(c.x1, c.x2, DEFAULT_MAX_MAJOR, DEFAULT_MAX_MINOR);
+      QList<double> ticks[QwtScaleDiv::NTickTypes];
+      ticks[QwtScaleDiv::MajorTick] = QList<double>(div.major.begin(), div.major.end());
+      const QwtScaleDiv qwt_div(div.lower, div.upper, ticks);
+      std::vector<double> values = div.major;
+      values.push_back(random.uniform(c.x1, c.x2));
+      for (const double value : values) {
+        ASSERT_EQ(timeTickLabel(value, div, format).toStdString(),
+                  referenceLabel(value, qwt_div, format).toStdString())
+            << describe(c);
+        ASSERT_EQ(valueLabel(value).toStdString(), referenceValueLabel(value).toStdString());
+        ++compared;
+      }
+    }
+  }
+  QLocale::setDefault(QLocale::c());
+  std::cout << "[ PARITY   ] labels: " << compared << " equal\n";
 }
 
 // The first day of the week comes from the locale: Monday above (C locale), Sunday here.

@@ -6,9 +6,13 @@
 
 #include <QDateTime>
 #include <QList>
+#include <QLocale>
+#include <QString>
 
+#include <algorithm>
 #include <cmath>
 #include <cstdint>
+#include <limits>
 #include <random>
 
 #include "splot/axis/tick_label.h"
@@ -48,6 +52,93 @@ public:
 private:
   bool local_;
 };
+
+/// PlotJuggler's PlotScaleDraw::label(). This and the functions below are copies of PlotJuggler's
+/// code, on purpose not calls into Splot: the reference must not change together with the library.
+inline QString referenceValueLabel(double value) {
+  const QLocale locale;
+  QString str = locale.toString(value, 'f', 6);
+  const QString zero = locale.zeroDigit();
+  const QString point = locale.decimalPoint();
+  while (str.endsWith(zero)) {
+    str.chop(zero.size());
+  }
+  if (str.endsWith(point)) {
+    str.chop(point.size());
+  }
+  return str;
+}
+
+/// PlotJuggler's clockDecimalsForStep().
+inline int referenceDecimalsForStep(double step_seconds) {
+  if (!(step_seconds > 0.0) || !std::isfinite(step_seconds)) {
+    return 3;
+  }
+  int digits = 0;
+  while (step_seconds < 1.0 - 1e-6 && digits < 6) {
+    step_seconds *= 10.0;
+    ++digits;
+  }
+  return digits;
+}
+
+/// PlotJuggler's formatTimeLabel(), without the date.
+inline QString referenceFormatTime(double seconds, TimeLabelFormat format, int decimals) {
+  decimals = std::clamp(decimals, 0, 6);
+  const bool duration = format != TimeLabelFormat::SECONDS && std::abs(seconds) < 365.0 * 86400.0;
+  qint64 scale = 1;
+  for (int i = 0; i < decimals; ++i) {
+    scale *= 10;
+  }
+  const double scaled_value = seconds * static_cast<double>(scale);
+  if (format == TimeLabelFormat::SECONDS || !std::isfinite(scaled_value) ||
+      std::abs(scaled_value) >= 9007199254740992.0) {
+    return QString::number(seconds, 'f', decimals);
+  }
+  const qint64 scaled = std::llround(scaled_value);
+  const bool negative = duration && scaled < 0;
+  const qint64 magnitude = negative ? -scaled : scaled;
+  qint64 whole = magnitude / scale;
+  qint64 frac = magnitude % scale;
+  if (frac < 0) {
+    frac += scale;
+    --whole;
+  }
+  QString text;
+  if (duration) {
+    text = QStringLiteral("%1%2:%3:%4")
+               .arg(negative ? QStringLiteral("-") : QString())
+               .arg(whole / 3600)
+               .arg((whole / 60) % 60, 2, 10, QChar('0'))
+               .arg(whole % 60, 2, 10, QChar('0'));
+  } else {
+    // Not PlotJuggler's QTimeZone(QTimeZone::LocalTime), which needs Qt 6.5.
+    const QDateTime local = QDateTime::fromSecsSinceEpoch(whole);
+    text = (format == TimeLabelFormat::UTC_CLOCK ? local.toUTC() : local)
+               .toString(QStringLiteral("HH:mm:ss"));
+  }
+  if (decimals > 0) {
+    text += QChar('.') + QStringLiteral("%1").arg(frac, decimals, 10, QChar('0'));
+  }
+  return text;
+}
+
+/// The label PlotJuggler's scale draw for `format` gives a value: PlotScaleDraw for SECONDS,
+/// PlotTimeScaleDraw for the others.
+inline QString referenceLabel(double value, const QwtScaleDiv& div, TimeLabelFormat format) {
+  if (format == TimeLabelFormat::SECONDS) {
+    return referenceValueLabel(value);
+  }
+  const QList<double> ticks = div.ticks(QwtScaleDiv::MajorTick);
+  double step = std::numeric_limits<double>::infinity();
+  for (qsizetype i = 1; i < ticks.size(); ++i) {
+    step = std::min(step, std::abs(ticks[i] - ticks[i - 1]));
+  }
+  if (!std::isfinite(step)) {
+    step = div.range();
+  }
+  return referenceFormatTime(value, format, referenceDecimalsForStep(step));
+}
 
 class Random {
 public:
