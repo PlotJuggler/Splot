@@ -247,6 +247,7 @@ endif()
 # whose imported targets this directory would inherit.
 if(SPLOT_BUILD_AXIS)
     add_subdirectory(axis)
+    add_subdirectory(scene)
 endif()
 
 # Qt5 support (optional, uses system Qt5)
