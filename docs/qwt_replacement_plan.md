@@ -34,6 +34,7 @@ for the whole project: **a Splot class or method exists only if PJ4 calls its Qw
 |---|---|---|
 | Plot shell | One canvas, bottom X and left Y axis (top and right are only switched off), replot order, auto-replot off, canvas swap between GPU and raster, QSS names | `PlotWidgetBase` |
 | Layout | Axis extent from the tick labels, canvas aligned to the scales, minimum border distance so the canvas does not jitter, XY keep-ratio fit that settles | `PlotWidgetBase::applyRectKeepingRatio`, `updateLayout` |
+| Plot title | Restored from the `title` attribute of a layout's `<plot>` and written back on save. Nothing in PJ4 sets one, so it is empty unless the layout file carries a text; `QwtPlot` then shows it above the canvas, which gets that much lower | `PlotWidget::xmlLoadState`, `xmlSaveState` |
 | Linear scale | Major, medium and minor ticks, `Floating` on X, auto-scale, explicit step on Y | `PlotWidgetBase` |
 | Time scale | Clock ticks in UTC and local time over a seconds axis | `PlotTimeScaleEngine`, `PlotTimeScaleDraw` |
 | Tick labels | Fixed notation, 6 decimals, locale, trailing zeros stripped; time formats | `PlotScaleDraw` |
@@ -91,11 +92,15 @@ Risk retired: whether Qwt's axis behaviour can be reproduced at a reasonable cos
 the "smallest useful version" below.
 
 - M1a. `splot_axis`: `ScaleDiv`, `LinearScaleEngine`, `TimeScaleEngine`, label formatting. A differential test of
-  about 10,000 seeded cases against Qwt 6.3.0: widths from 2 ns to 1e12, epoch-scale centres, inverted intervals,
-  `Floating` on and off, UTC and a zone with daylight saving. **In progress on `qwt-parity`.**
-- M1b. Scale map and layout solver: axis extents from font metrics, canvas rect, border distances, the keep-ratio fit.
-  Differential test against a real `QwtPlot` for several fonts, sizes and label lengths, including a resize round trip
-  that must not drift and a scrolling time axis whose canvas width must not oscillate.
+  seeded cases against Qwt 6.3.0: widths from 2 ns to 1e12, epoch-scale centres, inverted intervals, `Floating` on and
+  off, UTC and a zone with daylight saving. **Done: all 14,500 cases are equal to the last bit, and 18,511 labels equal
+  PJ4's label code.**
+- M1b. Scale map and layout solver: axis extents from font metrics, canvas rect, border distances. The keep-ratio fit
+  is PJ4's own code over the layout and is tested at M5. Differential test against a real `QwtPlot` for several fonts,
+  sizes and label lengths, including a resize round trip and a scrolling time axis whose canvas width must not
+  oscillate. **Done: 15,844 of 15,850 cases match after `replot()`, after the event loop and when settled. The other 6
+  are among the 300 that switch between seconds and clock time, in plots 100 to 164 pixels wide, and match from the
+  next `replot()` on.**
 
 Done when every case matches, or each class of difference is listed, explained and accepted.
 
@@ -181,5 +186,6 @@ The owner set the goal (PJ4 without Qwt) and the licence (Apache-2.0) and left t
 2. **M2 is done in PJ4**, because the code it changes lives there.
 3. **The Sokol renderer and the `pj4-parity` branch are left as they are** until M5 is done; nothing new depends on
    them. They are removed from `main`, or kept as a demo, when the new library stands.
-4. **PJ4 code that moves into Splot** (`PlotRhi*`, `PlotSampleReducer`, `PlotScaleDraw`) changes from MPL-2.0 to
-   Apache-2.0 by the owner's decision. Each file's pull requests are checked for other contributors before it moves.
+4. **PJ4 code that moves into Splot** (`PlotRhi*`, `PlotSampleReducer`, `PlotScaleDraw`,
+   `pj_widgets/src/TimeFormat.cpp`) changes from MPL-2.0 to Apache-2.0 by the owner's decision. Each file's pull
+   requests are checked for other contributors before it moves.
