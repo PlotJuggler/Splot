@@ -1,6 +1,10 @@
 # SPDX-License-Identifier: Apache-2.0
 # splot_axis: tick positions and tick labels. Depends on Qt6 Core only, not on the splot target.
 find_package(Qt6 QUIET COMPONENTS Core)
+# Also built from another project with add_subdirectory(<splot>/axis): the root's warning flags are optional.
+if(NOT TARGET splot_warnings)
+    add_library(splot_warnings INTERFACE)
+endif()
 if(NOT Qt6_FOUND)
     message(STATUS "Qt6 Core not found - splot_axis disabled")
     return()
