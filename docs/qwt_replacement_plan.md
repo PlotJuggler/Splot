@@ -124,7 +124,8 @@ Risk retired: two definitions of how a curve is drawn become one.
 - Done when it matches Qwt's QPainter output within the render test's thresholds, and it replaces Qwt's item painting
   on PJ4's raster path.
 - **Splot half done (`painter/`): lines, grid and ellipse markers are bit-identical to Qwt's raster canvas; steps, sticks,
-  dense dots and dashes differ within the bounds that `qwt_painter_differential_test.cpp` states.**
+  dense dots and dashes differ within the bounds that `qwt_painter_differential_test.cpp` states. The diamond,
+  triangles, hexagon and star are Splot's own shapes.**
 
 ### M4. Interaction without Qwt base classes
 
