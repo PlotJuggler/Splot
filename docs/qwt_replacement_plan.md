@@ -139,6 +139,12 @@ Risk retired: event and rubber-band behaviour.
 
 Risk retired: integration (docking, QSS, legend, tracker, fallback).
 
+- **Splot half done (`plot/`): `splot::Plot` with its `AxisWidget`s and `RasterCanvas`, in the place of `QwtPlot`,
+  `QwtScaleWidget` and `QwtPlotCanvas`. Its header states the order of `replot()`.
+  `qwt_plot_differential_test.cpp` drives it and a `QwtPlot` with the same calls, at device pixel ratios 1 and 2:
+  settled rectangles, canvas maps and pictures are equal, except where the canvas is empty, where Qwt draws its ticks
+  beside its own grid lines, and where a title is longer than its axis. It has no plot title and no legend; PJ4
+  draws its legend with QPainter on the canvas.**
 - Before the swap, PJ4 tests that reach Qwt types directly are moved to `PlotWidgetBase` accessors, so that they can
   judge both shells.
 - `ChartPreviewWidget` in `pj_dialog_host` moves first: it is small and has its own test.
