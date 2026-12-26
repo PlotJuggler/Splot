@@ -34,3 +34,32 @@ add_executable(test_interaction tests/interaction_test.cpp)
 target_link_libraries(test_interaction PRIVATE splot_interaction GTest::gtest splot_warnings)
 set_target_properties(test_interaction PROPERTIES CXX_STANDARD 17)
 gtest_discover_tests(test_interaction TEST_PREFIX "interaction.")
+
+# Qwt's interaction classes, the reference of the differential test. TEST ONLY: Qwt's licence
+# (LGPL-based) must not reach a library target. axis/ fetches Qwt and builds QwtPlot.
+FetchContent_GetProperties(qwt_reference SOURCE_DIR QWT_REFERENCE_DIR)
+set(QWT_INTERACTION_SOURCES
+    qwt_event_pattern
+    qwt_magnifier
+    qwt_panner
+    qwt_picker
+    qwt_picker_machine
+    qwt_plot_magnifier
+    qwt_plot_panner
+    qwt_plot_picker
+    qwt_plot_zoomer
+    qwt_widget_overlay
+)
+list(TRANSFORM QWT_INTERACTION_SOURCES PREPEND ${QWT_REFERENCE_DIR}/src/)
+list(TRANSFORM QWT_INTERACTION_SOURCES APPEND .cpp)
+add_library(qwt_reference_interaction STATIC EXCLUDE_FROM_ALL ${QWT_INTERACTION_SOURCES})
+target_compile_options(qwt_reference_interaction PRIVATE $<IF:$<CXX_COMPILER_ID:MSVC>,/w,-w>)
+target_link_libraries(qwt_reference_interaction PUBLIC qwt_reference_plot)
+set_target_properties(qwt_reference_interaction PROPERTIES AUTOMOC ON)
+
+find_package(Qt6 REQUIRED COMPONENTS Test)
+add_executable(test_interaction_qwt_differential tests/qwt_interaction_differential_test.cpp)
+target_link_libraries(test_interaction_qwt_differential
+    PRIVATE splot_interaction qwt_reference_interaction Qt6::Test GTest::gtest splot_warnings)
+set_target_properties(test_interaction_qwt_differential PROPERTIES CXX_STANDARD 17)
+gtest_discover_tests(test_interaction_qwt_differential TEST_PREFIX "interaction.")
