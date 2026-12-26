@@ -1,6 +1,30 @@
 // SPDX-License-Identifier: Apache-2.0
 // Plays the same input to a QwtPlot 6.3.0 with Qwt's interaction classes and to one with Splot's,
 // and compares them after every step. Qwt is linked into tests only.
+//
+// ACCEPTED DIFFERENCES, each bounded or shown by a test below.
+//
+// 1 to 3 have one cause. Before it takes its picture, QwtPanner disables every QwtPicker of the
+// canvas and enables it again, which moves the zoomer to the front of the canvas's event filters.
+// Splot's panner does not touch other filters. 1 and 2 show when the zoomer was behind the panner,
+// that is when the tools were enabled again in the order of PlotWidgetBase::setZoomEnabled.
+//
+// 1. The move shifts the list that Qt is walking, and the panner gets the same press twice; Splot's
+//    gets it once. Qwt's second call only repeats the first, but an override that is not idempotent
+//    (PlotPanner pushes an override cursor) is out of balance.
+// 2. When a selection and a pan are active together, the release goes to Qwt's zoomer first and to
+//    Splot's panner first. Splot does what Qwt does when its panner is first.
+// 3. A filter that the application installed after the tools, to take presses before them
+//    (PlotJuggler's legend), comes after Qwt's zoomer once a pan has begun.
+// 4. A wheel event during a selection moves its corner to the position of the event; Qwt moves it
+// to
+//    QCursor::pos(), which may be elsewhere when the event is handled. All other steps here put the
+//    cursor where the event is.
+// 5. Qwt repaints its tracker only when the corner moves. When the cursor leaves the canvas during
+// a
+//    selection, or the ranges change, the old text stays until something repaints it, and is cut to
+//    its old rectangle; Splot's is up to date. What is compared is the text and the rectangle that
+//    Qwt would paint.
 
 #include <gtest/gtest.h>
 #include <qwt_plot.h>
@@ -364,7 +388,7 @@ struct Step {
   Qt::KeyboardModifiers modifiers;
   QPoint delta;
   int key = 0;
-  bool value = false;
+  bool value = false;  ///< In WHEEL: the cursor stays where it is.
   QRectF view;
 };
 
@@ -492,6 +516,16 @@ public:
     settle();
   }
 
+  /// Lets the panners see the next events before the zoomer, or after it.
+  void setPannersFirst(bool first) {
+    if (first) {
+      canvas()->installEventFilter(panner1_);  // Installed again, a filter moves to the front.
+      canvas()->installEventFilter(panner2_);
+    } else {
+      canvas()->installEventFilter(zoomer_);
+    }
+  }
+
   Frame play(const Step& step) {
     log_.clear();
     QWidget* canvas = plot_.canvas();
@@ -524,7 +558,9 @@ public:
         mouse(QEvent::MouseButtonDblClick);
         break;
       case Step::WHEEL: {
-        QCursor::setPos(global);
+        if (!step.value) {
+          QCursor::setPos(global);
+        }
         QWheelEvent event(step.pos, global, QPoint(), step.delta, buttons_, step.modifiers,
                           Qt::NoScrollPhase, false);
         QCoreApplication::sendEvent(canvas, &event);
@@ -646,14 +682,22 @@ private:
   typename ToolSet::Zoom* zoomer_ = nullptr;
 };
 
+/// In the steps of `panners_first`, the panners see the event before the zoomer.
 template <typename ToolSet>
-std::vector<Frame> play(const Script& script) {
+std::vector<Frame> play(const Script& script, const std::set<std::size_t>& panners_first = {}) {
   // One window at a time: both have the same place, so the cursor means the same to both.
   QCursor::setPos(2000, 2000);
   Side<ToolSet> side(script);
   std::vector<Frame> frames{ side.frame() };
-  for (const Step& step : script.steps) {
-    frames.push_back(side.play(step));
+  for (std::size_t i = 0; i < script.steps.size(); ++i) {
+    const bool reorder = panners_first.count(i) != 0;
+    if (reorder) {
+      side.setPannersFirst(true);
+    }
+    frames.push_back(side.play(script.steps[i]));
+    if (reorder) {
+      side.setPannersFirst(false);
+    }
   }
   return frames;
 }
@@ -1032,80 +1076,96 @@ TEST(QwtInteraction, PicturesWithTheTracker) {
       { 1, 2, 3, 4, 5, 6, 7, 8 });
 }
 
-/// Accepted difference 2 below: one release ends a zoom and a pan, and the two libraries do them in
-/// opposite order. The views then differ by less than the size of the view before.
-bool isOppositeOrder(const Script& script, const Comparison& comparison) {
-  const std::size_t at = comparison.first_difference;
-  if (at == 0 || script.steps[at - 1].kind != Step::RELEASE) {
-    return false;
-  }
-  const Frame& before = comparison.qwt[at - 1];
-  const Frame& qwt = comparison.qwt[at];
-  const Frame& splot = comparison.splot[at];
-  if (qwt.log.size() < 2 || qwt.log.size() != splot.log.size() || qwt.log.front() != "accept 2" ||
-      splot.log[1] != "accept 2" || qwt.log.back().rfind("moved", 0) != 0 ||
-      qwt.log.back() != splot.log.front()) {
-    return false;
-  }
-  for (const int i : { 0, 1, 2, 3 }) {
-    const int axis = i / 2 * 2;
-    const double size = std::abs(before.range[axis + 1] - before.range[axis]);
-    if (!(std::abs(qwt.range[i] - splot.range[i]) < size)) {
-      return false;
-    }
-  }
-  return true;
+/// Accepted difference 2: a release that Qwt used to finish a selection and then to pan.
+bool isZoomThenPan(const Step& step, const Log& log) {
+  const auto accept = std::find(log.begin(), log.end(), "accept 2");
+  return step.kind == Step::RELEASE && std::any_of(accept, log.end(), [](const std::string& line) {
+           return line.rfind("moved", 0) == 0;
+         });
 }
 
-// Before it takes its picture, QwtPanner disables every QwtPicker of the canvas and enables it
-// again, which moves the zoomer to the front of the canvas's event filters. Splot's panner does not
-// touch other filters. It shows when the zoomer was behind the panner, that is when the tools were
-// enabled again in the order of PlotWidgetBase::setZoomEnabled.
-//
-// ACCEPTED DIFFERENCE 1. The move shifts the list that Qt is walking, and the panner gets the same
-// press twice; Splot's gets it once. Qwt's second call only repeats the first, but an override that
-// is not idempotent (PlotPanner pushes an override cursor) is out of balance.
-//
-// ACCEPTED DIFFERENCE 2. When a selection and a pan are active together, the release goes to Qwt's
-// zoomer first and to Splot's panner first.
+// Accepted differences 1 and 2. Where a release ends a zoom and a pan, Qwt plays the sequence again
+// with its panners before its zoomer for that release only: Splot must then be equal to Qwt in that
+// step and in the rest of the sequence.
 TEST(QwtInteraction, EnabledZoomerFirst) {
   constexpr int SEQUENCES = 500;
   ScriptGenerator generator(20261228, Step::ENABLE_ZOOMER_FIRST);
   Coverage coverage;
   int doubled = 0;
-  int opposite = 0;
+  std::size_t opposite = 0;
+  std::size_t compared_after = 0;
   int different = 0;
   for (int i = 0; i < SEQUENCES; ++i) {
     const Script script = generator.next();
     Comparison comparison = compare(script, true);
-    coverage.add(comparison);
-    // Take out the second call, and nothing else.
-    for (std::size_t step = 1; step < comparison.qwt.size(); ++step) {
-      Log& log = comparison.qwt[step].log;
-      if (script.steps[step - 1].kind == Step::PRESS && log == Log(2, "pan cursor on")) {
-        log.pop_back();
-        ++doubled;
+    std::set<std::size_t> panners_first;
+    int doubled_here = 0;
+    while (true) {
+      // Take out the second call, and nothing else.
+      doubled_here = 0;
+      for (std::size_t step = 1; step < comparison.qwt.size(); ++step) {
+        Log& log = comparison.qwt[step].log;
+        if (script.steps[step - 1].kind == Step::PRESS && log == Log(2, "pan cursor on")) {
+          log.pop_back();
+          ++doubled_here;
+        }
       }
+      comparison.findDifference();
+      const std::size_t at = comparison.first_difference;
+      if (comparison.equal() || at == 0 ||
+          !isZoomThenPan(script.steps[at - 1], comparison.qwt[at].log) ||
+          !panners_first.insert(at - 1).second) {
+        break;
+      }
+      comparison.qwt = play<QwtJuggler>(script, panners_first);
     }
-    comparison.findDifference();
-    if (!comparison.equal() && isOppositeOrder(script, comparison)) {
-      ++opposite;  // The rest of the sequence starts from different views.
-    } else if (!comparison.equal() && ++different <= 5) {
+    coverage.add(comparison);
+    doubled += doubled_here;
+    opposite += panners_first.size();
+    if (!panners_first.empty()) {
+      compared_after += script.steps.size() - 1 - *panners_first.begin();
+    }
+    if (!comparison.equal() && ++different <= 5) {
       ADD_FAILURE() << "sequence " << i << '\n' << describe(script, comparison);
     }
   }
   std::cout << "[ COMPARED ] " << SEQUENCES << " sequences, " << coverage << "; " << doubled
             << " presses that Qwt delivers twice, " << opposite
-            << " zooms and pans in opposite order, " << different << " other differences\n";
+            << " zooms and pans in opposite order with " << compared_after << " steps after them, "
+            << different << " other differences\n";
   EXPECT_EQ(different, 0);
   EXPECT_GT(doubled, 0) << "Qwt no longer does this: remove the exception";
   EXPECT_LT(doubled, SEQUENCES / 10);
-  EXPECT_LT(opposite, SEQUENCES / 100);
+  EXPECT_GT(opposite, 0U) << "Qwt no longer does this: remove the exception";
+  EXPECT_LT(opposite, std::size_t(SEQUENCES / 100));
 }
 
-// ACCEPTED DIFFERENCE 3, from the same cause. A filter that the application installed after the
-// tools, to take presses before them (PlotJuggler's legend), comes after Qwt's zoomer once a pan
-// has begun.
+// Accepted difference 4.
+TEST(QwtInteraction, WheelDuringASelectionWithTheCursorElsewhere) {
+  const QPoint start(100, 100);
+  const QPoint cursor(150, 120);
+  const QPoint event(300, 250);
+  // With Control, the wheel does not zoom.
+  Step wheel_elsewhere = wheel(event, { 0, 120 }, Qt::ControlModifier);
+  wheel_elsewhere.value = true;
+  const Script script = scriptOf({
+      { mouse(Step::PRESS, start, Qt::LeftButton), mouse(Step::MOVE, cursor), wheel_elsewhere },
+      { mouse(Step::RELEASE, cursor, Qt::LeftButton) },
+  });
+  const Comparison result = compare(script, false);
+  const auto zoomed_to = [&](QPoint corner) {
+    const Comparison plain =
+        compare(scriptOf({ drag(Qt::LeftButton, Qt::NoModifier, start, corner, corner) }), false);
+    EXPECT_TRUE(plain.equal());
+    return plain.qwt.back().stack.back();
+  };
+  ASSERT_EQ(result.qwt.back().stack.size(), 2);
+  ASSERT_EQ(result.splot.back().stack.size(), 2);
+  EXPECT_TRUE(sameRect(result.qwt.back().stack.back(), zoomed_to(cursor)));
+  EXPECT_TRUE(sameRect(result.splot.back().stack.back(), zoomed_to(event)));
+}
+
+// Accepted difference 3.
 TEST(QwtInteraction, ApplicationFilterStaysInFront) {
   class TakesLeftPresses : public QObject {
   public:
