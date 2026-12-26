@@ -1,10 +1,11 @@
 // SPDX-License-Identifier: Apache-2.0
 // Prints how long a curve takes to paint on a 1000 x 600 image: paintScene() and PlotJuggler's Qwt
-// canvas. Run by hand: bench_painter
+// canvas. Run by hand: bench_painter [part of the names of the cases to run]
 #include <QApplication>
 #include <QElapsedTimer>
 
 #include <cstdio>
+#include <cstring>
 
 #include "qwt_reference_plot.h"
 #include "splot/painter/scene_painter.h"
@@ -12,6 +13,8 @@
 
 namespace splot {
 namespace {
+
+const char* name_filter = "";
 
 /// The median of five runs, in milliseconds.
 template <class Function>
@@ -38,7 +41,10 @@ public:
 
 template <class Series>
 void run(const char* name, std::size_t count, SceneCurve::Style style, double view_begin,
-         double view_end, Qt::PenStyle pen = Qt::SolidLine) {
+         double view_end, Qt::PenStyle pen = Qt::SolidLine, const SceneSymbol& symbol = {}) {
+  if (std::strstr(name, name_filter) == nullptr) {
+    return;
+  }
   std::vector<QPointF> samples;
   samples.reserve(count);
   std::uint32_t noise = 1;
@@ -52,6 +58,7 @@ void run(const char* name, std::size_t count, SceneCurve::Style style, double vi
   curve.style = style;
   curve.antialiased = true;
   curve.pen = QPen(QColor(31, 119, 180), 1.4, pen);
+  curve.symbol = symbol;
   Scene scene;
   scene.background = Qt::white;
   scene.x_map.setScaleInterval(view_begin, view_end);
@@ -83,6 +90,7 @@ int main(int argc, char** argv) {
   const QApplication app(argc, argv);
   using namespace splot;
   using Style = SceneCurve::Style;
+  name_filter = argc > 1 ? argv[1] : "";
   for (const std::size_t count : { std::size_t{ 1000000 }, std::size_t{ 10000000 } }) {
     run<VectorSeries>("lines, all in view", count, Style::Lines, 0.0, 1.0);
     run<StreamedSeries>("lines, all, no revision", count, Style::Lines, 0.0, 1.0);
@@ -91,6 +99,13 @@ int main(int argc, char** argv) {
     run<VectorSeries>("steps, all in view", count, Style::Steps, 0.0, 1.0);
     run<VectorSeries>("sticks, all in view", count, Style::Sticks, 0.0, 1.0);
     run<VectorSeries>("dots, all in view", count, Style::Dots, 0.0, 1.0);
+  }
+  const QBrush fill(QColor(214, 39, 40));
+  const SceneSymbol small{ SceneSymbol::Style::Ellipse, { 5, 5 }, QPen(Qt::black), fill };
+  const SceneSymbol large{ SceneSymbol::Style::Diamond, { 15, 15 }, QPen(Qt::black), fill };
+  for (const std::size_t count : { std::size_t{ 1000 }, std::size_t{ 100000 } }) {
+    run<VectorSeries>("ellipses of 5", count, Style::None, 0.0, 1.0, Qt::SolidLine, small);
+    run<VectorSeries>("diamonds of 15", count, Style::None, 0.0, 1.0, Qt::SolidLine, large);
   }
   return 0;
 }
