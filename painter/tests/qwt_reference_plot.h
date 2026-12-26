@@ -141,7 +141,7 @@ private:
   std::shared_ptr<const SeriesData> series_;
 };
 
-inline QwtSymbol* referenceSymbol(const SceneSymbol& symbol, bool cached) {
+inline QwtSymbol* referenceSymbol(const SceneSymbol& symbol) {
   using Style = SceneSymbol::Style;
   const auto style = [&] {
     switch (symbol.style) {
@@ -177,13 +177,10 @@ inline QwtSymbol* referenceSymbol(const SceneSymbol& symbol, bool cached) {
     }
     return QwtSymbol::NoSymbol;
   }();
-  auto* result = new QwtSymbol(style, symbol.brush, symbol.pen, symbol.size);
-  result->setCachePolicy(cached ? QwtSymbol::AutoCache : QwtSymbol::NoCache);
-  return result;
+  return new QwtSymbol(style, symbol.brush, symbol.pen, symbol.size);
 }
 
 struct ReferenceOptions {
-  bool cached_symbols = true;   ///< As Qwt does; the pixmap can cut off the tips of a symbol.
   bool always_rounded = false;  ///< See JugglerCurve.
 };
 
@@ -276,7 +273,7 @@ private:
     item->dot_width = curve.dot_width;
     item->always_rounded = options_.always_rounded;
     if (curve.symbol.style != SceneSymbol::Style::None) {
-      item->setSymbol(referenceSymbol(curve.symbol, options_.cached_symbols));
+      item->setSymbol(referenceSymbol(curve.symbol));
     }
     return item;
   }
@@ -302,7 +299,7 @@ private:
     item->setLinePen(marker.line_pen);
     item->setValue(marker.position);
     if (marker.symbol.style != SceneSymbol::Style::None) {
-      item->setSymbol(referenceSymbol(marker.symbol, options_.cached_symbols));
+      item->setSymbol(referenceSymbol(marker.symbol));
     }
     return item;
   }

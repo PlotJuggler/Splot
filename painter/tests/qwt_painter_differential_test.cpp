@@ -18,9 +18,9 @@
 // - Dashed curves: Qwt starts the dashes anew every 6 segments and where the curve enters the
 //   canvas; Splot counts them from the first sample, as PlotJuggler's GPU canvas. The dashes are
 //   elsewhere, so PLAIN is only reported. Equivalent: a wider canvas and one piece.
-// - Diamonds and triangles with a wide pen: Qwt cuts their tips off at the border of the pixmap
-//   it caches. Equivalent: drawn without the pixmap, which blends antialiased edges with a rounding
-//   error of 1 in 255.
+// - Diamond, triangles, Hexagon, Star: Splot draws them from their geometry and not as Qwt does. The
+//   corners are up to a pixel elsewhere, the hexagon is always a regular one, and Qwt cuts the
+//   tips off at the border of the pixmap it caches when the pen is wide. EXACT is only reported.
 // - Beyond the int range PlotJuggler lets Qwt draw steps, sticks and dots unrounded: sticks become
 //   one or two pixels wide by chance. It takes the baseline for an X value too, so this can be a
 //   stick curve with no far sample. Equivalent: rounded, with far samples moved nearer.
@@ -210,22 +210,6 @@ bool needsWideCanvas(const Scene& scene) {
   });
 }
 
-bool isPointed(SceneSymbol::Style style) {
-  return style >= SceneSymbol::Style::Diamond && style <= SceneSymbol::Style::RightTriangle;
-}
-
-bool hasWidePointedSymbol(const Scene& scene) {
-  const auto cropped = [](const SceneSymbol& symbol) {
-    return isPointed(symbol.style) && symbol.pen.widthF() > 1.0;
-  };
-  return std::any_of(scene.items.begin(), scene.items.end(), [&](const SceneItem& item) {
-    const auto* curve = std::get_if<SceneCurve>(&item);
-    const auto* marker = std::get_if<SceneMarker>(&item);
-    return (curve != nullptr && cropped(curve->symbol)) ||
-           (marker != nullptr && cropped(marker->symbol));
-  });
-}
-
 bool hasLines(const Scene& scene) {
   return std::any_of(scene.items.begin(), scene.items.end(), [](const SceneItem& item) {
     const auto* curve = std::get_if<SceneCurve>(&item);
@@ -255,7 +239,7 @@ Comparison compareWithQwt(Scene& scene, const QSize& size,
   ReferencePlot plot(scene, size);
   Scene other = equivalent(scene);
   // Neither Splot nor PlotJuggler rounds Lines beyond the int range first.
-  ReferencePlot equivalent_plot(other, size, { !hasWidePointedSymbol(other), !hasLines(scene) });
+  ReferencePlot equivalent_plot(other, size, { !hasLines(scene) });
   Comparison result;
   result.qwt = plot.render();
   result.qwt_equivalent =
@@ -377,11 +361,12 @@ SceneMarker randomMarker(Random& random, const Scene& scene, const SceneSymbol& 
 // ---------------------------------------------------------------------------- the comparison
 
 struct Limits {
-  int exact_worst = 0;
+  int exact_worst = 0;  ///< ANY: reported, not judged.
   double plain_share = 0.0;  ///< Above 1: the plain canvas is reported, not judged.
   int plain_stray = 0;       ///< Pixels; only the tips that Qwt cuts off need one.
 };
 
+constexpr int ANY = 255;
 constexpr double NOT_JUDGED = 2.0;
 
 void saveImages(const std::string& name, const Comparison& comparison) {
@@ -441,7 +426,7 @@ void compareFamily(const std::string& name, const Limits& limits,
                    const std::function<void(Random&, Scene&)>& fill) {
   for (const bool antialiased : { true, false }) {
     Limits hint_limits = limits;
-    hint_limits.exact_worst = antialiased ? limits.exact_worst : 0;
+    hint_limits.exact_worst = antialiased || limits.exact_worst == ANY ? limits.exact_worst : 0;
     comparePlots(name + (antialiased ? "" : "_aliased"), hint_limits, [&](Random& random, Scene& scene) {
       fill(random, scene);
       for (SceneItem& item : scene.items) {
@@ -585,29 +570,58 @@ TEST(QwtPainter, Grids) {
   });
 }
 
+struct SymbolFamily {
+  const char* name;
+  SceneSymbol::Style style;
+  Limits symbols;  ///< On every sample of a curve.
+  Limits symbols_wide_pen;
+  Limits markers;
+};
+
 TEST(QwtPainter, SymbolsOfEveryStyle) {
   using Symbol = SceneSymbol::Style;
-  for (int i = static_cast<int>(Symbol::Ellipse); i <= static_cast<int>(Symbol::Star); ++i) {
-    const auto style = static_cast<Symbol>(i);
+  const Limits same{ 0, 0.01 };
+  const Limits equal;
+  const std::vector<SymbolFamily> families{
+    { "ellipse", Symbol::Ellipse, same, same, equal },
+    { "rect", Symbol::Rect, same, same, equal },
+    { "diamond", Symbol::Diamond, { ANY, 0.68 }, { ANY, 0.43, 170 }, { ANY, 0.09 } },
+    { "up_triangle", Symbol::UpTriangle, { ANY, 0.36 }, { ANY, 0.26, 90 }, { ANY, 0.06 } },
+    { "down_triangle", Symbol::DownTriangle, { ANY, 0.36 }, { ANY, 0.26, 90 }, { ANY, 0.06 } },
+    { "left_triangle", Symbol::LeftTriangle, { ANY, 0.38 }, { ANY, 0.41, 60 }, { ANY, 0.06 } },
+    { "right_triangle", Symbol::RightTriangle, { ANY, 0.39 }, { ANY, 0.42 }, { ANY, 0.06 } },
+    { "hexagon", Symbol::Hexagon, { ANY, 0.84 }, { ANY, 0.31 }, { ANY, 0.15, 2 } },
+    { "cross", Symbol::Cross, same, same, equal },
+    { "xcross", Symbol::XCross, same, same, equal },
+    { "hline", Symbol::HLine, same, same, equal },
+    { "vline", Symbol::VLine, same, same, equal },
+    { "star", Symbol::Star, { ANY, 0.84 }, { ANY, 0.4 }, { ANY, 0.14 } },
+  };
+  for (const SymbolFamily& family : families) {
+    const auto random_symbol = [&family](Random& random, double max_pen) {
+      SceneSymbol symbol = randomSymbol(random, family.style, max_pen);
+      if (family.style == Symbol::Hexagon) {
+        symbol.size.setHeight(symbol.size.width());  // Qwt stretches it
+      }
+      return symbol;
+    };
     for (const double max_pen : { 1.0, 4.0 }) {
-      const bool cropped = isPointed(style) && max_pen > 1.0;
-      const std::string suffix = std::to_string(i) + (max_pen > 1.0 ? "_wide_pen" : "");
-      compareFamily("symbol_" + suffix,
-                    { cropped ? 1 : 0, cropped ? 0.15 : 0.01, cropped ? 200 : 0 },
+      const std::string name = std::string(family.name) + (max_pen > 1.0 ? "_wide_pen" : "");
+      const Limits& symbols = max_pen > 1.0 ? family.symbols_wide_pen : family.symbols;
+      compareFamily("symbol_" + name, symbols, [&](Random& random, Scene& scene) {
+        const int count = static_cast<int>(random.logUniform(3, 3000));
+        SceneCurve curve =
+            randomCurve(random, random.chance(0.5) ? Style::None : Style::Lines,
+                        toScale(scene, randomWalk(random, count, -0.1, 1.1, 0.1)));
+        curve.symbol = random_symbol(random, max_pen);
+        if (curve.style == Style::None) {
+          curve.symbol.pen = QPen(randomColor(random), max_pen);
+        }
+        scene.items.emplace_back(curve);
+      });
+      compareFamily("marker_" + name, family.markers,
                     [&](Random& random, Scene& scene) {
-                      const int count = static_cast<int>(random.logUniform(3, 3000));
-                      SceneCurve curve =
-                          randomCurve(random, random.chance(0.5) ? Style::None : Style::Lines,
-                                      toScale(scene, randomWalk(random, count, -0.1, 1.1, 0.1)));
-                      curve.symbol = randomSymbol(random, style, max_pen);
-                      if (curve.style == Style::None) {
-                        curve.symbol.pen = QPen(randomColor(random), max_pen);
-                      }
-                      scene.items.emplace_back(curve);
-                    });
-      compareFamily("marker_" + suffix, { cropped ? 1 : 0, cropped ? 0.02 : 0.0 },
-                    [&](Random& random, Scene& scene) {
-                      const SceneSymbol symbol = randomSymbol(random, style, max_pen);
+                      const SceneSymbol symbol = random_symbol(random, max_pen);
                       for (int marker = 0; marker < 6; ++marker) {
                         scene.items.emplace_back(randomMarker(random, scene, symbol));
                       }

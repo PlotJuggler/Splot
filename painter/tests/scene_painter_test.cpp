@@ -10,6 +10,7 @@
 
 #include <gtest/gtest.h>
 
+#include <cmath>
 #include <limits>
 #include <memory>
 #include <vector>
@@ -306,6 +307,62 @@ TEST(PaintScene, AntialiasingIsOffUnlessAsked) {
   EXPECT_FALSE(has_gray(render(curve)));
   curve.antialiased = true;
   EXPECT_TRUE(has_gray(render(curve)));
+}
+
+/// Area and centre of the ink of a filled symbol without a pen, in pixels from the marker's.
+struct Shape {
+  double area = 0.0;
+  QPointF center;
+};
+
+Shape measureSymbol(SceneSymbol::Style style, const QSize& size) {
+  SceneMarker marker;
+  marker.antialiased = true;
+  marker.position = { 50, 50 };
+  marker.symbol = { style, size, QPen(Qt::NoPen), Qt::black };
+  Scene scene = emptyScene();
+  scene.items.emplace_back(marker);
+  const QImage image = render(scene);
+  Shape shape;
+  for (int y = 0; y < SIZE; ++y) {
+    for (int x = 0; x < SIZE; ++x) {
+      const double ink = 1.0 - qGray(image.pixel(x, y)) / 255.0;
+      shape.area += ink;
+      shape.center += ink * QPointF(x + 0.5 - 50, y + 0.5 - 50);
+    }
+  }
+  shape.center /= shape.area;
+  return shape;
+}
+
+// In the box of the symbol size, whose centre is that of the pixel for an odd size and its top left
+// corner for an even one.
+TEST(PaintScene, SymbolShapes) {
+  using Symbol = SceneSymbol::Style;
+  const double root = std::sqrt(3.0);
+  for (const QSize& size : { QSize(24, 30), QSize(25, 31) }) {
+    const double w = size.width();
+    const double h = size.height();
+    const double middle = size.width() % 2 == 0 ? 0.0 : 0.5;
+    struct Expected {
+      Symbol style;
+      double area;
+      QPointF center;  ///< From the centre of the box.
+    };
+    for (const Expected& expected :
+         { Expected{ Symbol::Rect, w * h, {} }, Expected{ Symbol::Diamond, w * h / 2, {} },
+           Expected{ Symbol::UpTriangle, w * h / 2, { 0, h / 6 } },
+           Expected{ Symbol::DownTriangle, w * h / 2, { 0, -h / 6 } },
+           Expected{ Symbol::LeftTriangle, w * h / 2, { w / 6, 0 } },
+           Expected{ Symbol::RightTriangle, w * h / 2, { -w / 6, 0 } },
+           Expected{ Symbol::Hexagon, root / 2 * w * w, {} } }) {
+      const Shape shape = measureSymbol(expected.style, size);
+      EXPECT_NEAR(shape.area, expected.area, 0.01 * expected.area)
+          << static_cast<int>(expected.style);
+      EXPECT_NEAR(shape.center.x(), expected.center.x() + middle, 0.1);
+      EXPECT_NEAR(shape.center.y(), expected.center.y() + middle, 0.1);
+    }
+  }
 }
 
 }  // namespace

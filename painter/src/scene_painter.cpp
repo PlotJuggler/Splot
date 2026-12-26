@@ -229,11 +229,11 @@ public:
     , x_map_(scene.x_map)
     , y_map_(scene.y_map)
     , all_{ 0, series_.size() }
-    , visible_(all_) {
-    if (isSortedCached(series_)) {
-      // One pixel more: a sample beside the bounds can be rounded into them.
-      visible_ = visibleRange(series_, x_map_, bounds_.left() - 1.0, bounds_.right() + 1.0);
-    }
+    , sorted_(isSortedCached(series_))
+    // One pixel more: a sample beside the bounds can be rounded into them.
+    , visible_(sorted_ ?
+                   visibleRange(series_, x_map_, bounds_.left() - 1.0, bounds_.right() + 1.0) :
+                   all_) {
   }
 
   void paint() {
@@ -327,7 +327,7 @@ private:
   template <class Stroke>
   void reducePath(bool steps, IndexRange range, Stroke& stroke) {
     // Rows first where the curve runs along X: a flat stretch becomes one segment.
-    if (runsAlongX()) {
+    if (sorted_) {
       RunMerger<Qt::Vertical, Stroke> columns(stroke);
       RunMerger<Qt::Horizontal, decltype(columns)> rows(columns);
       feedPath(steps, range, rows);
@@ -364,28 +364,6 @@ private:
           });
     }
     first.finish();
-  }
-
-  /// A few samples show whether X keeps its direction. Too few samples count as yes.
-  bool runsAlongX() const {
-    const std::size_t count = series_.size();
-    if (count <= 20U) {
-      return true;
-    }
-    const double first = series_.sample(0).x();
-    const double last = series_.sample(count - 1U).x();
-    if (first == last) {
-      return false;
-    }
-    double previous = first;
-    for (std::size_t i = (count - 1U) / 10U; i < count - 1U; i += (count - 1U) / 10U) {
-      const double x = series_.sample(i).x();
-      if (x != previous && (x > previous) != (last > first)) {
-        return false;
-      }
-      previous = x;
-    }
-    return true;
   }
 
   /// Sticks on one pixel line all start at the baseline: the longest one to each side covers them.
@@ -449,7 +427,8 @@ private:
   const ScaleMap x_map_;
   const ScaleMap y_map_;
   const IndexRange all_;
-  IndexRange visible_;  ///< The samples that can touch the canvas.
+  const bool sorted_;         ///< In X.
+  const IndexRange visible_;  ///< The samples that can touch the canvas.
 };
 
 void paintItem(QPainter& painter, const Scene& scene, const SceneCurve& curve) {

@@ -3,6 +3,7 @@
 
 #include <QPaintDevice>
 #include <QPolygonF>
+#include <QtMath>
 
 #include <algorithm>
 #include <cmath>
@@ -12,8 +13,10 @@ namespace {
 
 using Style = SceneSymbol::Style;
 
-// Every shape is centred on (0, 0) with its corners on whole pixels where Qwt puts them there. An
-// even size cannot be centred on a pixel: it reaches one pixel further left and up.
+// Every shape is inscribed in the symbol's size box. The box has its corners on whole pixels, and
+// its centre in the middle of the pixel (0, 0). An even size cannot be centred on a pixel: it
+// reaches one pixel further left and up. Polygons start at the top-most, then left-most corner and
+// run clockwise.
 void drawShape(QPainter& painter, const SceneSymbol& symbol, const QColor& fallback) {
   const int width = std::max(0, symbol.size.width());
   const int height = std::max(0, symbol.size.height());
@@ -21,6 +24,8 @@ void drawShape(QPainter& painter, const SceneSymbol& symbol, const QColor& fallb
   const int top = -(height / 2);
   const int right = left + width;
   const int bottom = top + height;
+  const QRectF box(left, top, width, height);
+  const QPointF center = box.center();
 
   QPen mitered = symbol.pen;
   mitered.setJoinStyle(Qt::MiterJoin);
@@ -59,43 +64,32 @@ void drawShape(QPainter& painter, const SceneSymbol& symbol, const QColor& fallb
       painter.drawRect(left, top, width, height);
       break;
     case Style::Diamond:
-      draw_polygon({ { { 0.0, qreal(top) },
-                       { qreal(left), 0.0 },
-                       { 0.0, qreal(bottom) },
-                       { qreal(right), 0.0 } } });
+      draw_polygon({ { { center.x(), box.top() },
+                       { box.right(), center.y() },
+                       { center.x(), box.bottom() },
+                       { box.left(), center.y() } } });
       break;
     case Style::UpTriangle:
-      draw_polygon({ { { qreal(left), qreal(bottom) },
-                       { 0.0, qreal(top) },
-                       { qreal(right), qreal(bottom) } } });
+      draw_polygon({ { { center.x(), box.top() }, box.bottomRight(), box.bottomLeft() } });
       break;
     case Style::DownTriangle:
-      draw_polygon({ { { qreal(left), qreal(top) },
-                       { 0.0, qreal(bottom) },
-                       { qreal(right), qreal(top) } } });
+      draw_polygon({ { box.topLeft(), box.topRight(), { center.x(), box.bottom() } } });
       break;
     case Style::LeftTriangle:
-      draw_polygon({ { { qreal(right), qreal(top) },
-                       { qreal(left), 0.0 },
-                       { qreal(right), qreal(bottom) } } });
+      draw_polygon({ { box.topRight(), box.bottomRight(), { box.left(), center.y() } } });
       break;
     case Style::RightTriangle:
-      draw_polygon({ { { qreal(left), qreal(top) },
-                       { qreal(right), 0.0 },
-                       { qreal(left), qreal(bottom) } } });
+      draw_polygon({ { box.topLeft(), { box.right(), center.y() }, box.bottomLeft() } });
       break;
     case Style::Hexagon: {
-      // Qwt's hexagon is this much narrower than the symbol size.
-      const double half = 0.5 * (width - 0.866025);
-      const double quarter = 0.25 * height;
-      const double x = std::ceil(-half);
-      const double y = std::ceil(-2.0 * quarter);
-      painter.drawPolygon(QPolygonF({ { x + half, y },
-                                      { x + 2.0 * half, y + quarter },
-                                      { x + 2.0 * half, y + 3.0 * quarter },
-                                      { x + half, y + 4.0 * quarter },
-                                      { x, y + 3.0 * quarter },
-                                      { x, y + quarter } }));
+      // The largest regular one with a corner at the top: 2 radii high, sqrt(3) radii wide.
+      const double radius = std::min(0.5 * box.height(), box.width() / std::sqrt(3.0));
+      QPolygonF corners;
+      for (int i = 0; i < 6; ++i) {
+        const double angle = qDegreesToRadians(60.0 * i);
+        corners << center + radius * QPointF(std::sin(angle), -std::cos(angle));
+      }
+      draw_polygon(corners);
       break;
     }
     case Style::Cross:
@@ -112,23 +106,15 @@ void drawShape(QPainter& painter, const SceneSymbol& symbol, const QColor& fallb
       painter.drawLine(left, top, right + extra, bottom + extra);
       painter.drawLine(right + extra, top, left, bottom + extra);
       break;
-    case Style::Star: {
-      // The arms are counted in pixels: `width` of them, not a distance of `width`.
-      const int x1 = -((width - 1) / 2);
-      const int y1 = -((height - 1) / 2);
-      const int x2 = x1 + width - 1;
-      const int y2 = y1 + height - 1;
-      const double inset = 0.5 * width * (1.0 - std::sqrt(0.5));
-      const int diagonal_x1 = qRound(x1 + inset);
-      const int diagonal_y1 = qRound(y1 + inset);
-      const int diagonal_x2 = qRound(x2 - inset);
-      const int diagonal_y2 = qRound(y2 - inset);
-      painter.drawLine(diagonal_x1, diagonal_y1, diagonal_x2, diagonal_y2);
-      painter.drawLine(diagonal_x1, diagonal_y2, diagonal_x2, diagonal_y1);
-      painter.drawLine(0, y1, 0, y2);
-      painter.drawLine(x1, 0, x2, 0);
+    case Style::Star:
+      // Four lines through the centre, 45 degrees apart, that end on the ellipse in the box.
+      for (int i = 0; i < 4; ++i) {
+        const double angle = qDegreesToRadians(45.0 * i);
+        const QPointF arm(0.5 * box.width() * std::sin(angle),
+                          -0.5 * box.height() * std::cos(angle));
+        painter.drawLine(center - arm, center + arm);
+      }
       break;
-    }
     case Style::Unsupported: {
       const bool has_pen = symbol.pen.style() != Qt::NoPen && symbol.pen.color().alpha() > 0;
       painter.fillRect(left, top, width, height,
