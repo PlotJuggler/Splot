@@ -66,3 +66,52 @@ target_link_libraries(test_axis_qwt_differential
     PRIVATE splot_axis qwt_reference_scales GTest::gtest_main splot_warnings)
 set_target_properties(test_axis_qwt_differential PROPERTIES CXX_STANDARD 17)
 gtest_discover_tests(test_axis_qwt_differential TEST_PREFIX "axis.")
+
+find_package(Qt6 QUIET COMPONENTS Widgets)
+if(NOT TARGET splot_layout OR NOT Qt6Widgets_FOUND)
+    message(STATUS "Qt6 Widgets not found - layout tests disabled")
+    return()
+endif()
+
+# QwtPlot and what it pulls in. TEST ONLY, as above.
+set(QWT_PLOT_SOURCES
+    qwt
+    qwt_abstract_legend
+    qwt_abstract_scale_draw
+    qwt_clipper
+    qwt_color_map
+    qwt_dyngrid_layout
+    qwt_graphic
+    qwt_legend
+    qwt_legend_data
+    qwt_legend_label
+    qwt_null_paintdevice
+    qwt_painter
+    qwt_painter_command
+    qwt_pixel_matrix
+    qwt_plot
+    qwt_plot_abstract_canvas
+    qwt_plot_axis
+    qwt_plot_canvas
+    qwt_plot_dict
+    qwt_plot_item
+    qwt_plot_layout
+    qwt_scale_draw
+    qwt_scale_map
+    qwt_scale_widget
+    qwt_text
+    qwt_text_engine
+    qwt_text_label
+)
+list(TRANSFORM QWT_PLOT_SOURCES PREPEND ${QWT_SRC}/)
+list(TRANSFORM QWT_PLOT_SOURCES APPEND .cpp)
+add_library(qwt_reference_plot STATIC EXCLUDE_FROM_ALL ${QWT_PLOT_SOURCES})
+target_compile_options(qwt_reference_plot PRIVATE $<IF:$<CXX_COMPILER_ID:MSVC>,/w,-w>)
+target_link_libraries(qwt_reference_plot PUBLIC qwt_reference_scales Qt6::Widgets)
+set_target_properties(qwt_reference_plot PROPERTIES AUTOMOC ON)
+
+add_executable(test_axis_qwt_layout_differential tests/qwt_layout_differential_test.cpp)
+target_link_libraries(test_axis_qwt_layout_differential
+    PRIVATE splot_layout qwt_reference_plot GTest::gtest splot_warnings)
+set_target_properties(test_axis_qwt_layout_differential PROPERTIES CXX_STANDARD 17)
+gtest_discover_tests(test_axis_qwt_layout_differential TEST_PREFIX "axis.")
