@@ -108,12 +108,11 @@ private:
   }
 };
 
-/// An item that paints itself, as PlotJuggler's legend and marker bands: antialiased.
+/// An item that paints itself, as PlotJuggler's legend and marker bands.
 class JugglerItem : public QwtPlotItem {
 public:
   explicit JugglerItem(std::function<void(QPainter*)> draw_function)
     : draw_(std::move(draw_function)) {
-    setRenderHint(RenderAntialiased, true);
   }
   void draw(QPainter* painter, const QwtScaleMap& /*x_map*/, const QwtScaleMap& /*y_map*/,
             const QRectF& /*canvas*/) const override {
@@ -210,6 +209,9 @@ public:
     for (const SceneItem& scene_item : scene.items) {
       QwtPlotItem* item =
           std::visit([this](const auto& description) { return makeItem(description); }, scene_item);
+      item->setRenderHint(
+          QwtPlotItem::RenderAntialiased,
+          std::visit([](const auto& description) { return description.antialiased; }, scene_item));
       item->setZ(z++);
       item->attach(&plot_);
     }
@@ -261,7 +263,6 @@ private:
     auto* item = new JugglerCurve();
     item->setPaintAttribute(QwtPlotCurve::ClipPolygons, true);
     item->setPaintAttribute(QwtPlotCurve::FilterPointsAggressive, true);
-    item->setRenderHint(QwtPlotItem::RenderAntialiased, true);
     item->setData(new SeriesView(curve.series));
     item->setPen(curve.pen);
     item->setStyle(curve.style == SceneCurve::Style::Lines  ? QwtPlotCurve::Lines :

@@ -237,7 +237,6 @@ public:
   }
 
   void paint() {
-    painter_.setRenderHint(QPainter::Antialiasing, true);
     if (curve_.pen.style() != Qt::NoPen) {
       painter_.setPen(curve_.pen);
       switch (curve_.style) {
@@ -254,7 +253,9 @@ public:
           drawSticks();
           break;
         case SceneCurve::Style::Dots:
-          drawDots(curve_.pen.widthF(), true);
+          // Aliased dots of an opaque colour are rounded first: Qwt filters them as symbols.
+          drawDots(curve_.pen.widthF(),
+                   curve_.antialiased || curve_.pen.color().alpha() != 255);
           break;
         case SceneCurve::Style::None:
         case SceneCurve::Style::Unsupported:
@@ -262,6 +263,7 @@ public:
       }
     }
     if (curve_.symbol.style != SceneSymbol::Style::None) {
+      painter_.setRenderHint(QPainter::Antialiasing, curve_.antialiased);  // sticks turn it off
       const SymbolStamp stamp(curve_.symbol, curve_.pen.color(), painter_);
       forEachPixel(false, [&](const QPointF& pixel) { stamp.draw(painter_, pixel); });
     }
@@ -285,7 +287,7 @@ private:
   }
 
   /// Calls on_pixel for each pixel of the canvas with samples, once. Qwt decides what is on the
-  /// canvas before rounding for the Dots style, after it for the others.
+  /// canvas before rounding for antialiased or translucent Dots, after it for the others.
   template <class OnPixel>
   void forEachPixel(bool test_before_rounding, const OnPixel& on_pixel) const {
     PixelSet drawn(contents_.toAlignedRect().adjusted(0, 0, test_before_rounding ? 1 : 0,
@@ -540,11 +542,8 @@ void paintItem(QPainter& painter, const Scene& scene, const SceneMarker& marker)
 }
 
 void paintItem(QPainter& painter, const Scene& scene, const ScenePaintedItem& item) {
-  if (item.draw) {
-    painter.setFont(scene.font);
-    painter.setRenderHints(QPainter::Antialiasing | QPainter::TextAntialiasing);
-    item.draw(&painter);
-  }
+  painter.setFont(scene.font);
+  item.draw(&painter);
 }
 
 }  // namespace
@@ -555,8 +554,12 @@ void paintScene(QPainter& painter, const Scene& scene) {
   painter.fillRect(scene.contents, scene.background);
   for (const SceneItem& scene_item : scene.items) {
     painter.save();
-    painter.setRenderHint(QPainter::Antialiasing, false);
-    std::visit([&](const auto& item) { paintItem(painter, scene, item); }, scene_item);
+    std::visit(
+        [&](const auto& item) {
+          painter.setRenderHint(QPainter::Antialiasing, item.antialiased);
+          paintItem(painter, scene, item);
+        },
+        scene_item);
     painter.restore();
   }
   painter.restore();

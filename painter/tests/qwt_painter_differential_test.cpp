@@ -19,7 +19,8 @@
 //   canvas; Splot counts them from the first sample, as PlotJuggler's GPU canvas. The dashes are
 //   elsewhere, so PLAIN is only reported. Equivalent: a wider canvas and one piece.
 // - Diamonds and triangles with a wide pen: Qwt cuts their tips off at the border of the pixmap
-//   it caches. Equivalent: drawn without the pixmap.
+//   it caches. Equivalent: drawn without the pixmap, which blends antialiased edges with a rounding
+//   error of 1 in 255.
 // - Beyond the int range PlotJuggler lets Qwt draw steps, sticks and dots unrounded: sticks become
 //   one or two pixels wide by chance. It takes the baseline for an X value too, so this can be a
 //   stick curve with no far sample. Equivalent: rounded, with far samples moved nearer.
@@ -32,6 +33,7 @@
 #include <iostream>
 #include <set>
 #include <string>
+#include <string_view>
 
 #include "qwt_reference_plot.h"
 #include "qwt_test_support.h"
@@ -105,8 +107,9 @@ QPointF toCanvas(const Scene& scene, const QPointF& sample) {
   return { scene.x_map.transform(sample.x()), scene.y_map.transform(sample.y()) };
 }
 
-/// One sample per pixel of the canvas. For Dots Qwt tests the position before rounding it.
-Samples onePerPixel(const Scene& scene, const Samples& samples, bool dots) {
+/// One sample per pixel of the canvas. Qwt tests the position of antialiased or translucent Dots
+/// before rounding it.
+Samples onePerPixel(const Scene& scene, const Samples& samples, bool test_before_rounding) {
   Samples result;
   std::set<std::pair<int, int>> pixels;
   for (const QPointF& sample : samples) {
@@ -115,7 +118,7 @@ Samples onePerPixel(const Scene& scene, const Samples& samples, bool dots) {
       continue;
     }
     const QPoint pixel(qRound(position.x()), qRound(position.y()));
-    if ((dots ? scene.contents.contains(position) : scene.contents.toRect().contains(pixel)) &&
+    if ((test_before_rounding ? scene.contents.contains(position) : scene.contents.toRect().contains(pixel)) &&
         pixels.emplace(pixel.x(), pixel.y()).second) {
       result.push_back(sample);
     }
@@ -183,7 +186,7 @@ Scene equivalent(const Scene& scene) {
       line.style = Style::Lines;
       add(line, stepCorners(*source, cutToReach(scene, samples)));
     } else if (line.style == Style::Dots) {
-      add(line, onePerPixel(scene, samples, true));
+      add(line, onePerPixel(scene, samples, line.antialiased || line.pen.color().alpha() != 255));
     } else if (line.style == Style::Sticks) {
       line.baseline =
           keepInReach(line.orientation == Qt::Vertical ? scene.y_map : scene.x_map, line.baseline);
@@ -390,8 +393,8 @@ void saveImages(const std::string& name, const Comparison& comparison) {
   comparison.qwt.save(folder.filePath(base + QStringLiteral("_qwt.png")));
 }
 
-void compareFamily(const std::string& name, const Limits& limits,
-                   const std::function<void(Random&, Scene&)>& fill) {
+void comparePlots(const std::string& name, const Limits& limits,
+                  const std::function<void(Random&, Scene&)>& fill) {
   Random random(20261226);
   int exact = 0;
   int plain_equal = 0;
@@ -422,10 +425,30 @@ void compareFamily(const std::string& name, const Limits& limits,
     }
   }
   EXPECT_GT(drawn, CASES * 3 / 4) << name << " compares empty plots";
-  std::cout << "[ COMPARED ] " << std::left << std::setw(24) << name << std::right << " exact "
+  std::cout << "[ COMPARED ] " << std::left << std::setw(32) << name << std::right << " exact "
             << exact << "/" << CASES << " (worst " << worst_exact << "), plain equal "
             << plain_equal << "/" << CASES << ", worst share " << std::setprecision(3)
             << worst_share << ", stray " << worst_stray << '\n';
+}
+
+void setAntialiased(SceneItem& scene_item, bool on) {
+  std::visit([on](auto& item) { item.antialiased = on; }, scene_item);
+}
+
+/// The same plots twice: every item with the render hint, and without. Without it no pixel may
+/// differ.
+void compareFamily(const std::string& name, const Limits& limits,
+                   const std::function<void(Random&, Scene&)>& fill) {
+  for (const bool antialiased : { true, false }) {
+    Limits hint_limits = limits;
+    hint_limits.exact_worst = antialiased ? limits.exact_worst : 0;
+    comparePlots(name + (antialiased ? "" : "_aliased"), hint_limits, [&](Random& random, Scene& scene) {
+      fill(random, scene);
+      for (SceneItem& item : scene.items) {
+        setAntialiased(item, antialiased);
+      }
+    });
+  }
 }
 
 struct CurveFamily {
@@ -582,7 +605,7 @@ TEST(QwtPainter, SymbolsOfEveryStyle) {
                       }
                       scene.items.emplace_back(curve);
                     });
-      compareFamily("marker_" + suffix, { 0, cropped ? 0.02 : 0.0 },
+      compareFamily("marker_" + suffix, { cropped ? 1 : 0, cropped ? 0.02 : 0.0 },
                     [&](Random& random, Scene& scene) {
                       const SceneSymbol symbol = randomSymbol(random, style, max_pen);
                       for (int marker = 0; marker < 6; ++marker) {
@@ -591,6 +614,16 @@ TEST(QwtPainter, SymbolsOfEveryStyle) {
                     });
     }
   }
+}
+
+TEST(QwtPainter, SymbolsOnSticks) {
+  compareFamily("symbols_on_sticks", { 0, 0.45 }, [](Random& random, Scene& scene) {
+    SceneCurve curve =
+        randomCurve(random, Style::Sticks, randomSeries(random, scene, 30, View::All));
+    curve.baseline = scene.y_map.s1();
+    curve.symbol = randomSymbol(random, SceneSymbol::Style::Ellipse, 1.0);
+    scene.items.emplace_back(curve);
+  });
 }
 
 Scene mixedPlot(Random& random, Scene scene) {
@@ -618,8 +651,12 @@ Scene mixedPlot(Random& random, Scene scene) {
 }
 
 TEST(QwtPainter, WholePlots) {
-  compareFamily("whole_plot", { 0, 0.15 },
-                [](Random& random, Scene& scene) { scene = mixedPlot(random, scene); });
+  comparePlots("whole_plot", { 0, 0.15 }, [](Random& random, Scene& scene) {
+    scene = mixedPlot(random, scene);
+    for (SceneItem& item : scene.items) {
+      setAntialiased(item, random.chance(0.5));
+    }
+  });
 }
 
 // ---------------------------------------------------------------------------- what is caught
@@ -648,6 +685,9 @@ TEST(QwtPainter, FaultsAreSeen) {
       [](Scene& scene) { std::get<SceneMarker>(scene.items.back()).symbol.size += QSize(1, 1); } },
     { "marker symbol colour",
       [](Scene& scene) { std::get<SceneMarker>(scene.items.back()).symbol.brush = Qt::green; } },
+    { "grid antialiased", [](Scene& scene) { setAntialiased(scene.items.front(), true); } },
+    { "marker antialiased", [](Scene& scene) { setAntialiased(scene.items.back(), true); } },
+    { "curve not antialiased", [](Scene& scene) { setAntialiased(scene.items.at(1), false); } },
   };
   for (const Style style : { Style::Lines, Style::Steps, Style::Sticks, Style::Dots }) {
     Random random(20261227);
@@ -660,6 +700,7 @@ TEST(QwtPainter, FaultsAreSeen) {
     scene.items.emplace_back(grid);
     SceneCurve curve =
         randomCurve(random, style, toScale(scene, randomWalk(random, 40, 0.02, 0.98, 0.1)));
+    curve.antialiased = true;
     curve.pen = QPen(QColor("#1f77b4"), style == Style::Dots ? 3.1 : 1.4);
     scene.items.emplace_back(curve);
     SceneMarker marker;
@@ -673,6 +714,9 @@ TEST(QwtPainter, FaultsAreSeen) {
     std::cout << "[ FAULTS   ] style " << static_cast<int>(style) << ": none: plain share "
               << good.plain.share() << ", visible " << good.plain.visible << '\n';
     for (const auto& [name, fault] : faults) {
+      if (style == Style::Sticks && std::string_view(name) == "curve not antialiased") {
+        continue;  // sticks never are
+      }
       const Comparison bad = compareWithQwt(scene, size, fault);
       std::cout << "[ FAULTS   ]   " << name << ": exact visible " << bad.exact.visible
                 << ", plain share " << bad.plain.share() << ", stray " << bad.plain.stray << '\n';

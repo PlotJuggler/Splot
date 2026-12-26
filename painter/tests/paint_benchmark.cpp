@@ -50,6 +50,7 @@ void run(const char* name, std::size_t count, SceneCurve::Style style, double vi
   SceneCurve curve;
   curve.series = std::make_shared<Series>(std::move(samples));
   curve.style = style;
+  curve.antialiased = true;
   curve.pen = QPen(QColor(31, 119, 180), 1.4, pen);
   Scene scene;
   scene.background = Qt::white;

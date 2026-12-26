@@ -46,6 +46,7 @@ QImage render(const Scene& scene) {
 SceneCurve makeCurve(SceneCurve::Style style, std::vector<QPointF> samples) {
   SceneCurve curve;
   curve.series = std::make_shared<VectorSeries>(std::move(samples));
+  curve.antialiased = true;
   curve.style = style;
   curve.pen = QPen(Qt::black, 1.0);
   return curve;
@@ -207,7 +208,6 @@ TEST(PaintScene, ClipsAndRestoresThePainter) {
     painter->fillRect(-1000, -1000, 5000, 5000, Qt::blue);
   };
   scene.items.emplace_back(item);
-  scene.items.emplace_back(ScenePaintedItem{});
   QImage image(SIZE, SIZE, QImage::Format_ARGB32_Premultiplied);
   image.fill(Qt::red);
   QPainter painter(&image);
@@ -221,6 +221,91 @@ TEST(PaintScene, ClipsAndRestoresThePainter) {
   EXPECT_EQ(image.pixelColor(10, 50), QColor(Qt::blue));
   EXPECT_EQ(image.pixelColor(89, 89), QColor(Qt::blue));
   EXPECT_EQ(image.pixelColor(90, 50), QColor(Qt::red));
+}
+
+TEST(PaintScene, EveryPaintedItemStartsFromTheSameState) {
+  Scene scene = emptyScene();
+  scene.contents = QRectF(10, 10, 80, 80);
+  scene.font.setPointSize(23);
+  int calls = 0;
+  for (const bool antialiased : { false, true, false }) {
+    ScenePaintedItem item;
+    item.antialiased = antialiased;
+    item.draw = [&, antialiased](QPainter* painter) {
+      ++calls;
+      EXPECT_EQ(painter->testRenderHint(QPainter::Antialiasing), antialiased);
+      EXPECT_EQ(painter->clipBoundingRect(), scene.contents);
+      EXPECT_EQ(painter->font(), scene.font);
+      EXPECT_EQ(painter->pen(), QPen(Qt::green));
+      EXPECT_EQ(painter->brush(), QBrush());
+      EXPECT_EQ(painter->opacity(), 1.0);
+      EXPECT_TRUE(painter->transform().isIdentity());
+      painter->setPen(QPen(Qt::blue, 9.0));
+      painter->setBrush(Qt::blue);
+      painter->setFont(QFont(QStringLiteral("Courier"), 7));
+      painter->setRenderHint(QPainter::Antialiasing, !antialiased);
+      painter->setOpacity(0.5);
+      painter->translate(20, 20);
+      painter->setClipRect(QRectF(0, 0, 5, 5));
+    };
+    scene.items.emplace_back(item);
+  }
+  QImage image(SIZE, SIZE, QImage::Format_ARGB32_Premultiplied);
+  QPainter painter(&image);
+  painter.setPen(Qt::green);
+  paintScene(painter, scene);
+  EXPECT_EQ(calls, 3);
+}
+
+// Nor does it change the items of the other types.
+TEST(PaintScene, PaintedItemLeavesTheNextItemsAlone) {
+  for (const bool antialiased : { false, true }) {
+    SceneCurve curve = makeCurve(Style::Lines, { { 10, 10 }, { 50, 80 }, { 90, 20 } });
+    curve.antialiased = antialiased;
+    SceneGrid grid;
+    grid.antialiased = antialiased;
+    SceneMarker marker;
+    marker.antialiased = antialiased;
+    marker.position = { 30, 70 };
+    marker.symbol = { SceneSymbol::Style::Ellipse, { 9, 9 }, QPen(Qt::black), Qt::red };
+    for (const SceneItem& next : { SceneItem(grid), SceneItem(curve), SceneItem(marker) }) {
+      Scene scene = emptyScene();
+      scene.x_div.major = scene.y_div.major = { 20, 60 };
+      scene.items = { next };
+      const QImage alone = render(scene);
+      EXPECT_NE(alone, render(emptyScene()));
+      ScenePaintedItem item;
+      item.antialiased = !antialiased;
+      item.draw = [antialiased](QPainter* painter) {
+        painter->setPen(QPen(Qt::blue, 9.0));
+        painter->setBrush(Qt::blue);
+        painter->setRenderHint(QPainter::Antialiasing, !antialiased);
+        painter->setClipRect(QRectF(0, 0, 5, 5));
+      };
+      scene.items = { item, next };
+      EXPECT_EQ(render(scene), alone);
+    }
+  }
+}
+
+TEST(PaintScene, AntialiasingIsOffUnlessAsked) {
+  SceneCurve curve;
+  curve.series = std::make_shared<VectorSeries>(std::vector<QPointF>{ { 10, 10 }, { 90, 60 } });
+  curve.pen = QPen(Qt::black, 1.0);
+  const auto has_gray = [](const QImage& image) {
+    for (int y = 0; y < SIZE; ++y) {
+      for (int x = 0; x < SIZE; ++x) {
+        const int gray = qGray(image.pixel(x, y));
+        if (gray != 0 && gray != 255) {
+          return true;
+        }
+      }
+    }
+    return false;
+  };
+  EXPECT_FALSE(has_gray(render(curve)));
+  curve.antialiased = true;
+  EXPECT_TRUE(has_gray(render(curve)));
 }
 
 }  // namespace

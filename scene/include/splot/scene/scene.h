@@ -28,7 +28,11 @@ namespace splot {
 // What a painter reads to draw one plot canvas: plain values, taken from the plot for one frame.
 //
 // The `id` of an item is opaque and never dereferenced. It is the same in every scene as long as
-// the plot holds the same item: painters key retained geometry on it.
+// the plot holds the same item: painters key retained geometry on it. It is unique among the items
+// of the same type in one scene, and not null when a painter retains geometry. A marker and the
+// painted item of its label may share one.
+//
+// `antialiased` is what QPainter::Antialiasing is while the item is drawn.
 
 struct SceneSymbol {
   enum class Style {
@@ -66,6 +70,7 @@ struct SceneCurve {
   };
 
   const void* id = nullptr;
+  bool antialiased = false;                  ///< Not for Sticks: they never are. Their symbols are.
   QString name;                              ///< For diagnostics.
   std::shared_ptr<const SeriesData> series;  ///< May be null: nothing to draw.
   Style style = Style::Lines;
@@ -82,6 +87,7 @@ struct SceneCurve {
 
 struct SceneGrid {
   const void* id = nullptr;
+  bool antialiased = false;
   bool x_major = true;
   bool y_major = true;
   bool x_minor = false;  ///< Medium and minor ticks; needs x_major.
@@ -95,6 +101,7 @@ struct SceneMarker {
   enum class LineStyle { None, HLine, VLine, Cross };
 
   const void* id = nullptr;
+  bool antialiased = false;
   LineStyle line_style = LineStyle::None;
   QPen line_pen;
   QPointF position;  ///< In scale units.
@@ -103,12 +110,16 @@ struct SceneMarker {
 
 /// Anything that draws itself with QPainter. The functions may read the plot the scene was taken
 /// from: they are valid until it changes.
+///
+/// A painter calls draw() with its state saved before and restored after, the clip set to
+/// Scene::contents and the font to Scene::font.
 struct ScenePaintedItem {
   enum class Kind { Legend, Marker, Item };
 
   const void* id = nullptr;
+  bool antialiased = false;
   Kind kind = Kind::Item;
-  std::function<void(QPainter*)> draw;  ///< In canvas coordinates.
+  std::function<void(QPainter*)> draw;  ///< In canvas coordinates. Never empty.
   std::function<QRectF()> bounds;  ///< The rectangle draw() fills; empty when not known beforehand.
 };
 

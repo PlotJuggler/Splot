@@ -146,7 +146,15 @@ SymbolStamp::SymbolStamp(const SceneSymbol& symbol, const QColor& fallback,
                          const QPainter& painter) {
   // Room for the pen, a mitered corner and antialiasing.
   const int margin = 2 * static_cast<int>(std::ceil(std::max(1.0, symbol.pen.widthF()))) + 2;
-  const QSize half = symbol.size.expandedTo({ 0, 0 }) / 2 + QSize(margin, margin);
+  const QSize size = symbol.size.expandedTo({ 0, 0 });
+  QSize half = size / 2 + QSize(margin, margin);
+  if (symbol.style == Style::Ellipse) {
+    // Which pixels an aliased ellipse covers depends, by float rounding, on where it is drawn: the
+    // centre is where Qwt has it in its pixmap.
+    const double pen = symbol.pen.style() == Qt::NoPen ? 0.0 : std::max(1.0, symbol.pen.widthF());
+    half = { static_cast<int>(std::ceil(0.5 * (size.width() + pen))) + 1,
+             static_cast<int>(std::ceil(0.5 * (size.height() + pen))) + 1 };
+  }
   const qreal ratio = painter.device()->devicePixelRatio();
   pixmap_ = QPixmap((QSizeF(2 * half + QSize(1, 1)) * ratio).toSize());
   pixmap_.setDevicePixelRatio(ratio);
