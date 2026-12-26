@@ -202,8 +202,8 @@ class PixelSet {
 public:
   explicit PixelSet(const QRect& rect)
     : rect_(rect)
-    , bits_((static_cast<std::size_t>(rect.width()) * static_cast<std::size_t>(rect.height())) /
-                64U +
+    , bits_(static_cast<std::size_t>(std::max(0, rect.width())) *
+                static_cast<std::size_t>(std::max(0, rect.height())) / 64U +
             1U) {
   }
 
@@ -253,7 +253,11 @@ inline bool isSortedInX(const SeriesData& series) {
 inline IndexRange visibleRange(const SeriesData& series, const ScaleMap& map, double left,
                                double right) {
   const std::size_t count = series.size();
-  const bool mirrored = (map.s2() < map.s1()) != (map.p2() < map.p1());
+  if (count == 0U) {
+    return {};
+  }
+  const bool mirrored =
+      map.transform(series.sample(count - 1U).x()) < map.transform(series.sample(0).x());
   const auto first_where = [&](std::size_t low, const auto& predicate) {
     std::size_t high = count;
     while (low < high) {

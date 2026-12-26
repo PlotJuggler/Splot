@@ -36,8 +36,9 @@ Scene emptyScene() {
   return scene;
 }
 
-QImage render(const Scene& scene) {
-  QImage image(SIZE, SIZE, QImage::Format_ARGB32_Premultiplied);
+QImage render(const Scene& scene, int ratio = 1) {
+  QImage image(SIZE * ratio, SIZE * ratio, QImage::Format_ARGB32_Premultiplied);
+  image.setDevicePixelRatio(ratio);
   image.fill(Qt::red);
   QPainter painter(&image);
   paintScene(painter, scene);
@@ -61,6 +62,17 @@ QImage render(const SceneCurve& curve) {
 
 bool hasInk(const QImage& image, int x, int y) {
   return qGray(image.pixel(x, y)) < 128;
+}
+
+/// Pixels of the image, not of the canvas.
+int countInk(const QImage& image) {
+  int count = 0;
+  for (int y = 0; y < image.height(); ++y) {
+    for (int x = 0; x < image.width(); ++x) {
+      count += hasInk(image, x, y) ? 1 : 0;
+    }
+  }
+  return count;
 }
 
 /// The darkest row of a column; -1 without ink.
@@ -132,6 +144,16 @@ TEST(PaintScene, NonFiniteSampleLeavesAGap) {
 TEST(PaintScene, LineToAFarSampleKeepsItsSlope) {
   EXPECT_NEAR(inkRow(render(makeCurve(Style::Lines, { { -6e9, 50 - 1e9 }, { 50, 50 } })), 5), 42.5,
               1.5);
+}
+
+// Through the middle of the canvas.
+TEST(PaintScene, LineBetweenTwoFarSamplesKeepsItsPlace) {
+  for (const double d : { 1e9, 1e12, 1e15 }) {
+    EXPECT_NEAR(
+        inkRow(render(makeCurve(Style::Lines, { { 50 - d, 50 - d }, { 50 + d, 50 + d } })), 20), 20,
+        1.0)
+        << d;
+  }
 }
 
 TEST(PaintScene, SamplesAtTheEndOfTheDoubleRange) {
@@ -275,18 +297,19 @@ TEST(PaintScene, EveryPaintedItemStartsFromTheSameState) {
   scene.contents = QRectF(10, 10, 80, 80);
   scene.font.setPointSize(23);
   int calls = 0;
+  const QRectF clip(0, 0, 50, 60);  // of the caller
   for (const bool antialiased : { false, true, false }) {
     ScenePaintedItem item;
     item.antialiased = antialiased;
     item.draw = [&, antialiased](QPainter* painter) {
       ++calls;
       EXPECT_EQ(painter->testRenderHint(QPainter::Antialiasing), antialiased);
-      EXPECT_EQ(painter->clipBoundingRect(), scene.contents);
+      EXPECT_EQ(painter->clipBoundingRect(), scene.contents & clip);
       EXPECT_EQ(painter->font(), scene.font);
-      EXPECT_EQ(painter->pen(), QPen(Qt::green));
-      EXPECT_EQ(painter->brush(), QBrush());
-      EXPECT_EQ(painter->opacity(), 1.0);
-      EXPECT_TRUE(painter->transform().isIdentity());
+      EXPECT_EQ(painter->pen(), QPen());
+      EXPECT_EQ(painter->brush(), QBrush(Qt::NoBrush));
+      EXPECT_EQ(painter->opacity(), 0.75);
+      EXPECT_EQ(painter->transform(), QTransform::fromTranslate(3, 4));
       painter->setPen(QPen(Qt::blue, 9.0));
       painter->setBrush(Qt::blue);
       painter->setFont(QFont(QStringLiteral("Courier"), 7));
@@ -299,9 +322,15 @@ TEST(PaintScene, EveryPaintedItemStartsFromTheSameState) {
   }
   QImage image(SIZE, SIZE, QImage::Format_ARGB32_Premultiplied);
   QPainter painter(&image);
-  painter.setPen(Qt::green);
+  painter.translate(3, 4);
+  painter.setClipRect(clip);
+  painter.setPen(Qt::NoPen);
+  painter.setBrush(Qt::green);
+  painter.setOpacity(0.75);
   paintScene(painter, scene);
   EXPECT_EQ(calls, 3);
+  EXPECT_EQ(painter.pen(), QPen(Qt::NoPen));
+  EXPECT_EQ(painter.brush(), QBrush(Qt::green));
 }
 
 // Nor does it change the items of the other types.
@@ -411,6 +440,87 @@ TEST(PaintScene, SymbolShapes) {
   }
 }
 
+/// Everything that keeps a set of the pixels it has drawn on.
+std::vector<SceneCurve> curvesThatSkipPixels() {
+  const std::vector<QPointF> samples{ { 20, 20 }, { 50, 30 }, { 80, 20 } };
+  SceneCurve lines = makeCurve(Style::Lines, samples);
+  lines.dot_width = 3.0;
+  SceneCurve symbols = makeCurve(Style::None, samples);
+  symbols.symbol = { SceneSymbol::Style::Rect, { 5, 5 }, QPen(Qt::black), Qt::black };
+  SceneCurve dots = makeCurve(Style::Dots, samples);
+  dots.antialiased = false;
+  dots.pen.setWidthF(3.0);
+  return { lines, symbols, dots };
+}
+
+// A canvas one pixel wide with a frame of one pixel has contents of width -1.
+TEST(PaintScene, ContentsWithoutAreaPaintNothing) {
+  Scene scene = emptyScene();
+  scene.contents = QRectF();
+  const QImage untouched = render(scene);
+  EXPECT_EQ(untouched.pixelColor(50, 50), QColor(Qt::red));
+  for (const SceneCurve& curve : curvesThatSkipPixels()) {
+    scene.items = { curve };
+    for (const QRectF& contents : { QRectF(1, 1, -1, 98), QRectF(1, 1, 98, -1), QRectF(1, 1, 0, 98),
+                                    QRectF(0, 0, 50, 0), QRectF(60, 60, -50, -50) }) {
+      scene.contents = contents;
+      EXPECT_EQ(render(scene), untouched);
+    }
+  }
+}
+
+TEST(PaintScene, FractionalContentsPaint) {
+  for (const SceneCurve& curve : curvesThatSkipPixels()) {
+    Scene scene = emptyScene();
+    scene.contents = QRectF(0.5, 0.5, 99.2, 49.7);
+    scene.items.emplace_back(curve);
+    EXPECT_TRUE(hasInk(render(scene), 50, 30));
+  }
+}
+
+TEST(PaintScene, MarkerWithoutAPositionHasNoSymbol) {
+  const QImage blank = render(emptyScene());
+  for (const QPointF& position :
+       { QPointF(NOT_A_NUMBER, 50), QPointF(50, NOT_A_NUMBER), QPointF(NOT_A_NUMBER, NOT_A_NUMBER),
+         QPointF(INFINITE, 50), QPointF(50, -INFINITE) }) {
+    SceneMarker marker;
+    marker.position = position;
+    marker.symbol = { SceneSymbol::Style::Rect, { 300, 300 }, QPen(Qt::black), Qt::black };
+    Scene scene = emptyScene();
+    scene.items.emplace_back(marker);
+    EXPECT_EQ(render(scene), blank);
+  }
+}
+
+// The width of a cosmetic pen is in pixels of the device.
+TEST(PaintScene, DotsKeepACosmeticPen) {
+  for (const Style style : { Style::Dots, Style::Lines }) {
+    SceneCurve curve = makeCurve(style, { { 50, 50 } });
+    curve.antialiased = false;
+    curve.pen.setWidthF(4.0);
+    curve.dot_width = 4.0;
+    Scene scene = emptyScene();
+    scene.items = { curve };
+    EXPECT_EQ(countInk(render(scene, 2)), 64);
+    curve.pen.setCosmetic(true);
+    scene.items = { curve };
+    EXPECT_EQ(countInk(render(scene, 2)), 16);
+  }
+}
+
+TEST(PaintScene, DotsKeepARoundCap) {
+  SceneCurve curve = makeCurve(Style::Dots, { { 50, 50 } });
+  curve.pen.setWidthF(11.0);
+  EXPECT_TRUE(hasInk(render(curve), 45, 45));
+  curve.pen.setCapStyle(Qt::RoundCap);
+  EXPECT_TRUE(hasInk(render(curve), 50, 46));
+  EXPECT_FALSE(hasInk(render(curve), 45, 45));
+  // The dots over a line are square, whatever the line ends in.
+  curve.style = Style::Lines;
+  curve.dot_width = 11.0;
+  EXPECT_TRUE(hasInk(render(curve), 45, 45));
+}
+
 /// A zigzag on whole pixels, which no reduction changes; samples 130 to 139 are above the canvas.
 std::vector<QPointF> zigzag() {
   std::vector<QPointF> samples;
@@ -496,6 +606,33 @@ TEST(PaintScene, CustomDashesWithoutLengthAreASolidLine) {
     curve.pen.setDashPattern({ 0.0, 0.0 });
     EXPECT_EQ(render(curve), solid);
   }
+}
+
+TEST(PaintScene, SymbolsWithoutASizeAreNotDrawn) {
+  const QImage blank = render(emptyScene());
+  for (int style = 0; style <= static_cast<int>(SceneSymbol::Style::Unsupported); ++style) {
+    for (const QSize& size : { QSize(), QSize(0, 0), QSize(0, 5), QSize(5, -300) }) {
+      SceneCurve curve = makeCurve(Style::None, { { 50, 50 } });
+      curve.symbol = { static_cast<SceneSymbol::Style>(style), size, QPen(Qt::black), Qt::black };
+      EXPECT_EQ(render(curve), blank) << style;
+      SceneMarker marker;
+      marker.position = { 50, 50 };
+      marker.symbol = curve.symbol;
+      Scene scene = emptyScene();
+      scene.items.emplace_back(marker);
+      EXPECT_EQ(render(scene), blank) << style;
+    }
+  }
+}
+
+// An empty scale interval maps with a slope of 1, whichever way the canvas runs.
+TEST(PaintScene, EmptyScaleInterval) {
+  Scene scene = emptyScene();
+  scene.x_map.setScaleInterval(0, 0);
+  scene.x_map.setPaintInterval(100, 0);
+  scene.items.emplace_back(
+      makeCurve(Style::Lines, { { -100, 50 }, { 0, 50 }, { 10, 50 }, { 20, 50 }, { 30, 50 } }));
+  EXPECT_TRUE(hasInk(render(scene), 50, 50));
 }
 
 }  // namespace

@@ -142,11 +142,12 @@ SymbolStamp::SymbolStamp(const SceneSymbol& symbol, const QColor& fallback,
              static_cast<int>(std::ceil(0.5 * (size.height() + pen))) + 1 };
   }
   const qreal ratio = painter.device()->devicePixelRatio();
-  pixmap_ = QPixmap((QSizeF(2 * half + QSize(1, 1)) * ratio).toSize());
-  pixmap_.setDevicePixelRatio(ratio);
-  pixmap_.fill(Qt::transparent);
+  image_ = QImage((QSizeF(2 * half + QSize(1, 1)) * ratio).toSize(),
+                  QImage::Format_ARGB32_Premultiplied);
+  image_.setDevicePixelRatio(ratio);
+  image_.fill(Qt::transparent);
   origin_ = QPointF(half.width(), half.height());
-  QPainter stamp(&pixmap_);
+  QPainter stamp(&image_);
   stamp.setRenderHints(painter.renderHints());
   stamp.translate(origin_);
   drawShape(stamp, symbol, fallback);

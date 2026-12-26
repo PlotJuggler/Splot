@@ -47,6 +47,11 @@ bool isDashed(const QPen& pen) {
   return pen.style() != Qt::SolidLine && pen.style() != Qt::NoPen;
 }
 
+/// `symbol` has something to draw.
+bool isDrawn(const SceneSymbol& symbol) {
+  return symbol.style != SceneSymbol::Style::None && !symbol.size.isEmpty();
+}
+
 /// `rect` and what a line of `pen` just outside of it can reach.
 QRectF strokeBounds(const QRectF& rect, const QPen& pen) {
   const double width = effectiveWidth(pen);
@@ -286,7 +291,10 @@ public:
         case SceneCurve::Style::Lines:
           drawPath(false);
           if (curve_.dot_width > 0.0) {
-            drawDots(curve_.dot_width, false);
+            QPen square = pen_;
+            square.setWidthF(curve_.dot_width);
+            square.setCapStyle(Qt::SquareCap);
+            drawDots(square, false);
           }
           break;
         case SceneCurve::Style::Steps:
@@ -297,14 +305,14 @@ public:
           break;
         case SceneCurve::Style::Dots:
           // Aliased dots of an opaque colour are rounded first: Qwt filters them as symbols.
-          drawDots(pen_.widthF(), curve_.antialiased || pen_.color().alpha() != 255);
+          drawDots(pen_, curve_.antialiased || pen_.color().alpha() != 255);
           break;
         case SceneCurve::Style::None:
         case SceneCurve::Style::Unsupported:
           break;
       }
     }
-    if (curve_.symbol.style != SceneSymbol::Style::None) {
+    if (isDrawn(curve_.symbol)) {
       painter_.setRenderHint(QPainter::Antialiasing, curve_.antialiased);  // sticks turn it off
       const SymbolStamp stamp(curve_.symbol, pen_.color(), painter_);
       forEachPixel(false, [&](const QPointF& pixel) { stamp.draw(painter_, pixel); });
@@ -348,9 +356,8 @@ private:
         [] {});
   }
 
-  /// A square cap: a round one costs arc geometry per dot, a flat one draws nothing.
-  void drawDots(double width, bool test_before_rounding) {
-    painter_.setPen(QPen(pen_.color(), width, Qt::SolidLine, Qt::SquareCap));
+  void drawDots(const QPen& pen, bool test_before_rounding) {
+    painter_.setPen(pen);
     DotBatch dots(painter_);
     forEachPixel(test_before_rounding, [&](const QPointF& pixel) { dots.add(pixel); });
     dots.flush();
@@ -551,14 +558,16 @@ void paintItem(QPainter& painter, const Scene& scene, const SceneMarker& marker)
     drawAcross(painter, scene.contents, Qt::Vertical, position.x(), reach);
   }
   const SceneSymbol& symbol = marker.symbol;
-  if (symbol.style == SceneSymbol::Style::None) {
+  if (!isDrawn(symbol)) {
     return;
   }
   if (symbol.style == SceneSymbol::Style::Unsupported) {
     warnOnce("symbol style (drawn as a square)");
   }
   const QSizeF size = symbol.size;
-  if (scene.contents.adjusted(-size.width(), -size.height(), size.width(), size.height())
+  // QRectF::contains() is true for NaN.
+  if (isFinite(position) &&
+      scene.contents.adjusted(-size.width(), -size.height(), size.width(), size.height())
           .contains(position)) {
     SymbolStamp(symbol, marker.line_pen.color(), painter).draw(painter, roundToPixel(position));
   }
@@ -566,12 +575,17 @@ void paintItem(QPainter& painter, const Scene& scene, const SceneMarker& marker)
 
 void paintItem(QPainter& painter, const Scene& scene, const ScenePaintedItem& item) {
   painter.setFont(scene.font);
+  painter.setPen(QPen());
+  painter.setBrush(Qt::NoBrush);
   item.draw(&painter);
 }
 
 }  // namespace
 
 void paintScene(QPainter& painter, const Scene& scene) {
+  if (!scene.contents.isValid()) {  // a canvas smaller than its frame
+    return;
+  }
   painter.save();
   painter.setClipRect(scene.contents, Qt::IntersectClip);
   painter.fillRect(scene.contents, scene.background);

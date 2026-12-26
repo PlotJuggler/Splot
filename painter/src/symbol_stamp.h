@@ -2,15 +2,15 @@
 #pragma once
 
 #include <QColor>
+#include <QImage>
 #include <QPainter>
-#include <QPixmap>
 #include <QPointF>
 
 #include "splot/scene/scene.h"
 
 namespace splot {
 
-/// A symbol drawn once, to be copied to every sample.
+/// A symbol drawn once, to be copied to every sample. Not a QPixmap: that needs the GUI thread.
 class SymbolStamp {
 public:
   /// `fallback` colours an Unsupported symbol that has neither brush nor pen. Render hints and
@@ -19,11 +19,11 @@ public:
 
   /// Centred on a whole pixel.
   void draw(QPainter& painter, const QPointF& pixel) const {
-    painter.drawPixmap(pixel - origin_, pixmap_);
+    painter.drawImage(pixel - origin_, image_);
   }
 
 private:
-  QPixmap pixmap_;
+  QImage image_;
   QPointF origin_;
 };
 

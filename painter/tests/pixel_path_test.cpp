@@ -132,6 +132,12 @@ TEST(PixelSet, TakesEachPixelOnce) {
   }
 }
 
+TEST(PixelSet, EmptyRectangleTakesNothing) {
+  for (const QRect& rect : { QRect(1, 1, -1, 98), QRect(1, 1, 98, -1), QRect(1, 1, 0, 0) }) {
+    EXPECT_FALSE(PixelSet(rect).insert({ 1, 1 }));
+  }
+}
+
 TEST(IsSortedInX, AcceptsEqualValuesOnly) {
   EXPECT_TRUE(isSortedInX(VectorSeries({})));
   EXPECT_TRUE(isSortedInX(VectorSeries({ { 1, 0 }, { 1, NOT_A_NUMBER }, { 2, 0 } })));
@@ -160,6 +166,9 @@ TEST(VisibleRange, KeepsOneSampleBeyondEachBorder) {
   EXPECT_EQ(range(20.2, 20.8), Range(20, 22)) << "a view between two samples";
   EXPECT_EQ(range(200, 300), Range(99, 100));
   EXPECT_EQ(range(-300, -200), Range(0, 1));
+  map.setPaintInterval(100, 0);
+  EXPECT_EQ(range(0, 0), Range(0, 2)) << "an empty interval maps with a slope of 1";
+  EXPECT_EQ(range(150, 150), Range(49, 100));
   const VectorSeries empty(Points{});
   EXPECT_EQ(visibleRange(empty, map, 0, 100).end, 0U);
 }

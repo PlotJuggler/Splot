@@ -28,11 +28,12 @@ namespace splot {
 // What a painter reads to draw one plot canvas: plain values, taken from the plot for one frame.
 //
 // The `id` of an item is opaque and never dereferenced. It is the same in every scene as long as
-// the plot holds the same item: painters key retained geometry on it. It is unique among the items
-// of the same type in one scene, and not null when a painter retains geometry. A marker and the
-// painted item of its label may share one.
+// the plot holds the same item: painters key retained geometry on it, so it must not be null when a
+// painter retains geometry. An id that is not null is unique among ALL items of one scene, whatever
+// their types.
 //
-// `antialiased` is what QPainter::Antialiasing is while the item is drawn.
+// `antialiased` is what QPainter::Antialiasing is while the item is drawn. Never antialiased, also
+// when it is set: the lines of Sticks, and the symbols Rect, Cross, HLine and VLine.
 
 struct SceneSymbol {
   enum class Style {
@@ -54,7 +55,7 @@ struct SceneSymbol {
   };
 
   Style style = Style::None;
-  QSize size;
+  QSize size;  ///< Nothing is drawn unless both sides are positive.
   QPen pen = QPen(Qt::NoPen);
   QBrush brush;
 };
@@ -70,7 +71,7 @@ struct SceneCurve {
   };
 
   const void* id = nullptr;
-  bool antialiased = false;                  ///< Not for Sticks: they never are. Their symbols are.
+  bool antialiased = false;                  ///< Of the curve and of its symbols.
   QString name;                              ///< For diagnostics.
   std::shared_ptr<const SeriesData> series;  ///< May be null: nothing to draw.
   Style style = Style::Lines;
@@ -111,8 +112,12 @@ struct SceneMarker {
 /// Anything that draws itself with QPainter. The functions may read the plot the scene was taken
 /// from: they are valid until it changes.
 ///
-/// A painter calls draw() with its state saved before and restored after, the clip set to
-/// Scene::contents and the font to Scene::font.
+/// A painter calls draw() with its state saved before and restored after, and with
+/// - the clip: Scene::contents, inside the clip that the caller had set;
+/// - the font: Scene::font;
+/// - the pen: QPen(), black and one pixel wide, and no brush;
+/// - QPainter::Antialiasing: `antialiased`;
+/// - the opacity and the transformation: as the caller left them.
 struct ScenePaintedItem {
   enum class Kind { Legend, Marker, Item };
 
