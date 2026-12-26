@@ -205,6 +205,19 @@ TEST_F(ZoomerTest, StackAndBase) {
   EXPECT_EQ(zoomer.zoomStack().size(), 1);
 }
 
+TEST_F(ZoomerTest, ASlotMayResetTheBaseBeforeAnotherReadsTheRectangle) {
+  drag(QPoint(20, 20), QPoint(60, 70));
+  const QRectF base = zoomer.zoomStack().first();
+  QRectF seen;
+  QObject::connect(&zoomer, &Zoomer::zoomed, [this](const QRectF&) {
+    view.show(1000.0, 2000.0, 0.0, 100.0);
+    zoomer.setZoomBase(false);  // replaces the stack the signal was emitted from
+  });
+  QObject::connect(&zoomer, &Zoomer::zoomed, [&seen](const QRectF& rect) { seen = rect; });
+  zoomer.zoom(0);
+  EXPECT_EQ(seen, base);
+}
+
 TEST_F(ZoomerTest, SmallSelections) {
   drag({ 50, 50 }, { 50, 50 });
   EXPECT_TRUE(zoomed.empty()) << "a click";

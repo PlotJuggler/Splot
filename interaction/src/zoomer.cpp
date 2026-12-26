@@ -131,8 +131,9 @@ void Zoomer::zoom(int offset) {
     return;
   }
   index_ = target;
+  const QRectF rect = stack_[index_];  // a slot may replace the stack
   rescale();
-  emit zoomed(stack_[index_]);
+  emit zoomed(rect);
 }
 
 bool Zoomer::mouseMatch(MousePatternCode code, const QMouseEvent* event) const {

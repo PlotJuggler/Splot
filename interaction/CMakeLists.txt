@@ -26,7 +26,7 @@ target_include_directories(splot_interaction PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/
 target_link_libraries(splot_interaction PUBLIC splot_layout Qt6::Widgets PRIVATE splot_warnings)
 set_target_properties(splot_interaction PROPERTIES CXX_STANDARD 17 AUTOMOC ON)
 
-if(NOT SPLOT_BUILD_TESTS)
+if(NOT SPLOT_BUILD_TESTS OR EMSCRIPTEN)  # the root builds no tests for the browser either
     return()
 endif()
 
