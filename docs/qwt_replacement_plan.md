@@ -112,6 +112,8 @@ Risk retired: PJ4's GPU canvas can live without Qwt. This step is done in PJ4.
   fills the snapshot from the Qwt objects, so nothing else changes yet.
 - Done when no Qwt header is included by `PlotRhiCanvas`, `PlotRhiGeometry` or `PlotRhiTextAtlas`,
   `plot_rhi_render_test` is green on every backend and in the browser, and `plot_canvas_benchmark` shows no loss.
+- **Done in PJ4 pull request 1891 (not merged): 443 plotting tests and 159 GPU tests pass on Linux, and
+  `plot_canvas_benchmark` shows no loss in 7 cases. The browser is checked by that pull request's CI.**
 
 ### M3. A QPainter painter on the same scene
 
@@ -121,6 +123,8 @@ Risk retired: two definitions of how a curve is drawn become one.
   without integer overflow, grid, markers, custom items.
 - Done when it matches Qwt's QPainter output within the render test's thresholds, and it replaces Qwt's item painting
   on PJ4's raster path.
+- **Splot half done (`painter/`): lines, grid and ellipse markers are bit-identical to Qwt's raster canvas; steps, sticks,
+  dense dots and dashes differ within the bounds that `qwt_painter_differential_test.cpp` states.**
 
 ### M4. Interaction without Qwt base classes
 
@@ -129,6 +133,7 @@ Risk retired: event and rubber-band behaviour.
 - Zoom, pan and wheel as Splot classes over Qt events and the Splot scale maps, with the cases ported from
   `pj4-parity`. PJ4's `PlotZoomer`, `PlotPanner` and `PlotMagnifier` keep their policy and lose their Qwt base.
 - Done when PJ4's clamp, zoom and keep-ratio tests pass with unchanged expectations.
+- **Splot half done (`interaction/`): 1,000 random event sequences against Qwt with zero differences.**
 
 ### M5. The plot widget, behind a switch
 
@@ -189,3 +194,5 @@ The owner set the goal (PJ4 without Qwt) and the licence (Apache-2.0) and left t
 4. **PJ4 code that moves into Splot** (`PlotRhi*`, `PlotSampleReducer`, `PlotScaleDraw`,
    `pj_widgets/src/TimeFormat.cpp`) changes from MPL-2.0 to Apache-2.0 by the owner's decision. Each file's pull
    requests are checked for other contributors before it moves.
+5. **PlotJuggler pins `3rdparty/splot` to a commit of the branch `qwt-parity`.** That branch is append-only (no rebase,
+   no force-push) and is merged to `main` without squash, so every pinned commit stays reachable.
