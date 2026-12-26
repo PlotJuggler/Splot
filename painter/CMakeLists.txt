@@ -75,3 +75,8 @@ target_link_libraries(test_painter_qwt_differential
     PRIVATE splot_painter qwt_reference_items GTest::gtest splot_warnings)
 set_target_properties(test_painter_qwt_differential PROPERTIES CXX_STANDARD 17)
 gtest_discover_tests(test_painter_qwt_differential TEST_PREFIX "painter.")
+
+# Prints paint times; run by hand, not by ctest.
+add_executable(bench_painter tests/paint_benchmark.cpp)
+target_link_libraries(bench_painter PRIVATE splot_painter qwt_reference_items splot_warnings)
+set_target_properties(bench_painter PROPERTIES CXX_STANDARD 17)
