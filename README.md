@@ -69,7 +69,7 @@ Splot uses [Sokol](https://github.com/floooh/sokol) as the graphics abstraction 
 
 ## License
 
-[To be determined]
+Apache-2.0, see [LICENSE](LICENSE).
 
 ## Contributing
 
