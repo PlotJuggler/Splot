@@ -160,7 +160,7 @@ protected:
 TEST_F(ZoomerTest, DragZoomsToTheRectangle) {
   press({ 20, 30 });
   move({ 60, 80 });
-  EXPECT_EQ(overlays(), 1);
+  EXPECT_EQ(overlays(), 2) << "the rubber band and the tracker";
   EXPECT_EQ(view.replots, 0);
   release({ 60, 80 });
   expectRect(20, 60, 20, 70);
@@ -286,7 +286,7 @@ TEST_F(ZoomerTest, LeaveAndFocusLossKeepTheSelection) {
   press({ 20, 30 });
   move({ 60, 80 });
   interrupt();
-  EXPECT_EQ(overlays(), 1);
+  EXPECT_EQ(overlays(), 1) << "the rubber band; the tracker needs the cursor";
   release({ 60, 80 });
   expectRect(20, 60, 20, 70);
 }
@@ -320,6 +320,105 @@ TEST_F(ZoomerTest, FollowsAReplacedCanvas) {
   zoomer.setEnabled(true);
   drag({ 20, 30 }, { 60, 80 });
   expectRect(20, 60, 20, 70);
+}
+
+class TrackerTest : public InteractionTest {
+protected:
+  class OpenZoomer : public Zoomer {
+  public:
+    using Zoomer::trackerRect;
+    using Zoomer::trackerText;
+    using Zoomer::Zoomer;
+  };
+
+  /// Two units per pixel in X, one in Y; the canvas has room for the text on every side.
+  TrackerTest() {
+    view.canvas()->resize(500, 400);
+    view.show(0, 1000, 0, 400);
+  }
+  const QWidget* tracker() const {
+    return view.canvas()->findChild<QWidget*>(QStringLiteral("splotTracker"));
+  }
+
+  OpenZoomer& zoomer = *new OpenZoomer(&view);
+};
+
+TEST_F(TrackerTest, TextFollowsTheCursorOutsideTheRubberBand) {
+  EXPECT_TRUE(zoomer.isTrackerEnabled());
+  move({ 200, 200 });
+  EXPECT_EQ(tracker(), nullptr) << "no selection";
+  press({ 200, 200 });
+  ASSERT_NE(tracker(), nullptr);
+  EXPECT_EQ(zoomer.trackerText(), "400.0000, 200.0000");
+  EXPECT_EQ(zoomer.trackerRect().bottomLeft(), QPoint(205, 194)) << "above, to the right";
+
+  move({ 250, 230 });
+  EXPECT_EQ(zoomer.trackerText(), "500.0000, 170.0000");
+  EXPECT_EQ(zoomer.trackerRect().topLeft(), QPoint(255, 235));
+  move({ 170, 230 });
+  EXPECT_EQ(zoomer.trackerRect().topRight(), QPoint(164, 235));
+  move({ 170, 150 });
+  EXPECT_EQ(zoomer.trackerRect().bottomRight(), QPoint(164, 144));
+  move({ 250, 150 });
+  EXPECT_EQ(zoomer.trackerRect().bottomLeft(), QPoint(255, 144));
+
+  release({ 250, 150 });
+  EXPECT_EQ(tracker(), nullptr);
+  EXPECT_TRUE(zoomer.trackerRect().isEmpty());
+}
+
+TEST_F(TrackerTest, TextStaysInTheCanvas) {
+  press({ 200, 200 });
+  move({ 499, 399 });
+  EXPECT_EQ(zoomer.trackerRect().bottomRight(), QPoint(494, 394));
+  move({ 0, 0 });
+  EXPECT_EQ(zoomer.trackerRect().topLeft(), QPoint(5, 5));
+  move({ 500, 100 });
+  EXPECT_EQ(tracker(), nullptr) << "the cursor is outside";
+  move({ 300, 100 });
+  EXPECT_NE(tracker(), nullptr);
+  view.canvas()->resize(20, 10);
+  EXPECT_EQ(zoomer.trackerRect().topLeft(), QPoint(5, 5)) << "too small: the text begins inside";
+}
+
+TEST_F(TrackerTest, SwitchedOff) {
+  press({ 200, 200 });
+  zoomer.setTrackerPen(Qt::NoPen);
+  EXPECT_EQ(tracker(), nullptr);
+  zoomer.setTrackerPen(QPen(Qt::red));
+  EXPECT_NE(tracker(), nullptr);
+  zoomer.setTrackerEnabled(false);
+  EXPECT_EQ(tracker(), nullptr);
+  zoomer.setTrackerEnabled(true);
+  EXPECT_NE(tracker(), nullptr);
+  key(Qt::Key_Escape);
+  EXPECT_EQ(tracker(), nullptr);
+}
+
+TEST_F(TrackerTest, PaintsWithItsPenAndTheRangesOfNow) {
+  const auto red_box = [this]() {
+    const QImage image = view.canvas()->grab().toImage();
+    QRect box;
+    for (int y = 0; y < image.height(); ++y) {
+      for (int x = 0; x < image.width(); ++x) {
+        const QColor color = image.pixelColor(x, y);
+        if (color.red() > color.green() + 60) {
+          box |= QRect(x, y, 1, 1);
+        }
+      }
+    }
+    return box;
+  };
+  zoomer.setTrackerPen(QPen(Qt::red));
+  press({ 200, 200 });
+  move({ 250, 230 });
+  const QRect before = red_box();
+  EXPECT_FALSE(before.isEmpty());
+  EXPECT_TRUE(zoomer.trackerRect().contains(before));
+  view.show(1e6, 2e6, 0, 400);  // A longer text, without a mouse move.
+  const QRect after = red_box();
+  EXPECT_GT(after.width(), before.width());
+  EXPECT_TRUE(zoomer.trackerRect().contains(after));
 }
 
 class PannerTest : public InteractionTest {

@@ -7,6 +7,7 @@
 #include <QPolygon>
 #include <QRectF>
 #include <QSizeF>
+#include <QString>
 
 #include <array>
 
@@ -51,6 +52,15 @@ public:
   void setRubberBand(RubberBand band);
   void setRubberBandPen(const QPen& pen);
 
+  /// The tracker is the cursor position in plot coordinates, "x, y", written next to the cursor in
+  /// the font of the canvas while a selection is drawn. On by default.
+  void setTrackerEnabled(bool on);
+  [[nodiscard]] bool isTrackerEnabled() const {
+    return tracker_enabled_;
+  }
+  /// The colour of the text; Qt::NoPen hides it.
+  void setTrackerPen(const QPen& pen);
+
   /// Clears the stack; the current ranges become its base. `do_replot` replots before, for a view
   /// with pending ranges.
   void setZoomBase(bool do_replot = true);
@@ -79,6 +89,10 @@ protected:
   [[nodiscard]] QRectF scaleRect() const;
   [[nodiscard]] QRectF invTransform(const QRect& rect) const;
 
+  /// The text of the tracker, and its place in the canvas: empty while there is nothing to show.
+  [[nodiscard]] QString trackerText() const;
+  [[nodiscard]] QRect trackerRect() const;
+
   /// Checks a finished selection, whose first and last point are opposite corners, and may change
   /// it. The default rejects less than 2 x 2 pixels and grows the others to 11 x 11.
   virtual bool accept(QPolygon& selection) const;
@@ -96,6 +110,8 @@ protected:
   void widgetKeyPressEvent(QKeyEvent* event) override;
 
 private:
+  class TrackerOverlay;
+
   struct MousePattern {
     Qt::MouseButton button = Qt::NoButton;
     Qt::KeyboardModifiers modifiers;
@@ -107,6 +123,8 @@ private:
   void finish(bool ok);
   void rescale();
   void updateRubberBand();
+  void updateTracker();
+  void updateOverlays();
 
   std::array<MousePattern, MousePatternCount> patterns_;
   RubberBand rubber_band_ = RectRubberBand;
@@ -119,6 +137,11 @@ private:
   QPolygon points_;       ///< Its first and its current corner.
   bool canvas_tracking_ = false;  ///< Mouse tracking of the canvas before the selection.
   QPointer<RubberBandOverlay> overlay_;
+
+  bool tracker_enabled_ = true;
+  QPen tracker_pen_;
+  QPoint tracker_pos_;  ///< In the canvas; negative while the cursor is outside or unknown.
+  QPointer<TrackerOverlay> tracker_;
 };
 
 }  // namespace splot

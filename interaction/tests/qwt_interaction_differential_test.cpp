@@ -11,6 +11,7 @@
 #include <qwt_plot_zoomer.h>
 #include <qwt_scale_div.h>
 #include <qwt_scale_map.h>
+#include <qwt_text.h>
 
 #include <QApplication>
 #include <QCursor>
@@ -26,6 +27,7 @@
 #include <iomanip>
 #include <iostream>
 #include <memory>
+#include <set>
 #include <sstream>
 #include <string>
 #include <vector>
@@ -89,9 +91,14 @@ class QwtZoomer : public QwtPlotZoomer {
 public:
   explicit QwtZoomer(PlotView* view) : QwtPlotZoomer(view->canvas(), false) {
   }
-  // Splot has no tracker. It takes no part in the zoom.
   void trackerOff() {
     setTrackerMode(AlwaysOff);
+  }
+  QString currentTrackerText() const {
+    return trackerText(trackerPosition()).text();
+  }
+  QRect currentTrackerRect() const {
+    return trackerRect(trackerFont());
   }
   void zoomOut() {  // An override of zoom(QRectF) hides zoom(int).
     zoom(0);
@@ -113,6 +120,13 @@ class SplotZoomer : public Zoomer {
 public:
   using Zoomer::Zoomer;
   void trackerOff() {
+    setTrackerEnabled(false);
+  }
+  QString currentTrackerText() const {
+    return trackerText();
+  }
+  QRect currentTrackerRect() const {
+    return trackerRect();
   }
   void zoomOut() {
     zoom(0);
@@ -148,6 +162,7 @@ template <typename Base>
 class JugglerZoomer : public Base {
 public:
   JugglerZoomer(PlotView* view, Log* log) : Base(view), view_(view), log_(log) {
+    this->trackerOff();
   }
   void keepAspectRatio(bool keep) {
     keep_ratio_ = keep;
@@ -382,7 +397,9 @@ struct Frame {
   int index = 0;
   bool tracking = false;
   int overlays = 0;  ///< Visible: the rubber band and the moving pictures.
-  Log log;           ///< Signals and hook calls of this step, with arguments.
+  std::string tracker_text;
+  QRect tracker;  ///< Empty when no tracker shows.
+  Log log;        ///< Signals and hook calls of this step, with arguments.
 };
 
 bool sameBits(double a, double b) {
@@ -400,14 +417,17 @@ bool sameRanges(const Frame& a, const Frame& b) {
 
 bool operator==(const Frame& a, const Frame& b) {
   return sameRanges(a, b) && a.index == b.index && a.tracking == b.tracking &&
-         a.overlays == b.overlays && a.log == b.log && a.stack.size() == b.stack.size() &&
+         a.overlays == b.overlays && a.tracker_text == b.tracker_text && a.tracker == b.tracker &&
+         a.log == b.log && a.stack.size() == b.stack.size() &&
          std::equal(a.stack.begin(), a.stack.end(), b.stack.begin(), sameRect);
 }
 
 std::ostream& operator<<(std::ostream& out, const Frame& frame) {
   out << std::setprecision(17) << "x [" << frame.range[0] << ", " << frame.range[1] << "] y ["
       << frame.range[2] << ", " << frame.range[3] << "] index " << frame.index << " of "
-      << frame.stack.size() << " tracking " << frame.tracking << " overlays " << frame.overlays;
+      << frame.stack.size() << " tracking " << frame.tracking << " overlays " << frame.overlays
+      << " tracker '" << frame.tracker_text << "' " << frame.tracker.x() << ',' << frame.tracker.y()
+      << ' ' << frame.tracker.width() << 'x' << frame.tracker.height();
   for (const QRectF& rect : frame.stack) {
     out << "\n      stack " << text(rect);
   }
@@ -452,7 +472,6 @@ public:
     panner1_ = new typename ToolSet::Pan(&view_, &log_);
     panner2_ = new typename ToolSet::Pan(&view_, &log_);
     zoomer_ = new Zoom(&view_, &log_);
-    zoomer_->trackerOff();
     zoomer_->keepAspectRatio(script.keep_ratio);
     zoomer_->setRubberBandPen(QPen(Qt::blue, 1, Qt::DotLine));
     zoomer_->setMousePattern(Zoom::MouseSelect1, Qt::LeftButton, Qt::NoModifier);
@@ -589,7 +608,15 @@ public:
     result.tracking = plot_.canvas()->hasMouseTracking();
     for (const QObject* child : plot_.canvas()->children()) {
       const auto* widget = qobject_cast<const QWidget*>(child);
-      result.overlays += widget != nullptr && widget->isVisible() ? 1 : 0;
+      if (widget == nullptr || !widget->isVisible()) {
+        continue;
+      }
+      if (child->objectName() != "PickerTracker" && child->objectName() != "splotTracker") {
+        ++result.overlays;
+      } else if (const QRect rect = zoomer_->currentTrackerRect(); !rect.isEmpty()) {
+        result.tracker = rect;
+        result.tracker_text = zoomer_->currentTrackerText().toStdString();
+      }
     }
     result.log = log_;
     return result;
@@ -866,6 +893,7 @@ struct Coverage {
   int zoomed = 0;
   int range_changes = 0;
   int bands_or_pictures = 0;
+  int trackers = 0;
   std::size_t deepest_stack = 0;
 
   void add(const Comparison& comparison) {
@@ -877,6 +905,7 @@ struct Coverage {
       }
       range_changes += sameRanges(frame, comparison.qwt[i - 1]) ? 0 : 1;
       bands_or_pictures += frame.overlays > 0 ? 1 : 0;
+      trackers += frame.tracker.isEmpty() ? 0 : 1;
       deepest_stack = std::max(deepest_stack, std::size_t(frame.stack.size()));
     }
   }
@@ -885,8 +914,8 @@ struct Coverage {
 std::ostream& operator<<(std::ostream& out, const Coverage& coverage) {
   return out << coverage.steps << " steps, " << coverage.range_changes << " changed a range, "
              << coverage.zoomed << " zoomed signals, " << coverage.bands_or_pictures
-             << " steps with a rubber band or a moving picture, zoom stack up to "
-             << coverage.deepest_stack;
+             << " steps with a rubber band or a moving picture, " << coverage.trackers
+             << " with a tracker, zoom stack up to " << coverage.deepest_stack;
 }
 
 void expectEqual(const Script& script, bool juggler) {
@@ -913,6 +942,11 @@ void playRandom(bool juggler, std::uint64_t seed) {
   EXPECT_GT(coverage.zoomed, SEQUENCES / 2);
   EXPECT_GT(coverage.range_changes, SEQUENCES);
   EXPECT_GT(coverage.bands_or_pictures, SEQUENCES);
+  if (juggler) {
+    EXPECT_EQ(coverage.trackers, 0);
+  } else {
+    EXPECT_GT(coverage.trackers, SEQUENCES);
+  }
 }
 
 /// A drag from `start` over `middle` to `end`.
@@ -947,18 +981,17 @@ TEST(QwtInteraction, ZoomPanAndWheel) {
   expectEqual(script, false);
 }
 
-TEST(QwtInteraction, PicturesDuringTheGestures) {
-  const Script script = scriptOf({
-      drag(Qt::LeftButton, Qt::NoModifier, { 100, 100 }, { 200, 150 }, { 300, 250 }),
-      drag(Qt::LeftButton, Qt::ControlModifier, { 100, 100 }, { 200, 150 }, { 30, 180 }),
-  });
-  Side<QwtJuggler> qwt(script);
+/// Plays the script to both and compares the pixels of the canvas after every step, which must have
+/// changed in the steps of `visible`.
+template <typename QwtTools, typename SplotTools>
+void comparePictures(const Script& script, const std::set<std::size_t>& visible) {
+  Side<QwtTools> qwt(script);
   std::vector<QImage> expected;
   for (const Step& step : script.steps) {
     qwt.play(step);
     expected.push_back(qwt.picture());
   }
-  Side<SplotJuggler> splot(script);
+  Side<SplotTools> splot(script);
   for (std::size_t i = 0; i < script.steps.size(); ++i) {
     splot.play(script.steps[i]);
     const QImage actual = splot.picture();
@@ -970,11 +1003,33 @@ TEST(QwtInteraction, PicturesDuringTheGestures) {
       }
     }
     EXPECT_EQ(different, 0) << "pixels, after step " << i << ": " << script.steps[i];
-    // The gesture shows: a rubber band, or a moved picture.
-    if (i == 1 || i == 2 || i == 5 || i == 6) {
+    if (visible.count(i) != 0) {
       EXPECT_NE(actual, expected[i - 1]) << i;
     }
   }
+}
+
+TEST(QwtInteraction, PicturesDuringTheGestures) {
+  // The gesture shows: a rubber band, or a moved picture.
+  comparePictures<QwtJuggler, SplotJuggler>(
+      scriptOf({
+          drag(Qt::LeftButton, Qt::NoModifier, { 100, 100 }, { 200, 150 }, { 300, 250 }),
+          drag(Qt::LeftButton, Qt::ControlModifier, { 100, 100 }, { 200, 150 }, { 30, 180 }),
+      }),
+      { 1, 2, 5, 6 });
+}
+
+TEST(QwtInteraction, PicturesWithTheTracker) {
+  comparePictures<QwtPlain, SplotPlain>(
+      scriptOf({
+          { mouse(Step::MOVE, { 300, 200 }) },
+          { mouse(Step::PRESS, { 300, 200 }, Qt::LeftButton) },
+          { mouse(Step::MOVE, { 400, 300 }), mouse(Step::MOVE, { 200, 300 }) },
+          { mouse(Step::MOVE, { 200, 100 }), mouse(Step::MOVE, { 400, 100 }) },
+          { mouse(Step::MOVE, { 3, 3 }), mouse(Step::MOVE, { 560, 420 }) },
+          { mouse(Step::RELEASE, { 560, 420 }, Qt::LeftButton) },
+      }),
+      { 1, 2, 3, 4, 5, 6, 7, 8 });
 }
 
 /// Accepted difference 2 below: one release ends a zoom and a pan, and the two libraries do them in

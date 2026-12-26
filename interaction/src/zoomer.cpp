@@ -2,6 +2,7 @@
 #include "splot/interaction/zoomer.h"
 
 #include <QCursor>
+#include <QFontMetricsF>
 #include <QKeyEvent>
 #include <QMouseEvent>
 #include <QPainter>
@@ -10,6 +11,7 @@
 #include <QWidget>
 
 #include <algorithm>
+#include <cmath>
 #include <utility>
 
 namespace splot {
@@ -19,6 +21,8 @@ constexpr int MIN_SELECTION = 2;     // Pixels: less is a click.
 constexpr int GROWN_SELECTION = 11;  // Pixels.
 constexpr double MAX_ZOOM = 10e4;    // Zoom base / smallest view.
 constexpr int AUTO_REPEAT_STEP = 5;  // Pixels per arrow key while it is held.
+constexpr int TRACKER_MARGIN = 5;    // Pixels from the text to the cursor and to the canvas edges.
+constexpr QPoint NOWHERE(-1, -1);
 
 QRect selectionRect(const QPolygon& points) {
   return QRect(points.first(), points.last()).normalized();
@@ -72,7 +76,39 @@ private:
   QPen pen_;
 };
 
-Zoomer::Zoomer(PlotView* view) : CanvasTool(view), stack_{ scaleRect() } {
+/// Asks the zoomer when it paints: the ranges below the cursor may have changed since the last
+/// move.
+class Zoomer::TrackerOverlay : public QWidget {
+public:
+  explicit TrackerOverlay(const Zoomer* zoomer) : QWidget(zoomer->canvas()), zoomer_(zoomer) {
+    setObjectName(QStringLiteral("splotTracker"));
+    setAttribute(Qt::WA_TransparentForMouseEvents);
+    setAttribute(Qt::WA_NoSystemBackground);
+  }
+
+  void refresh() {
+    resize(parentWidget()->size());
+    const QRect rect = zoomer_->trackerRect();
+    update(painted_.united(rect));
+    painted_ = rect;
+  }
+
+protected:
+  void paintEvent(QPaintEvent* /*event*/) override {
+    const QRect rect = zoomer_->trackerRect();
+    painted_ = painted_.united(rect);
+    QPainter painter(this);
+    painter.setClipRect(rect.intersected(parentWidget()->contentsRect()));
+    painter.setPen(zoomer_->tracker_pen_);
+    painter.drawText(rect, Qt::AlignCenter, zoomer_->trackerText());
+  }
+
+private:
+  const Zoomer* zoomer_;
+  QRect painted_;
+};
+
+Zoomer::Zoomer(PlotView* view) : CanvasTool(view), stack_{ scaleRect() }, tracker_pos_(NOWHERE) {
   patterns_[MouseSelect1] = { Qt::LeftButton, Qt::NoModifier };
   patterns_[MouseSelect2] = { Qt::RightButton, Qt::NoModifier };
   patterns_[MouseSelect3] = { Qt::MiddleButton, Qt::NoModifier };
@@ -82,6 +118,7 @@ Zoomer::Zoomer(PlotView* view) : CanvasTool(view), stack_{ scaleRect() } {
 
 Zoomer::~Zoomer() {
   delete overlay_;
+  delete tracker_;
 }
 
 void Zoomer::setMousePattern(MousePatternCode code, Qt::MouseButton button,
@@ -98,6 +135,16 @@ void Zoomer::setRubberBandPen(const QPen& pen) {
     pen_ = pen;
     updateRubberBand();
   }
+}
+
+void Zoomer::setTrackerEnabled(bool on) {
+  tracker_enabled_ = on;
+  updateTracker();
+}
+
+void Zoomer::setTrackerPen(const QPen& pen) {
+  tracker_pen_ = pen;
+  updateTracker();
 }
 
 void Zoomer::setZoomBase(bool do_replot) {
@@ -156,6 +203,32 @@ QRectF Zoomer::invTransform(const QRect& rect) const {
       .normalized();
 }
 
+QString Zoomer::trackerText() const {
+  const double x = view()->scaleMap(PlotView::X_AXIS).invTransform(tracker_pos_.x());
+  const double y = view()->scaleMap(PlotView::Y_AXIS).invTransform(tracker_pos_.y());
+  return QString::number(x, 'f', 4) + QStringLiteral(", ") + QString::number(y, 'f', 4);
+}
+
+QRect Zoomer::trackerRect() const {
+  if (!tracker_enabled_ || !active_ || tracker_pos_.x() < 0 || tracker_pos_.y() < 0) {
+    return {};
+  }
+  const QSizeF text = QFontMetricsF(canvas()->font()).size(0, trackerText());
+  const QSize size(int(std::ceil(text.width())), int(std::ceil(text.height())));
+  // Outside the rubber band: on the far side of the cursor, seen from the first corner.
+  const bool has_band = rubber_band_ != NoRubberBand;
+  const bool left = has_band && tracker_pos_.x() < points_.first().x();
+  const bool below = has_band && tracker_pos_.y() > points_.first().y();
+  const int x = tracker_pos_.x() + (left ? -size.width() - TRACKER_MARGIN : TRACKER_MARGIN);
+  const int y = tracker_pos_.y() + (below ? TRACKER_MARGIN : -size.height() - TRACKER_MARGIN);
+  // In a canvas too small for the text, its beginning shows.
+  const QRect area = canvas()->contentsRect().adjusted(TRACKER_MARGIN, TRACKER_MARGIN,
+                                                       -TRACKER_MARGIN, -TRACKER_MARGIN);
+  const QPoint corner(std::max(std::min(x, area.right() + 1 - size.width()), area.left()),
+                      std::max(std::min(y, area.bottom() + 1 - size.height()), area.top()));
+  return { corner, size };
+}
+
 bool Zoomer::accept(QPolygon& selection) const {
   if (selection.size() < 2) {
     return false;
@@ -190,13 +263,16 @@ bool Zoomer::eventFilter(QObject* object, QEvent* event) {
         point = { qRound(point.x() * x_ratio), qRound(point.y() * y_ratio) };
       }
     }
-    updateRubberBand();
+    updateOverlays();
+  } else if (event->type() == QEvent::Leave && object == canvas()) {
+    tracker_pos_ = NOWHERE;
+    updateTracker();
   }
   return CanvasTool::eventFilter(object, event);
 }
 
 void Zoomer::enabledChanged() {
-  updateRubberBand();
+  updateOverlays();
 }
 
 void Zoomer::widgetMousePressEvent(QMouseEvent* event) {
@@ -282,12 +358,20 @@ void Zoomer::press(const QPoint& pos) {
   }
   active_ = true;
   points_ = QPolygon({ pos, pos });
+  if (tracker_pos_.x() < 0 || tracker_pos_.y() < 0) {
+    tracker_pos_ = pos;
+  }
   canvas_tracking_ = canvas()->hasMouseTracking();
   canvas()->setMouseTracking(true);  // A selection started with Return has no button down.
-  updateRubberBand();
+  updateOverlays();
 }
 
 void Zoomer::moveTo(const QPoint& pos) {
+  const QPoint tracked = canvas()->contentsRect().contains(pos) ? pos : NOWHERE;
+  if (tracker_pos_ != tracked) {
+    tracker_pos_ = tracked;
+    updateTracker();
+  }
   if (active_ && points_.last() != pos) {
     points_.last() = pos;
     updateRubberBand();
@@ -306,9 +390,10 @@ void Zoomer::finish(bool ok) {
     return;
   }
   active_ = false;
+  tracker_pos_ = NOWHERE;
   canvas()->setMouseTracking(canvas_tracking_);
   const bool accepted = ok && accept(points_);
-  updateRubberBand();
+  updateOverlays();
   if (!accepted || points_.size() < 2) {
     return;
   }
@@ -355,6 +440,27 @@ void Zoomer::updateRubberBand() {
     overlay_ = overlay;
   }
   overlay->setBand(selectionRect(points_), pen_);
+}
+
+void Zoomer::updateTracker() {
+  const bool show = isEnabled() && canvas()->isVisible() && tracker_pen_.style() != Qt::NoPen &&
+                    !trackerRect().isEmpty();
+  if (!show) {
+    delete tracker_;
+    return;
+  }
+  TrackerOverlay* tracker = tracker_;
+  if (tracker == nullptr) {
+    tracker = new TrackerOverlay(this);
+    tracker->show();
+    tracker_ = tracker;
+  }
+  tracker->refresh();
+}
+
+void Zoomer::updateOverlays() {
+  updateRubberBand();
+  updateTracker();
 }
 
 }  // namespace splot
