@@ -50,6 +50,9 @@ LabelFont::LabelFont(const QFont& font) : font_(font) {
 }
 
 QSizeF LabelFont::size(const QString& label) const {
+  if (label.isEmpty()) {
+    return { 0.0, 0.0 };
+  }
   const QSizeF box =
       QFontMetricsF(font_).boundingRect(QRectF(0.0, 0.0, UNLIMITED, UNLIMITED), 0, label).size();
   return { box.width(), box.height() - unused_height_ };
@@ -78,6 +81,7 @@ AxisMetrics measureAxis(AxisSide side, const ScaleDiv& div, const LabelFont& fon
 }
 
 QRectF labelRect(AxisSide side, double position, const QSizeF& size) {
+  // The position is added and taken out again on purpose: its rounding error is part of the result.
   if (side == AxisSide::LEFT) {
     return { -size.width(), position - 0.5 * size.height() - position, size.width(),
              size.height() };

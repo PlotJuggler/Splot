@@ -83,7 +83,7 @@ std::vector<double> majorTicks(const Interval& aligned, double step) {
 }
 
 void addMinorTicks(ScaleDiv& div, double step, int max_minor_steps) {
-  double minor_step = detail::niceStep(step, max_minor_steps);
+  double minor_step = detail::niceStep(step, std::min(max_minor_steps, MAX_MINOR_STEPS));
   if (!(minor_step > 0.0)) {
     return;
   }
@@ -93,8 +93,10 @@ void addMinorTicks(ScaleDiv& div, double step, int max_minor_steps) {
   }
   const int count = stepCount(minor_step);
   for (const double major : div.major) {
+    double tick = major;
     for (int k = 1; k < count; ++k) {
-      (2 * k == count ? div.medium : div.minor).push_back(major + k * minor_step);
+      tick += minor_step;  // not major + k * minor_step: the rounding is that of Qwt
+      (2 * k == count ? div.medium : div.minor).push_back(tick);
     }
   }
 }
@@ -144,6 +146,9 @@ void LinearScaleEngine::autoScale(int max_steps, double& x1, double& x2, double&
     interval = intervalAround(interval.min);
   }
   step_size = detail::niceStep(interval.width(), std::max(max_steps, 1));
+  if (!std::isfinite(step_size)) {
+    step_size = 0.0;
+  }
   if (!floating_ && step_size > 0.0) {
     interval = alignToStep(interval, step_size);
   }
@@ -165,10 +170,15 @@ ScaleDiv LinearScaleEngine::divideScale(double x1, double x2, int max_major_step
     return {};
   }
 
+  const Interval aligned = alignToStep(interval, step);
+  if (!std::isfinite(aligned.width())) {
+    return {};
+  }
+
   ScaleDiv div;
   div.lower = interval.min;
   div.upper = interval.max;
-  div.major = majorTicks(alignToStep(interval, step), step);
+  div.major = majorTicks(aligned, step);
   addMinorTicks(div, step, max_minor_steps);
   for (std::vector<double>* ticks : { &div.minor, &div.medium, &div.major }) {
     trimTicks(*ticks, interval, step);

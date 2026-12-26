@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 #include <gtest/gtest.h>
 
+#include <algorithm>
 #include <cmath>
 #include <limits>
 
@@ -55,6 +56,26 @@ TEST(LinearScaleEngine, StepBelowOneUlpTerminates) {
 TEST(LinearScaleEngine, TickCountIsCapped) {
   const ScaleDiv div = LinearScaleEngine().divideScale(0.0, 1.0, 8, 0, 1e-300);
   EXPECT_LE(div.major.size(), static_cast<std::size_t>(MAX_MAJOR_TICKS));
+}
+
+TEST(LinearScaleEngine, MinorTickCountIsCapped) {
+  const LinearScaleEngine engine;
+  const std::size_t limit = std::size_t{ MAX_MAJOR_TICKS } * 100;
+  ASSERT_LE(tickCount(engine.divideScale(0.0, 1000.0, 1000, 10000, 1.0)), limit);
+  EXPECT_LE(tickCount(engine.divideScale(0.0, 10000.0, 10000, 1000000, 1.0)), limit);
+  constexpr int MAX_INT = std::numeric_limits<int>::max();
+  EXPECT_LE(tickCount(engine.divideScale(0.0, 2147483648.0, 1, MAX_INT, 2147483648.0)), limit);
+}
+
+TEST(LinearScaleEngine, WidthBeyondADoubleHasNoTicks) {
+  // The interval is finite, but not once it is widened to multiples of the step.
+  const LinearScaleEngine engine;
+  EXPECT_EQ(tickCount(engine.divideScale(-9e307, 8e307, 8, 5)), 0U);
+  double x1 = 0.0;
+  double x2 = 1.79e308;
+  double step = 0.0;
+  engine.autoScale(1, x1, x2, step);
+  EXPECT_TRUE(std::isfinite(step));
 }
 
 TEST(LinearScaleEngine, AutoScaleWidensUnlessFloating) {
@@ -122,6 +143,73 @@ TEST(TimeScaleEngine, TinyStepTerminates) {
   const ScaleDiv div = engine.divideScale(1.6e9, 1.6e9 + 1e6, 8, 5, 40e-9);
   EXPECT_LE(div.major.size(), static_cast<std::size_t>(MAX_MAJOR_TICKS));
   EXPECT_GT(tickCount(engine.divideScale(1.6e9, 1.6e9 + 2e-3, 8, 5)), 0U);
+}
+
+void expectTicksInside(const ScaleDiv& div, bool distinct) {
+  const double low = std::min(div.lower, div.upper);
+  const double high = std::max(div.lower, div.upper);
+  const double slack = 1e-6 * (high - low);
+  for (const Ticks* ticks : { &div.major, &div.medium, &div.minor }) {
+    EXPECT_LE(ticks->size(), std::size_t{ MAX_MAJOR_TICKS } * 100);
+    for (const double tick : *ticks) {
+      ASSERT_TRUE(tick >= low - slack && tick <= high + slack) << tick;
+    }
+  }
+  for (std::size_t i = 1; distinct && i < div.major.size(); ++i) {
+    ASSERT_NE(div.major[i], div.major[i - 1]);
+  }
+}
+
+TEST(TimeScaleEngine, BeyondTheCalendarThereAreNoTicks) {
+  const TimeScaleEngine engine(TimeLabelFormat::UTC_CLOCK);
+  EXPECT_EQ(tickCount(engine.divideScale(-8.9e15, 8.9e15, 8, 5)), 0U);
+  EXPECT_EQ(tickCount(engine.divideScale(0.0, 8.9e15, 8, 5)), 0U);
+  EXPECT_EQ(tickCount(engine.divideScale(-5e15, 5e15, 8, 5, 1.0)), 0U);
+  EXPECT_EQ(tickCount(engine.divideScale(0.0, 1e11, 8, 5, 1e307)), 0U);
+}
+
+TEST(TimeScaleEngine, FiniteInputNeverPutsTicksOutside) {
+  constexpr int MAX_INT = std::numeric_limits<int>::max();
+  constexpr double MAX_DOUBLE = std::numeric_limits<double>::max();
+  const double bounds[] = { 0.0, 1e-3, EPOCH, 1e11, 1.99e14, 2.1e14, MAX_DOUBLE };
+  for (const TimeLabelFormat format :
+       { TimeLabelFormat::UTC_CLOCK, TimeLabelFormat::LOCAL_CLOCK }) {
+    const TimeScaleEngine engine(format);
+    for (const double a : bounds) {
+      for (const double b : bounds) {
+        for (const double low : { a, -a }) {
+          for (const int major : { 0, 8, MAX_INT }) {
+            for (const int minor : { 5, MAX_INT }) {
+              for (const double step : { 0.0, 1e-300, 1.0, 1e300 }) {
+                SCOPED_TRACE(testing::Message()
+                             << low << " " << b << " " << major << " " << minor << " " << step);
+                expectTicksInside(engine.divideScale(low, b, major, minor, step),
+                                  // A step below one ULP does repeat ticks.
+                                  step == 0.0 && major <= 8 && std::abs(b - low) > 1.0);
+                if (HasFatalFailure()) {
+                  return;
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}
+
+// PlotJuggler shows seconds with the linear engine.
+TEST(TimeScaleEngine, SecondsAreLinear) {
+  const TimeScaleEngine engine(TimeLabelFormat::SECONDS);
+  for (const double start : { 0.0, EPOCH }) {
+    const ScaleDiv div = engine.divideScale(start, start + 1000.0, 8, 5);
+    const ScaleDiv linear = LinearScaleEngine().divideScale(start, start + 1000.0, 8, 5);
+    EXPECT_EQ(div.lower, linear.lower);
+    EXPECT_EQ(div.upper, linear.upper);
+    EXPECT_EQ(div.major, linear.major);
+    EXPECT_EQ(div.medium, linear.medium);
+    EXPECT_EQ(div.minor, linear.minor);
+  }
 }
 
 }  // namespace

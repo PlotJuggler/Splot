@@ -26,8 +26,10 @@ constexpr qint64 MS_PER_HOUR = 60 * MS_PER_MINUTE;
 constexpr qint64 MS_PER_DAY = 24 * MS_PER_HOUR;
 constexpr qint64 MS_PER_WEEK = 7 * MS_PER_DAY;
 
-// Keeps every instant, including one unit past the interval, inside a qint64.
-constexpr double MAX_INSTANT_MS = 9.0e18;
+// Largest bound in seconds. The arithmetic below reaches a few major steps, up to the width of the
+// interval each, beyond the bounds: all of it stays far inside a qint64 of milliseconds, a QDate
+// and an int of years.
+constexpr double MAX_INSTANT = 2.0e14;
 
 // Intervals of more weeks than this can be divided into months.
 constexpr qint64 MAX_WEEKS = 4;
@@ -392,24 +394,26 @@ void addYearTicks(TickCollector& ticks, qint64 first, qint64 last, qint64 step, 
 
 }  // namespace
 
-TimeScaleEngine::TimeScaleEngine(TimeLabelFormat format)
-  : local_(format == TimeLabelFormat::LOCAL_CLOCK) {
+TimeScaleEngine::TimeScaleEngine(TimeLabelFormat format) : format_(format) {
 }
 
 ScaleDiv TimeScaleEngine::divideScale(double x1, double x2, int max_major_steps,
                                       int max_minor_steps, double step_size) const {
+  if (format_ == TimeLabelFormat::SECONDS) {
+    return LinearScaleEngine::divideScale(x1, x2, max_major_steps, max_minor_steps, step_size);
+  }
   constexpr double MS = 1000.0;
+  const double step_ms = std::abs(step_size) * MS;
   ScaleDiv div;
   div.lower = x1;
   div.upper = x2;
-  // Also rejects NaN. The offset of the time zone is far below the margin of the limit.
-  if (!(std::abs(x1) * MS < MAX_INSTANT_MS) || !(std::abs(x2) * MS < MAX_INSTANT_MS) ||
-      !std::isfinite(step_size)) {
+  // Written to reject NaN too.
+  if (!(std::abs(x1) <= MAX_INSTANT) || !(std::abs(x2) <= MAX_INSTANT) || !std::isfinite(step_ms)) {
     return div;
   }
 
   double offset = 0.0;
-  if (local_ && !(readsAsDuration(x1) && readsAsDuration(x2))) {
+  if (format_ == TimeLabelFormat::LOCAL_CLOCK && !(readsAsDuration(x1) && readsAsDuration(x2))) {
     offset = QDateTime::fromSecsSinceEpoch(std::llround((x1 + x2) / 2.0)).offsetFromUtc();
   }
   const double min = (std::min(x1, x2) + offset) * MS;
@@ -420,8 +424,8 @@ ScaleDiv TimeScaleEngine::divideScale(double x1, double x2, int max_major_steps,
     return div;
   }
 
+  const int max_minor = std::min(max_minor_steps, MAX_MINOR_STEPS);
   int max_major = std::max(max_major_steps, 1);
-  const double step_ms = std::abs(step_size) * MS;
   if (step_ms > 0.0) {
     // Calendar units have no fixed length, so the requested step only sets the number of steps.
     max_major = static_cast<int>(
@@ -430,8 +434,7 @@ ScaleDiv TimeScaleEngine::divideScale(double x1, double x2, int max_major_steps,
 
   const Unit unit = majorUnit(from, to, max_major);
   if (unit == Unit::MILLISECOND) {
-    const ScaleDiv ms_div =
-        LinearScaleEngine::divideScale(min, max, max_major, max_minor_steps, step_ms);
+    const ScaleDiv ms_div = LinearScaleEngine::divideScale(min, max, max_major, max_minor, step_ms);
     div.minor = ms_div.minor;
     div.medium = ms_div.medium;
     div.major = ms_div.major;
@@ -442,11 +445,11 @@ ScaleDiv TimeScaleEngine::divideScale(double x1, double x2, int max_major_steps,
     const qint64 first = alignToStep(start, step, unit);
     TickCollector ticks(div, min, max);
     if (unit == Unit::YEAR) {
-      addYearTicks(ticks, first, last, step, max_minor_steps);
+      addYearTicks(ticks, first, last, step, max_minor);
     } else if (unit == Unit::MONTH) {
-      addMonthTicks(ticks, first, last, step, max_minor_steps);
+      addMonthTicks(ticks, first, last, step, max_minor);
     } else {
-      addFixedTicks(ticks, first, last, step, max_minor_steps, unit);
+      addFixedTicks(ticks, first, last, step, max_minor, unit);
     }
   }
 

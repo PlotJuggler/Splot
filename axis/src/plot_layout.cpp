@@ -5,6 +5,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <utility>
 
 namespace splot {
 
@@ -13,8 +14,8 @@ namespace {
 // How far an unaligned canvas extends beyond the ends of the scales.
 constexpr int UNALIGNED_CANVAS_MARGIN = 4;
 constexpr double MIN_SCALE_LENGTH = 10.0;
-// The layout settles in two or three passes; the limit only guards against two states that
-// alternate.
+// The layout settles in a few passes; the limit is for the rare settings where states alternate
+// without end.
 constexpr int MAX_PASSES = 50;
 
 bool sameMetrics(const AxisMetrics& a, const AxisMetrics& b) {
@@ -23,8 +24,10 @@ bool sameMetrics(const AxisMetrics& a, const AxisMetrics& b) {
          a.label_sizes == b.label_sizes && a.thickness == b.thickness;
 }
 
+/// 0 for NaN and below; the limit is far beyond any screen.
 int roundUp(double value) {
-  return static_cast<int>(std::ceil(value));
+  constexpr double LIMIT = 1.0e6;
+  return value > 0.0 ? static_cast<int>(std::ceil(std::min(value, LIMIT))) : 0;
 }
 
 /// The canvas between the axes, before any alignment. Empty in the middle of a rectangle too small.
@@ -51,6 +54,7 @@ void PlotLayout::setOptions(const LayoutOptions& options) {
   if (!(options == options_)) {
     options_ = options;
     dirty_ = true;
+    settled_ = false;
   }
 }
 
@@ -58,12 +62,18 @@ void PlotLayout::setRect(const QRect& rect) {
   if (rect != rect_) {
     rect_ = rect;
     dirty_ = true;
+    settled_ = false;
   }
 }
 
 void PlotLayout::setAxes(const AxisMetrics& x, const AxisMetrics& y) {
-  setMetrics(y_, y);
-  setMetrics(x_, x);
+  const bool y_changed = setMetrics(y_, y);
+  const bool x_changed = setMetrics(x_, x);
+  if (!settled_ || y_changed || x_changed) {
+    settled_ = false;
+    refreshBorder(y_);
+    refreshBorder(x_);
+  }
 }
 
 PlotGeometry PlotLayout::geometry() const {
@@ -112,7 +122,7 @@ PlotLayout::BorderDist PlotLayout::borderHint(const Axis& axis) {
       start = -first_label.left() - std::abs(first_position - axis.map.p1());
       end = last_label.right() - std::abs(last_position - axis.map.p2());
     }
-    hint = { roundUp(std::max(start, 0.0)), roundUp(std::max(end, 0.0)) };
+    hint = { roundUp(start), roundUp(end) };
   }
   return { std::max(hint.start, axis.min_border.start), std::max(hint.end, axis.min_border.end) };
 }
@@ -142,16 +152,17 @@ void PlotLayout::refreshBorder(Axis& axis) {
   }
 }
 
-void PlotLayout::setMetrics(Axis& axis, const AxisMetrics& metrics) {
-  if (!sameMetrics(axis.metrics, metrics)) {
-    axis.metrics = metrics;
-    axis.map.setScaleInterval(metrics.div.lower, metrics.div.upper);
-    updateMap(axis);
-    dirty_ = true;
+bool PlotLayout::setMetrics(Axis& axis, AxisMetrics metrics) {
+  metrics.side = axis.metrics.side;
+  metrics.label_sizes.resize(metrics.div.major.size(), QSizeF(0.0, 0.0));
+  if (sameMetrics(axis.metrics, metrics)) {
+    return false;
   }
-  // Twice, because PlotJuggler's replot() updates the axes twice and the first one moves the map.
-  refreshBorder(axis);
-  refreshBorder(axis);
+  axis.metrics = std::move(metrics);
+  axis.map.setScaleInterval(axis.metrics.div.lower, axis.metrics.div.upper);
+  updateMap(axis);
+  dirty_ = true;
+  return true;
 }
 
 void PlotLayout::setAxisRect(Axis& axis, const QRect& rect) {
@@ -249,15 +260,30 @@ bool PlotLayout::update() {
   setAxisRect(y_, y_rect.toRect());
   setAxisRect(x_, x_rect.toRect());
   canvas_ = canvas.toRect();
-  // Two wide borders can take more than there is. A QwtPlot shows an empty canvas then, because
-  // QWidget limits its size; the axes of a plot that small keep their negative length.
+  // Two wide borders can take more than there is. A QwtPlot shows an empty canvas then, and its
+  // axes keep their negative length: QWidget bounds the size of the canvas, not of a plain child.
   canvas_.setSize(canvas_.size().expandedTo(QSize(0, 0)));
   return dirty_;
 }
 
-void PlotLayout::settle() {
-  for (int pass = 0; pass < MAX_PASSES && update(); ++pass) {
+void PlotLayout::settle(int axis_updates) {
+  const auto finishPasses = [this] {
+    for (int pass = 0; pass < MAX_PASSES && update(); ++pass) {
+    }
+  };
+  finishPasses();
+  // The passes can leave a border behind that no longer fits the labels, on an axis that kept its
+  // place while its reserved room or its labels changed.
+  for (int round = 0; round < MAX_PASSES && !settled_; ++round) {
+    for (int i = 0; i < std::max(axis_updates, 1); ++i) {
+      refreshBorder(y_);
+      refreshBorder(x_);
+    }
+    settled_ = !dirty_;
+    finishPasses();
   }
+  dirty_ = false;
+  settled_ = true;
 }
 
 }  // namespace splot

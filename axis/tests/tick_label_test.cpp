@@ -26,9 +26,22 @@ TEST_F(ValueLabel, CLocale) {
     double value;
     const char* text;
   } cases[] = {
-    { 0.0, "0" },     { 100.0, "100" }, { -42.0, "-42" },     { 1.5, "1.5" },
-    { 0.25, "0.25" }, { -1.5, "-1.5" }, { 20.0, "20" },       { 200.0, "200" },
-    { 1.05, "1.05" }, { 1e-9, "0" },    { 1e-6, "0.000001" }, { 0.123456789, "0.123457" },
+    { 0.0, "0" },
+    { 100.0, "100" },
+    { -42.0, "-42" },
+    { 1.5, "1.5" },
+    { 0.25, "0.25" },
+    { -1.5, "-1.5" },
+    { 20.0, "20" },
+    { 200.0, "200" },
+    { 1.05, "1.05" },
+    { 1e-9, "0" },
+    { 1e-6, "0.000001" },
+    { 0.123456789, "0.123457" },
+    { 1794066683.0, "1794066683" },
+    { 1794066683.25, "1794066683.25" },
+    { -1794066680.0, "-1794066680" },
+    { 1794066683.000001, "1794066683.000001" },
   };
   for (const auto& test_case : cases) {
     EXPECT_EQ(valueLabel(test_case.value).toStdString(), test_case.text);
@@ -86,6 +99,18 @@ TEST(TimeLabel, DecimalsForStep) {
   EXPECT_EQ(clockDecimalsForStep(0.002), 3);
   EXPECT_EQ(clockDecimalsForStep(1e-9), 6);
   EXPECT_EQ(clockDecimalsForStep(0.0), 3);
+}
+
+TEST_F(ValueLabel, TimeTicksInSecondsAreValues) {
+  QLocale::setDefault(QLocale::c());
+  ScaleDiv div;
+  div.major = { 0.0, 200.0, 400.0 };
+  div.upper = 400.0;
+  EXPECT_EQ(timeTickLabel(200.0, div, TimeLabelFormat::SECONDS).toStdString(), "200");
+  div.major = { EPOCH, EPOCH + 0.5 };
+  EXPECT_EQ(timeTickLabel(EPOCH, div, TimeLabelFormat::SECONDS).toStdString(), "1794066683");
+  EXPECT_EQ(timeTickLabel(EPOCH + 0.5, div, TimeLabelFormat::SECONDS).toStdString(),
+            "1794066683.5");
 }
 
 TEST(TimeLabel, DecimalsFollowTheMajorTicks) {

@@ -23,7 +23,8 @@ enum class TimeLabelFormat : std::uint8_t {
 /// Label of a plain numeric axis: up to 6 decimals in the default QLocale, no trailing zeros.
 [[nodiscard]] QString valueLabel(double value);
 
-/// Label of a time axis, with the decimals needed to tell the major ticks of `div` apart.
+/// Label of a time axis, with the decimals needed to tell the major ticks of `div` apart. The
+/// valueLabel() for SECONDS.
 [[nodiscard]] QString timeTickLabel(double seconds, const ScaleDiv& div, TimeLabelFormat format);
 
 /// `HH:mm:ss` (an instant) or `H:mm:ss` (a duration) with `decimals` digits, clamped to 0..6.

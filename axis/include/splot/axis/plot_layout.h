@@ -37,8 +37,14 @@ struct PlotGeometry {
 ///
 /// The room at the ends of an axis depends on where its labels are, and their place on that room,
 /// so the layout is repeated from the previous geometry until it settles: set what changed, call
-/// settle(), read geometry(). The result can depend by some pixels on the earlier geometries; use a
-/// new object where that must not happen.
+/// settle(), read geometry().
+///
+/// Guaranteed after settle(): every option, rectangle and axis set before is in effect, and setting
+/// the same ones again, followed by settle(), changes nothing. Not guaranteed: that two objects
+/// with the same settings but another past agree. Some settings have more than one settled layout,
+/// some pixels apart, and the earlier geometries pick one. In rare ones, mostly plots hardly larger
+/// than their axes, a QwtPlot alternates between layouts without end; settle() stops at one of
+/// them. A new object always gives the same result.
 class PlotLayout {
 public:
   PlotLayout();
@@ -48,13 +54,19 @@ public:
   /// `rect` is the plot without its contents margins.
   void setRect(const QRect& rect);
 
+  /// Also adapts the room at the ends of the axes once to their current labels, as one
+  /// QwtPlot::updateAxes() does. To follow a program that calls that several times per change, call
+  /// this as often. The side of an axis is that of the argument, whatever its `side` says.
   void setAxes(const AxisMetrics& x, const AxisMetrics& y);
 
   /// One pass. Returns true when another one is needed. QwtPlot makes one pass per resize event,
   /// per replot() and per turn of the event loop, so it can show the passes in between.
   bool update();
 
-  void settle();
+  /// Repeats both until nothing moves, as repeated replot() calls on a QwtPlot do. `axis_updates`
+  /// is how often such a replot() updates the axes: 1 in QwtPlot, 2 in PlotJuggler's. It can matter
+  /// only where there is more than one settled layout.
+  void settle(int axis_updates = 1);
 
   [[nodiscard]] PlotGeometry geometry() const;
 
@@ -75,7 +87,8 @@ private:
   [[nodiscard]] static BorderDist borderHint(const Axis& axis);
   static void updateMap(Axis& axis);
   void refreshBorder(Axis& axis);
-  void setMetrics(Axis& axis, const AxisMetrics& metrics);
+  /// False when they are the ones it has.
+  bool setMetrics(Axis& axis, AxisMetrics metrics);
   void setAxisRect(Axis& axis, const QRect& rect);
   void reserveLabelOverhang();
 
@@ -84,7 +97,8 @@ private:
   QRect canvas_;
   Axis x_;
   Axis y_;
-  bool dirty_ = false;
+  bool dirty_ = false;    ///< Another pass is needed.
+  bool settled_ = false;  ///< Nothing has changed since settle().
 };
 
 }  // namespace splot

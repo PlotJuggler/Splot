@@ -5,8 +5,14 @@ find_package(Qt6 QUIET COMPONENTS Core)
 if(NOT TARGET splot_warnings)
     add_library(splot_warnings INTERFACE)
 endif()
+# Without Qt6 this directory builds what it can. SPLOT_REQUIRE_AXIS makes that an error, for CI.
+if(SPLOT_REQUIRE_AXIS)
+    set(MISSING_QT6 FATAL_ERROR)
+else()
+    set(MISSING_QT6 STATUS)
+endif()
 if(NOT Qt6_FOUND)
-    message(STATUS "Qt6 Core not found - splot_axis disabled")
+    message(${MISSING_QT6} "Qt6 Core not found - splot_axis disabled")
     return()
 endif()
 
@@ -24,20 +30,24 @@ set_target_properties(splot_axis PROPERTIES CXX_STANDARD 17)
 # Qt6 Gui, for the fonts.
 find_package(Qt6 QUIET COMPONENTS Gui)
 if(NOT Qt6Gui_FOUND)
-    message(STATUS "Qt6 Gui not found - splot_layout disabled")
+    message(${MISSING_QT6} "Qt6 Gui not found - splot_layout disabled")
 else()
     add_library(splot_layout STATIC src/axis_metrics.cpp src/plot_layout.cpp)
     target_link_libraries(splot_layout PUBLIC splot_axis Qt6::Gui PRIVATE splot_warnings)
     set_target_properties(splot_layout PROPERTIES CXX_STANDARD 17)
 endif()
 
-if(NOT SPLOT_BUILD_TESTS)
+if(NOT SPLOT_BUILD_TESTS OR EMSCRIPTEN)  # the root builds no tests for the browser either
     return()
 endif()
 
 add_executable(test_axis tests/scale_engine_test.cpp tests/tick_label_test.cpp)
 target_link_libraries(test_axis PRIVATE splot_axis GTest::gtest_main splot_warnings)
 set_target_properties(test_axis PROPERTIES CXX_STANDARD 17)
+if(TARGET splot_layout)
+    target_sources(test_axis PRIVATE tests/plot_layout_test.cpp)
+    target_link_libraries(test_axis PRIVATE splot_layout)
+endif()
 gtest_discover_tests(test_axis TEST_PREFIX "axis.")
 
 # Qwt, the reference of the differential test. TEST ONLY: its licence (LGPL-based) must not reach a
@@ -73,7 +83,7 @@ gtest_discover_tests(test_axis_qwt_differential TEST_PREFIX "axis.")
 
 find_package(Qt6 QUIET COMPONENTS Widgets)
 if(NOT TARGET splot_layout OR NOT Qt6Widgets_FOUND)
-    message(STATUS "Qt6 Widgets not found - layout tests disabled")
+    message(${MISSING_QT6} "Qt6 Widgets not found - layout tests disabled")
     return()
 endif()
 

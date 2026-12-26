@@ -40,7 +40,7 @@ enum class AxisSide { LEFT, BOTTOM };
 struct AxisMetrics {
   AxisSide side = AxisSide::BOTTOM;
   ScaleDiv div;
-  std::vector<QSizeF> label_sizes;  ///< One per div.major.
+  std::vector<QSizeF> label_sizes;  ///< One per div.major. Missing ones count as empty labels.
   int thickness = 0;                ///< Width of a left axis, height of a bottom axis.
 };
 

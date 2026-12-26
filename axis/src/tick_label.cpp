@@ -40,6 +40,9 @@ QString valueLabel(double value) {
 }
 
 QString timeTickLabel(double seconds, const ScaleDiv& div, TimeLabelFormat format) {
+  if (format == TimeLabelFormat::SECONDS) {
+    return valueLabel(seconds);
+  }
   double step = std::numeric_limits<double>::infinity();
   for (std::size_t i = 1; i < div.major.size(); ++i) {
     step = std::min(step, std::abs(div.major[i] - div.major[i - 1]));
