@@ -19,6 +19,7 @@ option(SPLOT_BUILD_EXAMPLES "Build examples" ON)
 option(SPLOT_BUILD_TUTORIALS "Build tutorials" ON)
 option(SPLOT_BUILD_BENCHMARKS "Build benchmarks" ON)
 option(SPLOT_BUILD_TESTS "Build tests" ON)
+option(SPLOT_BUILD_AXIS "Build the axis scale engines (needs Qt6 Core)" ON)
 # Qt6 option moved after dependencies section (auto-detected)
 option(SPLOT_WARNINGS_AS_ERRORS "Treat warnings as errors" ON)
 
@@ -239,6 +240,12 @@ endif()
 if(SPLOT_BUILD_TESTS AND NOT EMSCRIPTEN)
     enable_testing()
     add_subdirectory(tests)
+endif()
+
+# Axis scale engines. After tests/, which provides GoogleTest, and before the Qt5 lookup below,
+# whose imported targets this directory would inherit.
+if(SPLOT_BUILD_AXIS AND NOT EMSCRIPTEN)
+    add_subdirectory(axis)
 endif()
 
 # Qt5 support (optional, uses system Qt5)
