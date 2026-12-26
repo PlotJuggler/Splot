@@ -19,13 +19,8 @@ add_library(splot_painter STATIC
     src/symbol_stamp.cpp
     src/symbol_stamp.h
 )
-# splot_scene names Qt6::Gui, which scene/ does not look up, so CMake refuses to link it from here:
-# take its headers and link what it stands for.
-target_include_directories(splot_painter PUBLIC
-    ${CMAKE_CURRENT_SOURCE_DIR}/include
-    $<TARGET_PROPERTY:splot_scene,INTERFACE_INCLUDE_DIRECTORIES>
-)
-target_link_libraries(splot_painter PUBLIC splot_layout Qt6::Gui PRIVATE splot_warnings)
+target_include_directories(splot_painter PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
+target_link_libraries(splot_painter PUBLIC splot_scene PRIVATE splot_warnings)
 set_target_properties(splot_painter PROPERTIES CXX_STANDARD 17)
 
 if(NOT SPLOT_BUILD_TESTS OR NOT TARGET qwt_reference_plot)

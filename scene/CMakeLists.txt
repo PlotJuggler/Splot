@@ -1,7 +1,8 @@
 # SPDX-License-Identifier: Apache-2.0
 # splot_scene: what a painter needs to draw one plot canvas, as plain data. Headers only.
-if(NOT TARGET splot_layout)
-    message(STATUS "splot_layout not available - splot_scene disabled")
+find_package(Qt6 QUIET COMPONENTS Gui)  # imported targets are visible in one directory only
+if(NOT TARGET splot_layout OR NOT Qt6Gui_FOUND)
+    message(STATUS "splot_layout or Qt6 Gui not found - splot_scene disabled")
     return()
 endif()
 
