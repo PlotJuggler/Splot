@@ -180,6 +180,52 @@ TEST(PaintScene, ReadsOnlyTheVisibleSamplesOfASortedSeries) {
   EXPECT_LT(series->reads, 300U);
 }
 
+TEST(PaintScene, AsksTheSeriesWhetherItIsSorted) {
+  std::vector<QPointF> samples;
+  for (int i = 0; i < 100000; ++i) {
+    samples.emplace_back(i, 50);
+  }
+  const auto count_reads = [&](std::optional<bool> sorted) {
+    const auto series = std::make_shared<VectorSeries>(samples);
+    series->sorted = sorted;
+    SceneCurve curve = makeCurve(Style::Lines, {});
+    curve.series = series;
+    EXPECT_TRUE(hasInk(render(curve), 50, 50));
+    return series->reads;
+  };
+  EXPECT_LT(count_reads(true), 300U);
+  EXPECT_EQ(count_reads(false), samples.size());
+  EXPECT_GT(count_reads(std::nullopt), samples.size());
+}
+
+/// Serves 1/x of its samples when asked to, and has another revision then.
+class InvertedSeries : public VectorSeries {
+public:
+  using VectorSeries::VectorSeries;
+  QPointF sample(std::size_t index) const override {
+    const QPointF source = VectorSeries::sample(index);
+    return inverted ? QPointF(1.0 / source.x(), source.y()) : source;
+  }
+  std::optional<std::uint64_t> contentRevision() const override {
+    return *VectorSeries::contentRevision() + (inverted ? 1000000U : 0U);
+  }
+  bool inverted = false;
+};
+
+TEST(PaintScene, ANewRevisionIsCheckedAgain) {
+  std::vector<QPointF> samples;
+  for (int i = 1; i < 1000; ++i) {
+    samples.emplace_back(i * 0.001, 50);
+  }
+  const auto series = std::make_shared<InvertedSeries>(samples);
+  SceneCurve curve = makeCurve(Style::Lines, {});
+  curve.series = series;
+  EXPECT_FALSE(hasInk(render(curve), 50, 50));
+  series->inverted = true;  // X runs from 1000 down to 1
+  EXPECT_TRUE(hasInk(render(curve), 50, 50));
+  EXPECT_TRUE(hasInk(render(curve), 5, 50));
+}
+
 TEST(PaintScene, UnsortedSeriesIsDrawnWhole) {
   const QImage image =
       render(makeCurve(Style::Lines, { { 90, 10 }, { 300, 10 }, { 300, 90 }, { 10, 90 } }));

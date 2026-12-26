@@ -201,7 +201,10 @@ private:
   std::size_t count_ = 0;
 };
 
-bool isSortedCached(const SeriesData& series) {
+bool isSorted(const SeriesData& series) {
+  if (const std::optional<bool> known = series.sortedInX()) {
+    return *known;
+  }
   const std::optional<std::uint64_t> revision = series.contentRevision();
   if (!revision) {
     return isSortedInX(series);
@@ -229,7 +232,7 @@ public:
     , x_map_(scene.x_map)
     , y_map_(scene.y_map)
     , all_{ 0, series_.size() }
-    , sorted_(isSortedCached(series_))
+    , sorted_(isSorted(series_))
     // One pixel more: a sample beside the bounds can be rounded into them.
     , visible_(sorted_ ?
                    visibleRange(series_, x_map_, bounds_.left() - 1.0, bounds_.right() + 1.0) :

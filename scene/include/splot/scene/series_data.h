@@ -22,7 +22,15 @@ public:
   [[nodiscard]] virtual QPointF sample(std::size_t index) const = 0;
   [[nodiscard]] virtual QRectF boundingRect() const = 0;
 
-  /// Changes whenever size() or a sample changes. A painter keeps its geometry while the revision
+  /// Whether X never decreases and is never NaN, as far as the producer knows; nullopt: unknown,
+  /// the painter reads all samples to find out, again for every new contentRevision(). A wrong
+  /// `true` makes the painter leave out samples.
+  [[nodiscard]] virtual std::optional<bool> sortedInX() const {
+    return std::nullopt;
+  }
+
+  /// Changes whenever size() or what sample() returns changes, also when a wrapper applies another
+  /// transformation to the same source samples. A painter keeps its geometry while the revision
   /// stands, and identifies the content by the revision alone, so two series of one process never
   /// share a value, even one after the other at the same address. nullopt: unknown, the samples may
   /// have changed in place and only a rebuild is safe.

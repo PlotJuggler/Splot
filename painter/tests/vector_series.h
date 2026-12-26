@@ -41,7 +41,12 @@ public:
     return samples_;
   }
 
+  std::optional<bool> sortedInX() const override {
+    return sorted;
+  }
+
   mutable std::size_t reads = 0;
+  std::optional<bool> sorted;  ///< What the series says of itself.
 
 private:
   std::vector<QPointF> samples_;
