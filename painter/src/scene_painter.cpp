@@ -1,0 +1,565 @@
+// SPDX-License-Identifier: Apache-2.0
+#include "splot/painter/scene_painter.h"
+
+#include <QLoggingCategory>
+#include <QPainter>
+
+#include <array>
+#include <numeric>
+#include <set>
+#include <string_view>
+
+#include "pixel_path.h"
+#include "symbol_stamp.h"
+
+namespace splot {
+namespace {
+
+Q_LOGGING_CATEGORY(lcPainter, "splot.painter")
+
+void warnOnce(const char* what) {
+  thread_local std::set<std::string_view> reported;
+  if (reported.insert(what).second) {
+    qCWarning(lcPainter) << "not drawn as asked:" << what;
+  }
+}
+
+double effectiveWidth(const QPen& pen) {
+  return std::max(1.0, pen.widthF());
+}
+
+double distance(const QPointF& a, const QPointF& b) {
+  return std::hypot(a.x() - b.x(), a.y() - b.y());
+}
+
+bool isDashed(const QPen& pen) {
+  return pen.style() != Qt::SolidLine && pen.style() != Qt::NoPen;
+}
+
+/// `rect` and what a line of `pen` just outside of it can reach.
+QRectF strokeBounds(const QRectF& rect, const QPen& pen) {
+  const double width = effectiveWidth(pen);
+  return rect.adjusted(-width, -width, width, width);
+}
+
+/// Sets the painter's pen so that its dashes start `offset` pixels into the pattern.
+void setDashPhase(QPainter& painter, const QPen& pen, double offset) {
+  QPen shifted = pen;
+  if (offset > 0.0) {
+    const QList<qreal> pattern = pen.dashPattern();
+    const double period = std::accumulate(pattern.begin(), pattern.end(), 0.0);
+    const double unit = pen.widthF() > 0.0 ? pen.widthF() : 1.0;
+    shifted.setDashOffset(pen.dashOffset() + std::fmod(offset / unit, period));
+  }
+  painter.setPen(shifted);
+}
+
+/// Draws a solid path in short pieces: Qt's raster engine strokes a long antialiased polyline much
+/// slower. The length is Qwt's, because neighbour pieces blend twice where they meet.
+class SolidStroke {
+public:
+  explicit SolidStroke(QPainter& painter) : painter_(painter) {
+  }
+
+  void add(const QPointF& point) {
+    points_[count_++] = point;
+    if (count_ == points_.size()) {
+      painter_.drawPolyline(points_.data(), static_cast<int>(count_));
+      points_[0] = point;
+      count_ = 1;
+    }
+  }
+
+  void finish() {
+    if (count_ > 1U) {
+      painter_.drawPolyline(points_.data(), static_cast<int>(count_));
+    }
+    count_ = 0;
+  }
+
+private:
+  QPainter& painter_;
+  std::array<QPointF, 7> points_;
+  std::size_t count_ = 0;
+};
+
+/// SolidStroke behind the four edges of a rectangle.
+class ClippedStroke {
+public:
+  ClippedStroke(QPainter& painter, const QRectF& bounds)
+    : stroke_(painter)
+    , bottom_(bounds, stroke_)
+    , top_(bounds, bottom_)
+    , right_(bounds, top_)
+    , left_(bounds, right_) {
+  }
+
+  void add(const QPointF& point) {
+    left_.add(point);
+  }
+
+  void finish() {
+    left_.finish();
+  }
+
+private:
+  using Bottom = EdgeClipper<Qt::BottomEdge, SolidStroke>;
+  using Top = EdgeClipper<Qt::TopEdge, Bottom>;
+  using Right = EdgeClipper<Qt::RightEdge, Top>;
+  using Left = EdgeClipper<Qt::LeftEdge, Right>;
+
+  SolidStroke stroke_;
+  Bottom bottom_;
+  Top top_;
+  Right right_;
+  Left left_;
+};
+
+/// Draws the visible parts of a dashed path. The dashes are counted from the start of the path, so
+/// that they stay on the curve while the view moves.
+class DashedStroke {
+public:
+  DashedStroke(QPainter& painter, const QPen& pen, const QRectF& bounds)
+    : painter_(painter), pen_(pen), bounds_(bounds) {
+  }
+
+  void add(const QPointF& point) {
+    if (active_) {
+      addSegment(previous_, point);
+    }
+    active_ = true;
+    previous_ = point;
+  }
+
+  void finish() {
+    flush();
+    active_ = false;
+    length_ = 0.0;
+  }
+
+private:
+  void addSegment(const QPointF& from, const QPointF& to) {
+    const auto visible = clipSegment(bounds_, { from, to });
+    if (visible) {
+      if (count_ == 0U || visible->from != from) {
+        flush();
+        start_ = length_ + distance(from, visible->from);
+        points_[count_++] = visible->from;
+      }
+      points_[count_++] = visible->to;
+    }
+    length_ += distance(from, to);
+    if (!visible || visible->to != to) {
+      flush();
+    } else if (count_ == points_.size()) {
+      flush();
+      start_ = length_;
+      points_[count_++] = to;
+    }
+  }
+
+  void flush() {
+    if (count_ > 1U) {
+      setDashPhase(painter_, pen_, start_);
+      painter_.drawPolyline(points_.data(), static_cast<int>(count_));
+    }
+    count_ = 0;
+  }
+
+  QPainter& painter_;
+  const QPen& pen_;
+  const QRectF bounds_;
+  bool active_ = false;
+  QPointF previous_;
+  double length_ = 0.0;  ///< Of the path up to previous_.
+  double start_ = 0.0;   ///< Of the path up to points_[0].
+  std::array<QPointF, 64> points_;
+  std::size_t count_ = 0;
+};
+
+/// Draws points in batches.
+class DotBatch {
+public:
+  explicit DotBatch(QPainter& painter) : painter_(painter) {
+  }
+
+  void add(const QPointF& point) {
+    points_[count_++] = point;
+    if (count_ == points_.size()) {
+      flush();
+    }
+  }
+
+  void flush() {
+    painter_.drawPoints(points_.data(), static_cast<int>(count_));
+    count_ = 0;
+  }
+
+private:
+  QPainter& painter_;
+  std::array<QPointF, 1024> points_;
+  std::size_t count_ = 0;
+};
+
+bool isSortedCached(const SeriesData& series) {
+  const std::optional<std::uint64_t> revision = series.contentRevision();
+  if (!revision) {
+    return isSortedInX(series);
+  }
+  struct Entry {
+    std::optional<std::uint64_t> revision;
+    bool sorted = false;
+  };
+  thread_local std::array<Entry, 256> cache;
+  Entry& entry = cache[*revision % cache.size()];
+  if (entry.revision != revision) {
+    entry = { revision, isSortedInX(series) };
+  }
+  return entry.sorted;
+}
+
+class CurvePainter {
+public:
+  CurvePainter(QPainter& painter, const Scene& scene, const SceneCurve& curve)
+    : painter_(painter)
+    , curve_(curve)
+    , series_(*curve.series)
+    , contents_(scene.contents)
+    , bounds_(strokeBounds(scene.contents, curve.pen))
+    , x_map_(scene.x_map)
+    , y_map_(scene.y_map)
+    , all_{ 0, series_.size() }
+    , visible_(all_) {
+    if (isSortedCached(series_)) {
+      // One pixel more: a sample beside the bounds can be rounded into them.
+      visible_ = visibleRange(series_, x_map_, bounds_.left() - 1.0, bounds_.right() + 1.0);
+    }
+  }
+
+  void paint() {
+    painter_.setRenderHint(QPainter::Antialiasing, true);
+    if (curve_.pen.style() != Qt::NoPen) {
+      painter_.setPen(curve_.pen);
+      switch (curve_.style) {
+        case SceneCurve::Style::Lines:
+          drawPath(false);
+          if (curve_.dot_width > 0.0) {
+            drawDots(curve_.dot_width, false);
+          }
+          break;
+        case SceneCurve::Style::Steps:
+          drawPath(true);
+          break;
+        case SceneCurve::Style::Sticks:
+          drawSticks();
+          break;
+        case SceneCurve::Style::Dots:
+          drawDots(curve_.pen.widthF(), true);
+          break;
+        case SceneCurve::Style::None:
+        case SceneCurve::Style::Unsupported:
+          break;
+      }
+    }
+    if (curve_.symbol.style != SceneSymbol::Style::None) {
+      const SymbolStamp stamp(curve_.symbol, curve_.pen.color(), painter_);
+      forEachPixel(false, [&](const QPointF& pixel) { stamp.draw(painter_, pixel); });
+    }
+  }
+
+private:
+  /// Calls on_point with the canvas position of each sample, on_gap for one that has none.
+  template <class OnPoint, class OnGap>
+  void forEachSample(IndexRange range, const OnPoint& on_point, const OnGap& on_gap) const {
+    const ScaleMap x_map = x_map_;
+    const ScaleMap y_map = y_map_;
+    for (std::size_t i = range.begin; i < range.end; ++i) {
+      const QPointF sample = series_.sample(i);
+      const QPointF position(x_map.transform(sample.x()), y_map.transform(sample.y()));
+      if (isFinite(sample) && !std::isnan(position.x()) && !std::isnan(position.y())) {
+        on_point(position);
+      } else {
+        on_gap();
+      }
+    }
+  }
+
+  /// Calls on_pixel for each pixel of the canvas with samples, once. Qwt decides what is on the
+  /// canvas before rounding for the Dots style, after it for the others.
+  template <class OnPixel>
+  void forEachPixel(bool test_before_rounding, const OnPixel& on_pixel) const {
+    PixelSet drawn(contents_.toAlignedRect().adjusted(0, 0, test_before_rounding ? 1 : 0,
+                                                      test_before_rounding ? 1 : 0));
+    forEachSample(
+        visible_,
+        [&](const QPointF& position) {
+          if (test_before_rounding && !contents_.contains(position)) {
+            return;
+          }
+          const QPointF pixel = roundToPixel(position);
+          if (drawn.insert(pixel)) {
+            on_pixel(pixel);
+          }
+        },
+        [] {});
+  }
+
+  /// A square cap: a round one costs arc geometry per dot, a flat one draws nothing.
+  void drawDots(double width, bool test_before_rounding) {
+    painter_.setPen(QPen(curve_.pen.color(), width, Qt::SolidLine, Qt::SquareCap));
+    DotBatch dots(painter_);
+    forEachPixel(test_before_rounding, [&](const QPointF& pixel) { dots.add(pixel); });
+    dots.flush();
+  }
+
+  void drawPath(bool steps) {
+    if (isDashed(curve_.pen)) {
+      DashedStroke stroke(painter_, curve_.pen, bounds_);
+      reducePath(steps, all_, stroke);  // the dashes are counted from the first sample
+    } else {
+      ClippedStroke stroke(painter_, bounds_);
+      reducePath(steps, visible_, stroke);
+    }
+  }
+
+  template <class Stroke>
+  void reducePath(bool steps, IndexRange range, Stroke& stroke) {
+    // Rows first where the curve runs along X: a flat stretch becomes one segment.
+    if (runsAlongX()) {
+      RunMerger<Qt::Vertical, Stroke> columns(stroke);
+      RunMerger<Qt::Horizontal, decltype(columns)> rows(columns);
+      feedPath(steps, range, rows);
+    } else {
+      RunMerger<Qt::Horizontal, Stroke> rows(stroke);
+      RunMerger<Qt::Vertical, decltype(rows)> columns(rows);
+      feedPath(steps, range, columns);
+    }
+  }
+
+  template <class First>
+  void feedPath(bool steps, IndexRange range, First& first) {
+    if (!steps) {
+      forEachSample(
+          range, [&](const QPointF& position) { first.add(roundToPixel(position)); },
+          [&] { first.finish(); });
+    } else {
+      const bool rise_first = (curve_.orientation == Qt::Vertical) != curve_.steps_inverted;
+      std::optional<QPointF> previous;
+      forEachSample(
+          range,
+          [&](const QPointF& position) {
+            const QPointF pixel = roundToPixel(position);
+            if (previous) {
+              first.add(rise_first ? QPointF(previous->x(), pixel.y()) :
+                                     QPointF(pixel.x(), previous->y()));
+            }
+            first.add(pixel);
+            previous = pixel;
+          },
+          [&] {
+            first.finish();
+            previous.reset();
+          });
+    }
+    first.finish();
+  }
+
+  /// A few samples show whether X keeps its direction. Too few samples count as yes.
+  bool runsAlongX() const {
+    const std::size_t count = series_.size();
+    if (count <= 20U) {
+      return true;
+    }
+    const double first = series_.sample(0).x();
+    const double last = series_.sample(count - 1U).x();
+    if (first == last) {
+      return false;
+    }
+    double previous = first;
+    for (std::size_t i = (count - 1U) / 10U; i < count - 1U; i += (count - 1U) / 10U) {
+      const double x = series_.sample(i).x();
+      if (x != previous && (x > previous) != (last > first)) {
+        return false;
+      }
+      previous = x;
+    }
+    return true;
+  }
+
+  /// Sticks on one pixel line all start at the baseline: the longest one to each side covers them.
+  void drawSticks() {
+    painter_.setRenderHint(QPainter::Antialiasing, false);
+    const bool vertical = curve_.orientation == Qt::Vertical;
+    const double base = roundToPixel((vertical ? y_map_ : x_map_).transform(curve_.baseline));
+    if (std::isnan(base)) {
+      return;
+    }
+    std::optional<double> line;
+    double low = base;
+    double high = base;
+    const auto flush = [&] {
+      if (line) {
+        if (low < base || high == base) {
+          drawStick(vertical, *line, base, low);
+        }
+        if (high > base) {
+          drawStick(vertical, *line, base, high);
+        }
+      }
+    };
+    // A horizontal stick can cross the canvas from a sample beside it.
+    forEachSample(
+        vertical ? visible_ : all_,
+        [&](const QPointF& position) {
+          const QPointF pixel = roundToPixel(position);
+          const double across = vertical ? pixel.x() : pixel.y();
+          const double end = vertical ? pixel.y() : pixel.x();
+          if (line != across) {
+            flush();
+            line = across;
+            low = high = base;
+          }
+          low = std::min(low, end);
+          high = std::max(high, end);
+        },
+        [] {});
+    flush();
+  }
+
+  void drawStick(bool vertical, double line, double base, double end) {
+    const QPointF from = vertical ? QPointF(line, base) : QPointF(base, line);
+    const QPointF to = vertical ? QPointF(line, end) : QPointF(end, line);
+    const auto visible = clipSegment(bounds_, { from, to });
+    if (!visible) {
+      return;
+    }
+    if (isDashed(curve_.pen)) {
+      setDashPhase(painter_, curve_.pen, distance(from, visible->from));
+    }
+    painter_.drawLine(visible->from, visible->to);
+  }
+
+  QPainter& painter_;
+  const SceneCurve& curve_;
+  const SeriesData& series_;
+  const QRectF contents_;
+  const QRectF bounds_;  ///< The contents and the reach of the pen.
+  const ScaleMap x_map_;
+  const ScaleMap y_map_;
+  const IndexRange all_;
+  IndexRange visible_;  ///< The samples that can touch the canvas.
+};
+
+void paintItem(QPainter& painter, const Scene& scene, const SceneCurve& curve) {
+  if (curve.series == nullptr || curve.series->size() == 0U) {
+    return;
+  }
+  if (curve.style == SceneCurve::Style::Unsupported) {
+    warnOnce("curve style (only its symbols are drawn)");
+  }
+  if (curve.area_brush.style() != Qt::NoBrush) {
+    warnOnce("curve area brush (the area is not filled)");
+  }
+  if (curve.fitted) {
+    warnOnce("fitted curve (drawn through straight lines)");
+  }
+  if (curve.symbol.style == SceneSymbol::Style::Unsupported) {
+    warnOnce("symbol style (drawn as a square)");
+  }
+  CurvePainter(painter, scene, curve).paint();
+}
+
+/// A line across the canvas at one pixel; nothing when it is not on the canvas.
+void drawAcross(QPainter& painter, const QRectF& contents, Qt::Orientation line, double position,
+                double reach) {
+  const double pixel = roundToPixel(position);
+  const double right = contents.right() - 1.0;
+  const double bottom = contents.bottom() - 1.0;
+  if (line == Qt::Vertical) {
+    if (pixel >= contents.left() - reach && pixel <= right + reach) {
+      painter.drawLine(QPointF(pixel, contents.top()), QPointF(pixel, bottom));
+    }
+  } else if (pixel >= contents.top() - reach && pixel <= bottom + reach) {
+    painter.drawLine(QPointF(contents.left(), pixel), QPointF(right, pixel));
+  }
+}
+
+void paintItem(QPainter& painter, const Scene& scene, const SceneGrid& grid) {
+  const auto draw_ticks = [&](Qt::Orientation line, const std::vector<double>& ticks) {
+    const ScaleMap& map = line == Qt::Vertical ? scene.x_map : scene.y_map;
+    for (const double tick : ticks) {
+      drawAcross(painter, scene.contents, line, map.transform(tick), 0.0);
+    }
+  };
+  const auto set_pen = [&painter](QPen pen) {
+    pen.setCapStyle(Qt::FlatCap);
+    painter.setPen(pen);
+  };
+  set_pen(grid.minor_pen);
+  if (grid.x_major && grid.x_minor) {
+    draw_ticks(Qt::Vertical, scene.x_div.minor);
+    draw_ticks(Qt::Vertical, scene.x_div.medium);
+  }
+  if (grid.y_major && grid.y_minor) {
+    draw_ticks(Qt::Horizontal, scene.y_div.minor);
+    draw_ticks(Qt::Horizontal, scene.y_div.medium);
+  }
+  set_pen(grid.major_pen);
+  if (grid.x_major) {
+    draw_ticks(Qt::Vertical, scene.x_div.major);
+  }
+  if (grid.y_major) {
+    draw_ticks(Qt::Horizontal, scene.y_div.major);
+  }
+}
+
+void paintItem(QPainter& painter, const Scene& scene, const SceneMarker& marker) {
+  using LineStyle = SceneMarker::LineStyle;
+  const QPointF position(scene.x_map.transform(marker.position.x()),
+                         scene.y_map.transform(marker.position.y()));
+  const double reach = effectiveWidth(marker.line_pen);
+  painter.setPen(marker.line_pen);
+  if (marker.line_style == LineStyle::HLine || marker.line_style == LineStyle::Cross) {
+    drawAcross(painter, scene.contents, Qt::Horizontal, position.y(), reach);
+  }
+  if (marker.line_style == LineStyle::VLine || marker.line_style == LineStyle::Cross) {
+    drawAcross(painter, scene.contents, Qt::Vertical, position.x(), reach);
+  }
+  const SceneSymbol& symbol = marker.symbol;
+  if (symbol.style == SceneSymbol::Style::None) {
+    return;
+  }
+  if (symbol.style == SceneSymbol::Style::Unsupported) {
+    warnOnce("symbol style (drawn as a square)");
+  }
+  const QSizeF size = symbol.size;
+  if (scene.contents.adjusted(-size.width(), -size.height(), size.width(), size.height())
+          .contains(position)) {
+    SymbolStamp(symbol, marker.line_pen.color(), painter).draw(painter, roundToPixel(position));
+  }
+}
+
+void paintItem(QPainter& painter, const Scene& scene, const ScenePaintedItem& item) {
+  if (item.draw) {
+    painter.setFont(scene.font);
+    painter.setRenderHints(QPainter::Antialiasing | QPainter::TextAntialiasing);
+    item.draw(&painter);
+  }
+}
+
+}  // namespace
+
+void paintScene(QPainter& painter, const Scene& scene) {
+  painter.save();
+  painter.setClipRect(scene.contents, Qt::IntersectClip);
+  painter.fillRect(scene.contents, scene.background);
+  for (const SceneItem& scene_item : scene.items) {
+    painter.save();
+    painter.setRenderHint(QPainter::Antialiasing, false);
+    std::visit([&](const auto& item) { paintItem(painter, scene, item); }, scene_item);
+    painter.restore();
+  }
+  painter.restore();
+}
+
+}  // namespace splot

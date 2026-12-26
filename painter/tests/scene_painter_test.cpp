@@ -1,0 +1,235 @@
+// SPDX-License-Identifier: Apache-2.0
+// What paintScene() draws, without a reference. The comparison with Qwt is in
+// qwt_painter_differential_test.cpp.
+#include "splot/painter/scene_painter.h"
+
+#include <QGuiApplication>
+#include <QImage>
+#include <QPainter>
+#include <QTransform>
+
+#include <gtest/gtest.h>
+
+#include <limits>
+#include <memory>
+#include <vector>
+
+#include "vector_series.h"
+
+namespace splot {
+namespace {
+
+constexpr int SIZE = 101;
+constexpr double NOT_A_NUMBER = std::numeric_limits<double>::quiet_NaN();
+constexpr double INFINITE = std::numeric_limits<double>::infinity();
+
+/// A canvas where a pixel is one scale unit.
+Scene emptyScene() {
+  Scene scene;
+  scene.contents = QRectF(0, 0, SIZE, SIZE);
+  scene.background = Qt::white;
+  for (ScaleMap* map : { &scene.x_map, &scene.y_map }) {
+    map->setScaleInterval(0, SIZE - 1);
+    map->setPaintInterval(0, SIZE - 1);
+  }
+  return scene;
+}
+
+QImage render(const Scene& scene) {
+  QImage image(SIZE, SIZE, QImage::Format_ARGB32_Premultiplied);
+  image.fill(Qt::red);
+  QPainter painter(&image);
+  paintScene(painter, scene);
+  return image;
+}
+
+SceneCurve makeCurve(SceneCurve::Style style, std::vector<QPointF> samples) {
+  SceneCurve curve;
+  curve.series = std::make_shared<VectorSeries>(std::move(samples));
+  curve.style = style;
+  curve.pen = QPen(Qt::black, 1.0);
+  return curve;
+}
+
+QImage render(const SceneCurve& curve) {
+  Scene scene = emptyScene();
+  scene.items.emplace_back(curve);
+  return render(scene);
+}
+
+bool hasInk(const QImage& image, int x, int y) {
+  return qGray(image.pixel(x, y)) < 128;
+}
+
+/// The darkest row of a column; -1 without ink.
+int inkRow(const QImage& image, int x) {
+  int best_row = -1;
+  int best_gray = 200;
+  for (int y = 0; y < image.height(); ++y) {
+    const int gray = qGray(image.pixel(x, y));
+    if (gray < best_gray) {
+      best_gray = gray;
+      best_row = y;
+    }
+  }
+  return best_row;
+}
+
+using Style = SceneCurve::Style;
+
+const std::vector<Style> ALL_STYLES{ Style::None,  Style::Lines, Style::Sticks,
+                                     Style::Steps, Style::Dots,  Style::Unsupported };
+
+TEST(PaintScene, SeriesWithNothingToDraw) {
+  const QImage blank = render(emptyScene());
+  EXPECT_EQ(blank.pixelColor(50, 50), QColor(Qt::white));
+  for (const Style style : ALL_STYLES) {
+    SceneCurve curve = makeCurve(style, {});
+    EXPECT_EQ(render(curve), blank);
+    curve.series = nullptr;
+    EXPECT_EQ(render(curve), blank);
+    curve = makeCurve(style, { { NOT_A_NUMBER, 1 }, { 1, INFINITE }, { -INFINITE, 1 } });
+    curve.symbol = { SceneSymbol::Style::Rect, { 5, 5 }, QPen(Qt::black), Qt::black };
+    curve.dot_width = 3.0;
+    EXPECT_EQ(render(curve), blank);
+  }
+}
+
+TEST(PaintScene, OneSample) {
+  const QImage blank = render(emptyScene());
+  EXPECT_EQ(render(makeCurve(Style::Lines, { { 50, 50 } })), blank);
+  EXPECT_EQ(render(makeCurve(Style::Steps, { { 50, 50 } })), blank);
+  EXPECT_TRUE(hasInk(render(makeCurve(Style::Sticks, { { 50, 50 } })), 50, 20));
+  EXPECT_FALSE(hasInk(render(makeCurve(Style::Sticks, { { 50, 50 } })), 50, 60));
+  SceneCurve dots = makeCurve(Style::Dots, { { 50, 50 } });
+  dots.pen.setWidthF(3.0);
+  EXPECT_TRUE(hasInk(render(dots), 50, 50));
+  dots.style = Style::Lines;
+  dots.dot_width = 3.0;
+  EXPECT_TRUE(hasInk(render(dots), 50, 50));
+}
+
+TEST(PaintScene, NonFiniteSampleLeavesAGap) {
+  for (const QPointF& hole : { QPointF(50, NOT_A_NUMBER), QPointF(NOT_A_NUMBER, 50),
+                               QPointF(50, INFINITE), QPointF(-INFINITE, 50) }) {
+    for (const Style style : { Style::Lines, Style::Steps }) {
+      for (const Qt::PenStyle pen : { Qt::SolidLine, Qt::DashLine }) {
+        SceneCurve curve =
+            makeCurve(style, { { 10, 50 }, { 40, 50 }, hole, { 60, 50 }, { 90, 50 } });
+        curve.pen.setStyle(pen);
+        const QImage image = render(curve);
+        EXPECT_TRUE(hasInk(image, 11, 50));
+        EXPECT_TRUE(hasInk(image, 61, 50));
+        EXPECT_EQ(inkRow(image, 50), -1);
+      }
+    }
+  }
+}
+
+// From (-6e9, 50 - 1e9) to (50, 50): 7.5 pixels above the second sample at x = 5.
+TEST(PaintScene, LineToAFarSampleKeepsItsSlope) {
+  EXPECT_NEAR(inkRow(render(makeCurve(Style::Lines, { { -6e9, 50 - 1e9 }, { 50, 50 } })), 5), 42.5,
+              1.5);
+}
+
+TEST(PaintScene, SamplesAtTheEndOfTheDoubleRange) {
+  const double huge = std::numeric_limits<double>::max();
+  for (const Qt::PenStyle pen : { Qt::SolidLine, Qt::DashLine }) {
+    SceneCurve curve = makeCurve(Style::Lines, { { -huge, 50 }, { huge, 50 } });
+    curve.pen.setStyle(pen);
+    const QImage image = render(curve);
+    int ink = 0;
+    for (int x = 0; x < SIZE; ++x) {
+      ink += hasInk(image, x, 50) ? 1 : 0;
+    }
+    EXPECT_GE(ink, pen == Qt::SolidLine ? SIZE : SIZE / 2);
+  }
+  EXPECT_EQ(inkRow(render(makeCurve(Style::Steps, { { 50, 50 }, { huge, 70 } })), 90), 70);
+  EXPECT_TRUE(hasInk(render(makeCurve(Style::Sticks, { { 50, huge } })), 50, 99));
+}
+
+TEST(PaintScene, ReversedAxesMirrorTheCurve) {
+  std::vector<QPointF> samples;
+  for (int i = -500; i < 600; ++i) {
+    samples.emplace_back(i, 20 + (i % 7));
+  }
+  for (const Style style : { Style::Dots, Style::Sticks }) {
+    Scene scene = emptyScene();
+    scene.items.emplace_back(makeCurve(style, samples));
+    const QImage straight = render(scene);
+    scene.x_map.setScaleInterval(SIZE - 1, 0);
+    EXPECT_EQ(render(scene), straight.transformed(QTransform::fromScale(-1, 1)));
+  }
+}
+
+TEST(PaintScene, ReadsOnlyTheVisibleSamplesOfASortedSeries) {
+  std::vector<QPointF> samples;
+  for (int i = 0; i < 100000; ++i) {
+    samples.emplace_back(i, 50);
+  }
+  Scene scene = emptyScene();
+  const auto series = std::make_shared<VectorSeries>(samples);
+  SceneCurve curve = makeCurve(Style::Lines, {});
+  curve.series = series;
+  scene.items.emplace_back(curve);
+  const QImage first = render(scene);
+  series->reads = 0;
+  EXPECT_EQ(render(scene), first);
+  EXPECT_LT(series->reads, 300U);
+}
+
+TEST(PaintScene, UnsortedSeriesIsDrawnWhole) {
+  const QImage image =
+      render(makeCurve(Style::Lines, { { 90, 10 }, { 300, 10 }, { 300, 90 }, { 10, 90 } }));
+  EXPECT_EQ(inkRow(image, 95), 10);
+  EXPECT_EQ(inkRow(image, 50), 90);
+}
+
+// What the scene can ask and no painter draws: the rest of the curve is drawn as without it.
+TEST(PaintScene, UnsupportedPropertiesAreLeftOut) {
+  SceneCurve curve = makeCurve(Style::Lines, { { 10, 10 }, { 50, 90 }, { 90, 10 } });
+  const QImage plain = render(curve);
+  curve.fitted = true;
+  curve.area_brush = Qt::blue;
+  EXPECT_EQ(render(curve), plain);
+  curve.style = Style::Unsupported;
+  EXPECT_EQ(render(curve), render(emptyScene()));
+  curve.symbol = { SceneSymbol::Style::Unsupported, { 7, 7 }, QPen(Qt::NoPen), Qt::NoBrush };
+  EXPECT_TRUE(hasInk(render(curve), 50, 90));
+}
+
+TEST(PaintScene, ClipsAndRestoresThePainter) {
+  Scene scene = emptyScene();
+  scene.contents = QRectF(10, 10, 80, 80);
+  ScenePaintedItem item;
+  item.draw = [](QPainter* painter) {
+    painter->translate(5, 5);
+    painter->fillRect(-1000, -1000, 5000, 5000, Qt::blue);
+  };
+  scene.items.emplace_back(item);
+  scene.items.emplace_back(ScenePaintedItem{});
+  QImage image(SIZE, SIZE, QImage::Format_ARGB32_Premultiplied);
+  image.fill(Qt::red);
+  QPainter painter(&image);
+  painter.setPen(Qt::green);
+  paintScene(painter, scene);
+  EXPECT_EQ(painter.pen().color(), QColor(Qt::green));
+  EXPECT_FALSE(painter.hasClipping());
+  EXPECT_TRUE(painter.transform().isIdentity());
+  painter.end();
+  EXPECT_EQ(image.pixelColor(9, 50), QColor(Qt::red));
+  EXPECT_EQ(image.pixelColor(10, 50), QColor(Qt::blue));
+  EXPECT_EQ(image.pixelColor(89, 89), QColor(Qt::blue));
+  EXPECT_EQ(image.pixelColor(90, 50), QColor(Qt::red));
+}
+
+}  // namespace
+}  // namespace splot
+
+int main(int argc, char** argv) {
+  // Never a window on the user's display, also when CMake runs this to list the tests.
+  qputenv("QT_QPA_PLATFORM", "offscreen");
+  const QGuiApplication app(argc, argv);
+  testing::InitGoogleTest(&argc, argv);
+  return RUN_ALL_TESTS();
+}

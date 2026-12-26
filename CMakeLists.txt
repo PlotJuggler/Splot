@@ -249,6 +249,7 @@ if(SPLOT_BUILD_AXIS)
     add_subdirectory(axis)
     add_subdirectory(scene)
     add_subdirectory(interaction)
+    add_subdirectory(painter)
 endif()
 
 # Qt5 support (optional, uses system Qt5)
