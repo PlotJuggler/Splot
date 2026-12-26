@@ -96,6 +96,7 @@ int main(int argc, char** argv) {
     run<StreamedSeries>("lines, all, no revision", count, Style::Lines, 0.0, 1.0);
     run<VectorSeries>("lines, 1% in view", count, Style::Lines, 0.5, 0.51);
     run<VectorSeries>("dashed lines, all in view", count, Style::Lines, 0.0, 1.0, Qt::DashLine);
+    run<VectorSeries>("dashed lines, 1% in view", count, Style::Lines, 0.5, 0.51, Qt::DashLine);
     run<VectorSeries>("steps, all in view", count, Style::Steps, 0.0, 1.0);
     run<VectorSeries>("sticks, all in view", count, Style::Sticks, 0.0, 1.0);
     run<VectorSeries>("dots, all in view", count, Style::Dots, 0.0, 1.0);
